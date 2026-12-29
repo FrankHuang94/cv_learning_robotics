@@ -1,10 +1,9 @@
-# Synthetic Data And Video Data
+# Synthetic Data and Video Data
 
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Synthetic Data And Video Data must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Sim2Real And Domain Randomization](05_sim2real_and_domain_randomization.md), [Self Supervised Robot Perception](07_self_supervised_robot_perception.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Synthetic Data and Video Data must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Sim2real and Domain Randomization](05_sim2real_and_domain_randomization.md), [Self Supervised Robot Perception](07_self_supervised_robot_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Robot data couples observations to actions, timing, embodiment, controller setti
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For synthetic data and video data, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -35,22 +33,20 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 Robot data are samples from a behavior policy, not an independent and
 identically distributed image corpus. A trajectory
-\(\tau=(o_0,a_0,\ldots,o_T)\sim p_{\mu,e,\mathcal{E}}(\tau)\) depends on the
-operator or collection policy \(\mu\), embodiment \(e\), and environment
-\(\mathcal{E}\). Dataset scaling changes this mixture and therefore changes both
+$`\tau=(o_0,a_0,\ldots,o_T)\sim p_{\mu,e,\mathcal{E}}(\tau)`$ depends on the
+operator or collection policy $`\mu`$, embodiment $`e`$, and environment
+$`\mathcal{E}`$. Dataset scaling changes this mixture and therefore changes both
 coverage and bias. Effective sample size can be far smaller than frame count
 because adjacent observations, repeated resets, and scripted demonstrations are
 strongly correlated.
 
-For **Synthetic Data And Video Data**, the paper-level specification should name the random variables,
+For **Synthetic Data and Video Data**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -148,7 +144,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Synthetic and video data became central to industrial recipes.**
 

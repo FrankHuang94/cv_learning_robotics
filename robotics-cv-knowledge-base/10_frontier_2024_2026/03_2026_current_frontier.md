@@ -5,7 +5,6 @@
 > **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. 2026 Current Frontier must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [2025 Breakthroughs](02_2025_breakthroughs.md), [Spatial Intelligence](04_spatial_intelligence.md), [Knowledge Base Index](../INDEX.md)
 
-
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
 ## Overview
@@ -23,7 +22,6 @@ World action models narrowed the boundary between policies and predictive models
 Generalist policies became more steerable and longer-lived. Physical Intelligence's MEM (March) adds multi-scale memory for tasks beyond ten minutes, and pi0.7 (April) accepts mixed prompts of subtask text, metadata, and subgoal images while reportedly matching RL-tuned specialists; its API beta opened on October 13. Generalist's GEN-1 (April) claims more than 500,000 hours of training data. In perception, feed-forward 4D reconstruction won the CVPR 2026 best paper (D4RT), and SAM 3, DINOv3, and VGGT-style models became standard front ends.
 
 The research bar for the rest of 2026 should remain longitudinal and operational: unseen-site deployment, hours between interventions, recovery after induced perturbations, calibrated stopping, whole-body collision safety, and transparent accounting of teleoperation or remote assistance. Items to watch include the promised GR00T N2 release, CoRL 2026 in November, and whether any humanoid deployment publishes intervention-accounted reliability data. Updates to this note should cite a dated technical report, paper, benchmark protocol, or reproducible release and explicitly separate those from press or company claims.
-
 
 ## Core Technical Ideas
 
@@ -44,8 +42,8 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
@@ -58,8 +56,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Foundational
 > **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes. Research Glossary must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Reading Path For Phd Student](01_reading_path_for_phd_student.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Reading Path for PhD Student](01_reading_path_for_phd_student.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ A living survey should separate stable foundations from frontier claims, record 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For research glossary, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -47,8 +45,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

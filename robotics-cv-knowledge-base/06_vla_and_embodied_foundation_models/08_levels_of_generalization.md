@@ -1,10 +1,9 @@
-# Levels Of Generalization
+# Levels of Generalization
 
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Levels Of Generalization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Language Conditioned Control](09_language_conditioned_control.md), [Generalist Vs Specialist](07_generalist_vs_specialist.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Levels of Generalization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Language Conditioned Control](09_language_conditioned_control.md), [Generalist vs Specialist](07_generalist_vs_specialist.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For levels of generalization, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -35,17 +33,19 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
 trajectories.
 
-For **Levels Of Generalization**, the paper-level specification should name the random variables,
+For **Levels of Generalization**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
@@ -53,11 +53,10 @@ deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
 
-
 ### A Factorized Generalization Cube
 
 Generalization should be indexed by held-out factors rather than labeled
-zero-shot. Let \(G=(g_o,g_s,g_t,g_\ell,g_e,g_d,g_\tau)\) denote novelty in
+zero-shot. Let $`G=(g_o,g_s,g_t,g_\ell,g_e,g_d,g_\tau)`$ denote novelty in
 objects, scenes, tasks, language, embodiment, dynamics, and time. A test split
 is a subset of this cube. Holding out object instances while preserving category
 and scene is much easier than simultaneously changing object, layout, camera,
@@ -79,7 +78,6 @@ few-shot adaptation, and training from scratch. Area under this adaptation
 curve is more informative than one arbitrary budget. Track catastrophic
 forgetting on source tasks and recalibration after adaptation. A model that
 adapts quickly but destroys prior safety behavior is not generally reusable.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -177,7 +175,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 Recent claims make the "generalize along which axis" question concrete:
 

@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Frontier
 > **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Spatial Intelligence must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [2026 Current Frontier](03_2026_current_frontier.md), [World Model Vs VLA](05_world_model_vs_vla.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [2026 Current Frontier](03_2026_current_frontier.md), [World Model vs VLA](05_world_model_vs_vla.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
@@ -19,7 +18,6 @@ Spatial intelligence is the ability to build, transform, query, and act on repre
 Generic VLM capability is not sufficient. Internet image-text pairs rarely specify camera calibration, metric scale, hidden surfaces, robot kinematics, force, or counterfactual interventions. Language can state that a cup is “near” a plate without deciding whether a gripper can approach it. A model can identify a drawer yet fail to estimate its axis, handle, collision envelope, or current openness. Spatial intelligence therefore requires embodied geometry and interaction supervision in addition to semantics.
 
 Evaluation should combine viewpoint-consistent question answering, 3D reconstruction, relation tracking after object motion, reachability prediction, manipulation planning, and active information gathering. A strong benchmark would vary reference frames, occlusion, scene rearrangement, embodiment, and camera pose while checking answers against executable actions. Current benchmarks usually isolate only one layer, allowing systems to score well without maintaining coherent world state.
-
 
 ## Core Technical Ideas
 
@@ -40,8 +38,8 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
@@ -54,8 +52,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -153,7 +149,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Embodied-reasoning models now expose explicit spatial outputs.**
 

@@ -29,6 +29,7 @@ from kb_zh.templates import (
     TOPIC_ADDITIONS_ZH,
 )
 from kb_zh.titles import DIR_ZH, TITLE_ZH
+from kb_zh.topics import TOPIC_NOTES_ZH
 from kb_zh.vla_deep_dives_a import VLA_DEEP_DIVES_ZH_A
 from kb_zh.vla_deep_dives_b import VLA_DEEP_DIVES_ZH_B
 
@@ -96,11 +97,16 @@ def research_depth(directory: str, slug: str, topic: str) -> str:
     return fill(RESEARCH_DEPTH_TEMPLATE_ZH, FORMALISM=formalism, TOPIC=topic, VLA=vla.strip()).strip()
 
 
+def topic_notes(directory: str, slug: str) -> str:
+    key = f"{directory}/{slug}"
+    return f"\n## 专题内容\n\n{TOPIC_NOTES_ZH[key].strip()}\n" if key in en.TOPIC_NOTES else ""
+
+
 def recent_updates(directory: str, slug: str) -> str:
     key = f"{directory}/{slug}"
     if not en.RECENT_UPDATES.get(key, "").strip():
         return ""
-    return f"\n{RECENT_HEADING_ZH}\n\n{RECENT_UPDATES_ZH[key].strip()}\n"
+    return f"\n{RECENT_HEADING_ZH}\n\n{RECENT_UPDATES_ZH[key].strip()}{en.source_links(key, '来源：')}\n"
 
 
 def system_rows(rows: list[tuple]) -> str:
@@ -130,6 +136,7 @@ def note(directory: str, slug: str) -> str:
         CORE=d["core"],
         TOPIC_ANALYSIS=topic_analysis(slug, t),
         DIAGRAM=diagram,
+        TOPIC_NOTES=topic_notes(directory, slug),
         RESEARCH_DEPTH=research_depth(directory, slug, t),
         RECENT_UPDATES=recent_updates(directory, slug),
         SYSTEMS_ROWS=system_rows(systems),
@@ -153,6 +160,7 @@ def main() -> None:
     missing = [f"{d}/{s}" for d, slugs in en.STRUCTURE.items() for s in slugs.split() if f"{d}/{s}" not in TITLE_ZH]
     missing += [k for k in en.SPECIAL if k not in SPECIAL_ZH]
     missing += [k for k, v in en.RECENT_UPDATES.items() if v.strip() and k not in RECENT_UPDATES_ZH]
+    missing += [k for k in en.TOPIC_NOTES if k not in TOPIC_NOTES_ZH]
     missing += [k for k in en.DOMAIN if k not in DOMAIN_ZH or k not in DOMAIN_FORMALISM_ZH]
     if missing:
         raise SystemExit(f"Missing Chinese translations: {missing}")
@@ -161,7 +169,7 @@ def main() -> None:
         out = ROOT / directory
         out.mkdir(parents=True, exist_ok=True)
         for slug in slugs.split():
-            (out / f"{slug}.md").write_text(note(directory, slug), encoding="utf-8")
+            (out / f"{slug}.md").write_text(en.github_math(note(directory, slug)), encoding="utf-8")
     (ROOT / "README.md").write_text(fill(README_ZH, UPDATED=en.UPDATED), encoding="utf-8")
     (ROOT / "INDEX.md").write_text(make_index(), encoding="utf-8")
 

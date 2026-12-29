@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Foundational
 > **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence. Field Map must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [What Counts As Robotics Cv](01_what_counts_as_robotics_cv.md), [Major Debates](03_major_debates.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [What Counts as Robotics CV](01_what_counts_as_robotics_cv.md), [Major Debates](03_major_debates.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Robotics CV is best understood as estimation for intervention. A representation 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For field map, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -33,12 +31,12 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-Let a robot receive observations \(o_{0:t}\), execute actions \(a_{0:t-1}\), and
-operate under a task variable \(g\). A robotics-vision representation
-\(z_t=f_\theta(o_{0:t},a_{0:t-1},g)\) is useful only insofar as it supports a
-decision rule \(\pi(a_t\mid z_t,g)\) with low task risk. This definition is
+Let a robot receive observations $`o_{0:t}`$, execute actions $`a_{0:t-1}`$, and
+operate under a task variable $`g`$. A robotics-vision representation
+$`z_t=f_\theta(o_{0:t},a_{0:t-1},g)`$ is useful only insofar as it supports a
+decision rule $`\pi(a_t\mid z_t,g)`$ with low task risk. This definition is
 deliberately stricter than requiring high mutual information with image labels.
-It asks whether \(z_t\) preserves the geometry, temporal state, uncertainty, and
+It asks whether $`z_t`$ preserves the geometry, temporal state, uncertainty, and
 causal structure needed by the action. Two representations can be equivalent
 for classification yet radically different for collision avoidance or contact.
 
@@ -49,8 +47,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

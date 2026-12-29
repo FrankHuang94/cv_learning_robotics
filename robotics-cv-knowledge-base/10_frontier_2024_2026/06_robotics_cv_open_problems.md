@@ -1,10 +1,9 @@
-# Robotics Cv Open Problems
+# Robotics CV Open Problems
 
 > **Last Updated:** 2026-10-18
 > **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Robotics Cv Open Problems must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [World Model Vs VLA](05_world_model_vs_vla.md), [Future Roadmaps](07_future_roadmaps.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Robotics CV Open Problems must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [World Model vs VLA](05_world_model_vs_vla.md), [Future Roadmaps](07_future_roadmaps.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
@@ -19,7 +18,6 @@ The hardest open problems are coupled. Cluttered manipulation combines occlusion
 Safety-aware perception needs calibrated detection of people, tools, fragile objects, forbidden regions, and model uncertainty under domain shift. Multi-agent scenes add intent prediction, communication, and mutual occlusion. Lifelong adaptation must incorporate new objects and sensor conditions without erasing validated behavior. Open-world perception must map semantic novelty to action relevance: an unknown object may be ignorable, graspable after inspection, or a reason to stop.
 
 Research protocols should emphasize adversarial rearrangement, transparent and reflective objects, lighting and calibration drift, long unattended runs, recovery after induced errors, and worst-group performance. The key metric is a reliability profile: probability and severity of failure, detectability before harm, recovery probability, and human intervention burden.
-
 
 ## Core Technical Ideas
 
@@ -40,22 +38,20 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
 require accounting for resets, interventions, remote operation, and selection.
 
-For **Robotics Cv Open Problems**, the paper-level specification should name the random variables,
+For **Robotics CV Open Problems**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -140,7 +136,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for robotics cv open problems, and
+1. Which latent variables are necessary and sufficient for robotics CV open problems, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?

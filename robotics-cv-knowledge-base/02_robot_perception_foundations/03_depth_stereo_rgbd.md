@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Foundational
 > **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Depth Stereo RGB-D must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Camera Models Calibration](02_camera_models_calibration.md), [Motion And Temporal Perception](04_motion_and_temporal_perception.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Camera Models Calibration](02_camera_models_calibration.md), [Motion and Temporal Perception](04_motion_and_temporal_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -12,8 +11,7 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For depth stereo rgb-d, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
+For depth stereo RGB-D, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
 
 ## Core Technical Ideas
 
@@ -34,12 +32,14 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 The canonical formulation is Bayesian filtering:
-\[
+
+```math
 p(x_t\mid o_{1:t},a_{1:t-1}) \propto
 p(o_t\mid x_t)\int p(x_t\mid x_{t-1},a_{t-1})
 p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
-\]
-The state \(x_t\) may contain camera pose, object pose, velocity, calibration,
+```
+
+The state $`x_t`$ may contain camera pose, object pose, velocity, calibration,
 contact, or map variables. A learned estimator changes the parameterization,
 but it does not remove observability, synchronization, or uncertainty. The
 important question is which latent variables are identifiable under the
@@ -52,8 +52,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -138,7 +136,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for depth stereo rgb-d, and
+1. Which latent variables are necessary and sufficient for depth stereo RGB-D, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?
@@ -151,7 +149,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Foundation models for stereo and depth**
 

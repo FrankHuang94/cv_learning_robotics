@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
 > **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Robot Data Bottleneck must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Overview](00_overview.md), [Teleoperation And Demonstrations](02_teleoperation_and_demonstrations.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Overview](00_overview.md), [Teleoperation and Demonstrations](02_teleoperation_and_demonstrations.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -15,7 +14,6 @@ The robotics-first question is not whether a model can describe an image, but wh
 Robot trajectories are costly because every sample consumes wall-clock hardware time and couples to a specific camera layout, controller, gripper, calibration, and operator. Failures damage equipment and are under-recorded; successful demonstrations overrepresent smooth behavior and underrepresent recovery. Unlike text, robot data cannot be copied from the public web with its action semantics intact.
 
 A robotics data flywheel deploys a partially capable policy, logs uncertainty and interventions, prioritizes informative failures, relabels outcomes, retrains, and redeploys. Its defensibility comes from fleet access, standardized hardware, teleoperation infrastructure, task distribution, and outcome labels rather than raw video volume. Google DeepMind's RT-X effort, Tesla's fleet logic, autonomous-driving programs, and humanoid startups illustrate different possible moats, but public evidence about proprietary dataset quality remains limited. Scaling must address selection bias, embodiment normalization, safety gating, and data governance.
-
 
 ## Core Technical Ideas
 
@@ -37,9 +35,9 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 Robot data are samples from a behavior policy, not an independent and
 identically distributed image corpus. A trajectory
-\(\tau=(o_0,a_0,\ldots,o_T)\sim p_{\mu,e,\mathcal{E}}(\tau)\) depends on the
-operator or collection policy \(\mu\), embodiment \(e\), and environment
-\(\mathcal{E}\). Dataset scaling changes this mixture and therefore changes both
+$`\tau=(o_0,a_0,\ldots,o_T)\sim p_{\mu,e,\mathcal{E}}(\tau)`$ depends on the
+operator or collection policy $`\mu`$, embodiment $`e`$, and environment
+$`\mathcal{E}`$. Dataset scaling changes this mixture and therefore changes both
 coverage and bias. Effective sample size can be far smaller than frame count
 because adjacent observations, repeated resets, and scripted demonstrations are
 strongly correlated.
@@ -51,8 +49,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -150,7 +146,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Scale.** Company-reported real-robot data scales grew by an order of magnitude between 2024 and 2026:
 

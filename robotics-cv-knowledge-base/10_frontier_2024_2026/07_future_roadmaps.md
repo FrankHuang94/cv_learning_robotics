@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Frontier
 > **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Future Roadmaps must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Industry Status 2026](08_industry_status_2026.md), [Robotics Cv Open Problems](06_robotics_cv_open_problems.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Industry Status 2026](08_industry_status_2026.md), [Robotics CV Open Problems](06_robotics_cv_open_problems.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
@@ -21,7 +20,6 @@ World models are likely to become data engines before universal planners. Near-t
 Three- to five-year progress depends on robot-native spatial intelligence: persistent object-centric 3D/4D memory, affordance and reachability queries, dynamic human-aware maps, and representations that connect semantics to material and contact. Visuotactile fusion should expand from laboratory sensors to scalable fingertips and whole-hand sensing. Deformables, transparent objects, cables, packaging, and food will be decisive tests because they expose rigid visual abstractions.
 
 Deployment will push compact encoders, asynchronous hierarchies, quantization, edge accelerators, and explicit latency budgets. Safety research must pair learned perception with runtime monitors, uncertainty-triggered help, constrained control, and auditable logs. The strongest roadmap is not “one model controls everything,” but a measurable architecture combining broad priors, persistent state, predictive checks, high-rate feedback, and graceful escalation.
-
 
 ## Core Technical Ideas
 
@@ -42,8 +40,8 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
@@ -56,8 +54,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -155,7 +151,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Checking the June 2026 roadmap against October 2026 evidence**
 

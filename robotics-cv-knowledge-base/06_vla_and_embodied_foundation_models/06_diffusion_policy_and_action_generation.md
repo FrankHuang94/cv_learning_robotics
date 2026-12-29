@@ -1,10 +1,9 @@
-# Diffusion Policy And Action Generation
+# Diffusion Policy and Action Generation
 
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Diffusion Policy And Action Generation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [World Models For Robotics](05_world_models_for_robotics.md), [Generalist Vs Specialist](07_generalist_vs_specialist.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Diffusion Policy and Action Generation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [World Models for Robotics](05_world_models_for_robotics.md), [Generalist vs Specialist](07_generalist_vs_specialist.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -15,7 +14,6 @@ The robotics-first question is not whether a model can describe an image, but wh
 Diffusion Policy represents a conditional distribution over action sequences and handles multimodal demonstrations better than mean regression. Receding-horizon execution restores feedback, while denoising iterations create a latency-quality trade-off. Consistency models, rectified flow, and flow matching seek fewer inference steps. The method is strongest for local dexterous behavior and becomes less reliable when high-level task decomposition or persistent memory is required.
 
 Fusion should be reliability-aware rather than simple concatenation. RGB contributes texture and semantics; depth or LiDAR adds range; tactile and force reveal local contact; proprioception supplies kinematic context; IMU stabilizes motion estimation. Calibration, timestamp error, unequal sampling rates, and missing modalities can dominate network architecture. Training with modality dropout and explicit uncertainty is therefore essential.
-
 
 ## Core Technical Ideas
 
@@ -37,17 +35,19 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
 trajectories.
 
-For **Diffusion Policy And Action Generation**, the paper-level specification should name the random variables,
+For **Diffusion Policy and Action Generation**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
@@ -55,23 +55,22 @@ deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
 
-
 ### Score-Based Action Modeling
 
 Diffusion policies corrupt demonstrated action sequences with noise and learn
 to reverse that process conditioned on observations. In a standard
 parameterization,
-\(a^k=\sqrt{\bar\alpha_k}a^0+\sqrt{1-\bar\alpha_k}\epsilon\), and the network
-minimizes \(\mathbb{E}\|\epsilon-\epsilon_\theta(a^k,k,c)\|^2\). The conditional
+$`a^k=\sqrt{\bar\alpha_k}a^0+\sqrt{1-\bar\alpha_k}\epsilon`$, and the network
+minimizes $`\mathbb{E}\|\epsilon-\epsilon_\theta(a^k,k,c)\|^2`$. The conditional
 distribution can represent multiple valid grasps or trajectories without
 averaging them. The cost is iterative inference and sensitivity to the noise
 schedule, number of denoising steps, action normalization, and temporal horizon.
 
-The deployed controller usually predicts \(H\) actions but executes only the
-first \(h\). Small \(h\) improves feedback and raises inference load; large
-\(h\) lowers compute but makes the policy open-loop. Temporal ensembling smooths
+The deployed controller usually predicts $`H`$ actions but executes only the
+first $`h`$. Small $`h`$ improves feedback and raises inference load; large
+$`h`$ lowers compute but makes the policy open-loop. Temporal ensembling smooths
 overlapping chunks but can blur abrupt contact transitions. Experiments should
-sweep \(H\), \(h\), denoising steps, and observation latency jointly, because
+sweep $`H`$, $`h`$, denoising steps, and observation latency jointly, because
 the best offline denoising loss may not produce the best closed-loop policy.
 
 ### Comparison with Flow and Autoregression
@@ -84,7 +83,6 @@ mode coverage with task-relevant clusters, not just mean squared action error.
 For contact-rich tasks, analyze approach, first contact, force buildup,
 manipulation, and release separately; a decoder can be strong in free space and
 unstable at contact.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -182,7 +180,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Flow matching has become the default continuous action generator in open and industrial VLAs.** Examples include:
 

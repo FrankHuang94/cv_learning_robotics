@@ -5,7 +5,6 @@
 > **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Overview Roadmap must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [VLA Model Architectures](01_vla_model_architectures.md), [Knowledge Base Index](../INDEX.md)
 
-
 ## Overview
 
 A VLA maps visual observations, language, and robot state to actions, often by adapting a pretrained VLM and adding an action decoder. Architectures differ in action tokenization, continuous regression, diffusion or flow heads, action chunking, memory, and control hierarchy. The central constraint is multi-timescale operation: semantic reasoning can run at a few hertz, while stable contact and whole-body control may require tens to hundreds of hertz. World models instead learn predictive state transitions and can support imagination or planning; hybrid systems increasingly combine both.
@@ -17,7 +16,6 @@ The contemporary stack has four coupled layers. Perception converts sensor strea
 The important change from classical robot perception is not that detection disappeared. Detection, segmentation, pose, tracking, mapping, and calibration still occur either explicitly or inside learned features. What changed is the training objective and interface: perception is increasingly optimized jointly with language and action, and representations may be latent rather than human-labeled. This can preserve task-relevant cues that a hand-designed interface omits, but it also makes geometry, uncertainty, and failure causes harder to inspect.
 
 A plausible near-term architecture is hierarchical and asynchronous. A large multimodal model performs open-vocabulary interpretation and task decomposition at low frequency; an object-centric 3D memory maintains persistent state; a predictive model evaluates candidate transitions; and a compact reactive policy executes action chunks under safety constraints. Figure's Helix makes the timescale split explicit, while pi0.5 combines high-level textual subtask prediction with a continuous flow-matching action expert. These are design points, not proof that hierarchy is solved: both persistent memory and recovery remain weakly evaluated.
-
 
 ```mermaid
 graph TD
@@ -57,11 +55,13 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
@@ -74,7 +74,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
 
 ### A Taxonomy by Information Flow
 
@@ -109,7 +108,6 @@ adaptation budget. Fifth, evaluate unattended operation and calibrated
 abstention. Each stage should preserve the earlier controls, otherwise apparent
 long-horizon progress can come from easier resets, more permissive success
 criteria, or hidden human assistance.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -207,7 +205,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 Three structural shifts define the stack as of October 2026.
 

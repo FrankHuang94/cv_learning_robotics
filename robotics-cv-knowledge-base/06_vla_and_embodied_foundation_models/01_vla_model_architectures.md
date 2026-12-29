@@ -5,7 +5,6 @@
 > **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. VLA Model Architectures must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [Overview Roadmap](00_overview_roadmap.md), [RT-1 RT-2 RT-X](02_rt1_rt2_rtx.md), [Knowledge Base Index](../INDEX.md)
 
-
 ## Overview
 
 A VLA maps visual observations, language, and robot state to actions, often by adapting a pretrained VLM and adding an action decoder. Architectures differ in action tokenization, continuous regression, diffusion or flow heads, action chunking, memory, and control hierarchy. The central constraint is multi-timescale operation: semantic reasoning can run at a few hertz, while stable contact and whole-body control may require tens to hundreds of hertz. World models instead learn predictive state transitions and can support imagination or planning; hybrid systems increasingly combine both.
@@ -20,9 +19,7 @@ Short-horizon control asks the network to react locally, often at 10-50 Hz or fa
 
 Internally, VLAs must resolve referring expressions, parse object parts and support relations, infer occlusion and depth, identify grasp regions, track state changes, and distinguish reachable from merely visible objects. Internet pretraining supplies semantic breadth, but metric pose, force, friction, and embodiment-specific reachability still come primarily from robot data, geometry modules, or interaction.
 
-
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
-
 
 ## Core Technical Ideas
 
@@ -44,11 +41,13 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
@@ -62,12 +61,11 @@ deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
 
-
 ### Tokenization, Fusion, and Action Heads
 
-Suppose image patches produce tokens \(v\), language produces \(w\),
-proprioception produces \(q\), and previous actions produce \(u\). Early fusion
-applies a shared transformer to \([v,w,q,u]\); late fusion encodes modalities
+Suppose image patches produce tokens $`v`$, language produces $`w`$,
+proprioception produces $`q`$, and previous actions produce $`u`$. Early fusion
+applies a shared transformer to $`[v,w,q,u]`$; late fusion encodes modalities
 separately and combines them through cross-attention; a two-tower policy keeps a
 large semantic backbone separate from a small action expert. Early fusion
 maximizes interaction capacity but is expensive at control rate. Late fusion
@@ -95,7 +93,6 @@ success and failure composition. If removing language barely affects motor
 tasks, the model may be a visual policy with an instruction selector rather
 than a genuinely grounded VLA. If longer history helps only in the original
 scene, the model may memorize reset dynamics instead of tracking state.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -180,7 +177,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for vla model architectures, and
+1. Which latent variables are necessary and sufficient for VLA model architectures, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?
@@ -193,7 +190,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 Recent architectures make the multi-timescale interface more explicit.
 

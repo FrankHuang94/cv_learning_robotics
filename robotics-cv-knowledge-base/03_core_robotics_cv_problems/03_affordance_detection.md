@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
 > **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Affordance Detection must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Pose Estimation And 6D Pose](02_pose_estimation_and_6d_pose.md), [Grasp Perception](04_grasp_perception.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Pose Estimation and 6D Pose](02_pose_estimation_and_6d_pose.md), [Grasp Perception](04_grasp_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -15,7 +14,6 @@ The robotics-first question is not whether a model can describe an image, but wh
 Affordances are action opportunities relative to an agent, not immutable object labels. A mug can be graspable at its handle, containable in its cavity, and pourable under a suitable orientation; the same regions may be unreachable from the current configuration. Gibson's ecological framing and later robotics work therefore imply a conditional function A(x, a, e): feasibility depends on scene state x, candidate action a, and embodiment e.
 
 Three formulations dominate. Object-level classification predicts verbs such as openable or sit-able, but loses contact geometry. Dense affordance segmentation predicts pixels or points associated with grasping, cutting, supporting, or traversing, but often treats labels as static. Action-conditioned scoring evaluates candidate interactions and is closest to control, yet requires expensive demonstrations or simulation. Modern VLMs improve semantic proposals and novel-object transfer, while methods such as Where2Act, VAT-Mart, and ActAfford expose 3D interaction points and trajectories. The unresolved issue is grounding linguistic plausibility in force closure, articulation, reachability, and post-contact state.
-
 
 ## Core Technical Ideas
 
@@ -35,12 +33,14 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-For a perception output \(y=f_\theta(o)\), the correct objective is not merely
-\(\ell(y,y^\star)\) but expected downstream regret:
-\[
+For a perception output $`y=f_\theta(o)`$, the correct objective is not merely
+$`\ell(y,y^\star)`$ but expected downstream regret:
+
+```math
 \mathcal{R}(\theta)=\mathbb{E}\left[
 J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
-\]
+```
+
 This exposes why annotation metrics can be misleading. A small mask error on a
 background pixel may be irrelevant, while a similar error at a grasp contact,
 door edge, or traversability boundary changes the feasible action set. Research
@@ -54,8 +54,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

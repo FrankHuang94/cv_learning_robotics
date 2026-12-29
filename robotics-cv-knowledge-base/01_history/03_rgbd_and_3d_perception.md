@@ -1,10 +1,9 @@
-# RGB-D And 3D Perception
+# RGB-D and 3D Perception
 
 > **Last Updated:** 2026-10-18
 > **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. RGB-D And 3D Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. RGB-D and 3D Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [Learning Based Robot Vision](02_learning_based_robot_vision.md), [Deep Robot Perception](04_deep_robot_perception.md), [Knowledge Base Index](../INDEX.md)
-
 
 ## Overview
 
@@ -12,8 +11,7 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For rgb-d and 3d perception, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
+For RGB-D and 3D perception, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
 
 ## Core Technical Ideas
 
@@ -35,22 +33,20 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 The history can be organized as successive factorizations of the same latent
 state-estimation problem. Geometric systems specify an observation model
-\(p(o_t\mid x_t)\) and transition model \(p(x_t\mid x_{t-1},a_{t-1})\);
+$`p(o_t\mid x_t)`$ and transition model $`p(x_t\mid x_{t-1},a_{t-1})`$;
 discriminative systems estimate task variables directly; foundation models
 learn broad priors before robot adaptation. These are not mutually exclusive.
 Modern systems still solve coordinate transforms, correspondence, filtering,
 and constrained optimization even when those operations are embedded in a
 neural network.
 
-For **RGB-D And 3D Perception**, the paper-level specification should name the random variables,
+For **RGB-D and 3D Perception**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -135,7 +131,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for rgb-d and 3d perception, and
+1. Which latent variables are necessary and sufficient for RGB-D and 3D perception, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?

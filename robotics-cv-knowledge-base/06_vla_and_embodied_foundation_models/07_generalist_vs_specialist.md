@@ -1,10 +1,9 @@
-# Generalist Vs Specialist
+# Generalist vs Specialist
 
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Generalist Vs Specialist must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Levels Of Generalization](08_levels_of_generalization.md), [Diffusion Policy And Action Generation](06_diffusion_policy_and_action_generation.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Generalist vs Specialist must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Levels of Generalization](08_levels_of_generalization.md), [Diffusion Policy and Action Generation](06_diffusion_policy_and_action_generation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -20,9 +19,7 @@ Robotic control resists a pure language-model scaling analogy because data is ex
 
 The emerging architecture is hybrid: a generalist model handles language, semantics, task decomposition, and skill selection; persistent metric or object-centric memory supports spatial consistency; specialist policies execute contact-rich skills; and planning or control enforces constraints. The research question is which interfaces allow shared learning without sacrificing verifiability and rate.
 
-
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
-
 
 ## Core Technical Ideas
 
@@ -44,24 +41,25 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
 trajectories.
 
-For **Generalist Vs Specialist**, the paper-level specification should name the random variables,
+For **Generalist vs Specialist**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
 
 ### Capacity Allocation and Routing
 
@@ -74,11 +72,11 @@ skill libraries occupy intermediate points. The relevant quantity is not total
 parameter count but target performance under fixed data, compute, latency, and
 validation budgets.
 
-Measure transfer with a matrix \(T_{ij}\): improvement on target \(j\) from
-adding source \(i\) at a fixed target-data budget. Positive average transfer can
+Measure transfer with a matrix $`T_{ij}`$: improvement on target $`j`$ from
+adding source $`i`$ at a fixed target-data budget. Positive average transfer can
 hide severe negative entries. Cluster sources by visual domain, task semantics,
 kinematics, action convention, or contact regime and test which grouping best
-predicts \(T\). This turns an architectural slogan into a falsifiable study of
+predicts $`T`$. This turns an architectural slogan into a falsifiable study of
 what is actually shared.
 
 ### Hybrid Accountability
@@ -90,7 +88,6 @@ specialist controller has a validated operating envelope. Interfaces need
 confidence, frame conventions, termination conditions, and failure codes.
 Otherwise modularity merely relocates ambiguity. Evaluate routing mistakes,
 specialist failures, and interface failures separately.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -188,7 +185,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 Evidence from 2025–2026 sharpens rather than settles the debate.
 

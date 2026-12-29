@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
 > **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Spatial Reasoning Bottlenecks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Occupancy And World Representation](06_occupancy_and_world_representation.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Occupancy and World Representation](06_occupancy_and_world_representation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -15,7 +14,6 @@ The robotics-first question is not whether a model can describe an image, but wh
 Multimodal models often answer spatial questions from dataset priors rather than maintaining a metric, viewpoint-consistent scene model. Left/right depends on reference frame; front/behind changes with viewpoint; containment requires boundary reasoning; support requires gravity and contact; reachability requires robot kinematics and collision geometry. Token-level language supervision rarely identifies these latent variables.
 
 Failure categories include frame confusion, depth-order inversion, inconsistent counting, poor mental rotation, loss of object permanence, and inability to distinguish semantic proximity from executable reach. 2D benchmarks can reward plausible text without testing physical validity. Robotics evaluation should instead perturb viewpoints, move occluders, ask counterfactual action questions, and verify predictions through reachability or manipulation. Explicit 3D maps help geometry but do not automatically encode functional relations; implicit VLM representations carry semantics but are difficult to audit. Hybrid object-centric metric memory is a leading direction.
-
 
 ## Core Technical Ideas
 
@@ -35,10 +33,10 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-A spatial model estimates a scene field or structured state \(S_t\) from posed
+A spatial model estimates a scene field or structured state $`S_t`$ from posed
 observations. It should answer at least four query classes: occupancy
-\(p(\mathrm{occ}(q))\), semantics \(p(c\mid q)\), geometry such as signed
-distance \(d(q)\), and dynamics \(p(S_{t+1}\mid S_t,a_t)\). Rendering quality is
+$`p(\mathrm{occ}(q))`$, semantics $`p(c\mid q)`$, geometry such as signed
+distance $`d(q)`$, and dynamics $`p(S_{t+1}\mid S_t,a_t)`$. Rendering quality is
 not sufficient: planning needs conservative free space, consistent frames, and
 bounded update latency. The representation must distinguish unobserved space
 from observed free space, a distinction that image synthesis metrics often
@@ -51,8 +49,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -150,7 +146,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **New benchmarks make the bottleneck measurable**
 

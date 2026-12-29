@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Foundational
 > **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Sensor Fusion must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [State Estimation And Uncertainty](05_state_estimation_and_uncertainty.md), [Real Time Constraints](07_real_time_constraints.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [State Estimation and Uncertainty](05_state_estimation_and_uncertainty.md), [Real Time Constraints](07_real_time_constraints.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Fusion should be reliability-aware rather than simple concatenation. RGB contributes texture and semantics; depth or LiDAR adds range; tactile and force reveal local contact; proprioception supplies kinematic context; IMU stabilizes motion estimation. Calibration, timestamp error, unequal sampling rates, and missing modalities can dominate network architecture. Training with modality dropout and explicit uncertainty is therefore essential.
-
 
 ## Core Technical Ideas
 
@@ -34,12 +32,14 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 The canonical formulation is Bayesian filtering:
-\[
+
+```math
 p(x_t\mid o_{1:t},a_{1:t-1}) \propto
 p(o_t\mid x_t)\int p(x_t\mid x_{t-1},a_{t-1})
 p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
-\]
-The state \(x_t\) may contain camera pose, object pose, velocity, calibration,
+```
+
+The state $`x_t`$ may contain camera pose, object pose, velocity, calibration,
 contact, or map variables. A learned estimator changes the parameterization,
 but it does not remove observability, synchronization, or uncertainty. The
 important question is which latent variables are identifiable under the
@@ -52,8 +52,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

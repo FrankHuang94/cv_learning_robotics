@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
 > **Why It Matters for Robotics:** Vision is informative before contact, but touch, force, proprioception, depth, and language resolve ambiguities that RGB alone cannot observe. Visuotactile Learning must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Rgb Depth Tactile Proprioception](01_rgb_depth_tactile_proprioception.md), [Language Grounded Perception](03_language_grounded_perception.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [RGB Depth Tactile Proprioception](01_rgb_depth_tactile_proprioception.md), [Language Grounded Perception](03_language_grounded_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Multimodal fusion requires alignment in space, time, and semantics. Early fusion
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Fusion should be reliability-aware rather than simple concatenation. RGB contributes texture and semantics; depth or LiDAR adds range; tactile and force reveal local contact; proprioception supplies kinematic context; IMU stabilizes motion estimation. Calibration, timestamp error, unequal sampling rates, and missing modalities can dominate network architecture. Training with modality dropout and explicit uncertainty is therefore essential.
-
 
 ## Core Technical Ideas
 
@@ -33,12 +31,12 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-For modalities \(o_t^{1:M}\), fusion estimates
-\(p(x_t\mid o_{1:t}^{1:M})\) while accounting for asynchronous timestamps,
+For modalities $`o_t^{1:M}`$, fusion estimates
+$`p(x_t\mid o_{1:t}^{1:M})`$ while accounting for asynchronous timestamps,
 calibration, and modality-dependent failure. Conditional independence is rarely
 valid: tactile observations depend on actions and contact, depth failure
 correlates with material, and proprioception shares controller latency. A
-robust fusion model should expose reliability variables \(r_t^m\) and degrade
+robust fusion model should expose reliability variables $`r_t^m`$ and degrade
 gracefully when one modality is delayed, saturated, absent, or inconsistent.
 
 For **Visuotactile Learning**, the paper-level specification should name the random variables,
@@ -48,8 +46,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -147,7 +143,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Tactile sensing moved from research rigs toward products and foundation models.**
 

@@ -1,10 +1,9 @@
-# 3D Gaussian Splatting For Robotics
+# 3D Gaussian Splatting for Robotics
 
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. 3D Gaussian Splatting For Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. 3D Gaussian Splatting for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [Neural Scene Representations](03_neural_scene_representations.md), [Dynamic 4D Scene Understanding](05_dynamic_4d_scene_understanding.md), [Knowledge Base Index](../INDEX.md)
-
 
 ## Overview
 
@@ -13,7 +12,6 @@ Spatial representations encode different invariants. Point clouds preserve measu
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 3D Gaussian Splatting offers fast differentiable rendering through anisotropic primitives and rasterization, often making it more practical than NeRF for visualization and map updates. Robotics still needs geometry extraction, free-space guarantees, semantic features, memory bounds, and dynamic-object handling. A photometrically excellent splat map can be unsafe for collision checking unless coupled to depth, occupancy, or meshes.
-
 
 ## Core Technical Ideas
 
@@ -33,24 +31,22 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-A spatial model estimates a scene field or structured state \(S_t\) from posed
+A spatial model estimates a scene field or structured state $`S_t`$ from posed
 observations. It should answer at least four query classes: occupancy
-\(p(\mathrm{occ}(q))\), semantics \(p(c\mid q)\), geometry such as signed
-distance \(d(q)\), and dynamics \(p(S_{t+1}\mid S_t,a_t)\). Rendering quality is
+$`p(\mathrm{occ}(q))`$, semantics $`p(c\mid q)`$, geometry such as signed
+distance $`d(q)`$, and dynamics $`p(S_{t+1}\mid S_t,a_t)`$. Rendering quality is
 not sufficient: planning needs conservative free space, consistent frames, and
 bounded update latency. The representation must distinguish unobserved space
 from observed free space, a distinction that image synthesis metrics often
 erase.
 
-For **3D Gaussian Splatting For Robotics**, the paper-level specification should name the random variables,
+For **3D Gaussian Splatting for Robotics**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -135,7 +131,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for 3d gaussian splatting for robotics, and
+1. Which latent variables are necessary and sufficient for 3D gaussian splatting for robotics, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?
@@ -148,7 +144,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Gaussian splatting moved toward feed-forward construction and simulation use.**
 

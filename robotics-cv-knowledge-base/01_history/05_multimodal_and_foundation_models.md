@@ -1,10 +1,9 @@
-# Multimodal And Foundation Models
+# Multimodal and Foundation Models
 
 > **Last Updated:** 2026-10-18
 > **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. Multimodal And Foundation Models must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Deep Robot Perception](04_deep_robot_perception.md), [Embodied Ai 2024 2026](06_embodied_ai_2024_2026.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. Multimodal and Foundation Models must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Deep Robot Perception](04_deep_robot_perception.md), [Embodied AI 2024-2026](06_embodied_ai_2024_2026.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For multimodal and foundation models, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -35,22 +33,20 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 The history can be organized as successive factorizations of the same latent
 state-estimation problem. Geometric systems specify an observation model
-\(p(o_t\mid x_t)\) and transition model \(p(x_t\mid x_{t-1},a_{t-1})\);
+$`p(o_t\mid x_t)`$ and transition model $`p(x_t\mid x_{t-1},a_{t-1})`$;
 discriminative systems estimate task variables directly; foundation models
 learn broad priors before robot adaptation. These are not mutually exclusive.
 Modern systems still solve coordinate transforms, correspondence, filtering,
 and constrained optimization even when those operations are embedded in a
 neural network.
 
-For **Multimodal And Foundation Models**, the paper-level specification should name the random variables,
+For **Multimodal and Foundation Models**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

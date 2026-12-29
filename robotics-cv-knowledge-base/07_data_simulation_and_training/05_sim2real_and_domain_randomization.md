@@ -1,10 +1,9 @@
-# Sim2Real And Domain Randomization
+# Sim2real and Domain Randomization
 
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Sim2Real And Domain Randomization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Simulation Platforms](04_simulation_platforms.md), [Synthetic Data And Video Data](06_synthetic_data_and_video_data.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Sim2real and Domain Randomization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Simulation Platforms](04_simulation_platforms.md), [Synthetic Data and Video Data](06_synthetic_data_and_video_data.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -15,7 +14,6 @@ The robotics-first question is not whether a model can describe an image, but wh
 Domain randomization succeeds when simulation spans the real nuisance factors while preserving task-relevant causal structure. It is effective for texture, lighting, camera pose, object placement, and some rigid-body parameter variation. It fails when the simulator omits the relevant phenomenon: cable friction, cloth self-contact, suction leakage, transparent objects, actuator backlash, human behavior, or rare collisions.
 
 Photorealism primarily reduces appearance gap; dynamics realism reduces transition and contact gap. Neither guarantees policy transfer if the simulated behavior distribution differs from deployment. Isaac Sim/Lab emphasizes GPU-parallel training and sensor simulation; MuJoCo provides mature contact dynamics and control research; ManiSkill standardizes manipulation; Habitat emphasizes navigation; Genesis targets high-throughput generative simulation. Neural rendering and 3D Gaussian splatting can replay captured appearance, but interactive dynamics still require models of geometry, material, articulation, and contact.
-
 
 ## Core Technical Ideas
 
@@ -37,22 +35,20 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 Robot data are samples from a behavior policy, not an independent and
 identically distributed image corpus. A trajectory
-\(\tau=(o_0,a_0,\ldots,o_T)\sim p_{\mu,e,\mathcal{E}}(\tau)\) depends on the
-operator or collection policy \(\mu\), embodiment \(e\), and environment
-\(\mathcal{E}\). Dataset scaling changes this mixture and therefore changes both
+$`\tau=(o_0,a_0,\ldots,o_T)\sim p_{\mu,e,\mathcal{E}}(\tau)`$ depends on the
+operator or collection policy $`\mu`$, embodiment $`e`$, and environment
+$`\mathcal{E}`$. Dataset scaling changes this mixture and therefore changes both
 coverage and bias. Effective sample size can be far smaller than frame count
 because adjacent observations, repeated resets, and scripted demonstrations are
 strongly correlated.
 
-For **Sim2Real And Domain Randomization**, the paper-level specification should name the random variables,
+For **Sim2real and Domain Randomization**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

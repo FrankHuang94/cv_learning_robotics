@@ -1,10 +1,9 @@
-# How To Update This Database
+# How to Update This Database
 
 > **Last Updated:** 2026-10-18
 > **Level:** Foundational
-> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes. How To Update This Database must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Reading Path For Phd Student](01_reading_path_for_phd_student.md), [Research Questions Backlog](03_research_questions_backlog.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes. How to Update This Database must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Reading Path for PhD Student](01_reading_path_for_phd_student.md), [Research Questions Backlog](03_research_questions_backlog.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ A living survey should separate stable foundations from frontier claims, record 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For how to update this database, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -40,15 +38,13 @@ should be tied to source quality and replication status. Updating a note means
 changing the claim graph when evidence changes, preserving dates and unresolved
 contradictions rather than silently replacing old conclusions.
 
-For **How To Update This Database**, the paper-level specification should name the random variables,
+For **How to Update This Database**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -146,7 +142,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **October 2026 refresh**
 

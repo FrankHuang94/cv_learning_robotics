@@ -1,10 +1,9 @@
-# Object Detection For Robotics
+# Object Detection for Robotics
 
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Object Detection For Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Task Map](00_task_map.md), [Pose Estimation And 6D Pose](02_pose_estimation_and_6d_pose.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Object Detection for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Task Map](00_task_map.md), [Pose Estimation and 6D Pose](02_pose_estimation_and_6d_pose.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For object detection for robotics, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -33,27 +31,27 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-For a perception output \(y=f_\theta(o)\), the correct objective is not merely
-\(\ell(y,y^\star)\) but expected downstream regret:
-\[
+For a perception output $`y=f_\theta(o)`$, the correct objective is not merely
+$`\ell(y,y^\star)`$ but expected downstream regret:
+
+```math
 \mathcal{R}(\theta)=\mathbb{E}\left[
 J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
-\]
+```
+
 This exposes why annotation metrics can be misleading. A small mask error on a
 background pixel may be irrelevant, while a similar error at a grasp contact,
 door edge, or traversability boundary changes the feasible action set. Research
 should therefore report both task-native perception metrics and decision-aware
 metrics that weight errors by their physical consequence.
 
-For **Object Detection For Robotics**, the paper-level specification should name the random variables,
+For **Object Detection for Robotics**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -151,7 +149,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Open-vocabulary detection and segmentation consolidated into a few foundation models.**
 

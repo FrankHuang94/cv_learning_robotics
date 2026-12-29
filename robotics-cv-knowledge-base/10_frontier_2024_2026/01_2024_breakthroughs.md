@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Frontier
 > **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. 2024 Breakthroughs must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [State Of The Field](00_state_of_the_field.md), [2025 Breakthroughs](02_2025_breakthroughs.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [State of the Field](00_state_of_the_field.md), [2025 Breakthroughs](02_2025_breakthroughs.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
@@ -17,7 +16,6 @@ The robotics-first question is not whether a model can describe an image, but wh
 The 2024 inflection was openness and continuous action generation. OpenVLA and Octo made generalist policy weights and training recipes available for study. DROID expanded real-world manipulation diversity across scenes and operators. Mobile ALOHA showed that comparatively accessible hardware and imitation learning could produce coordinated mobile, bimanual behavior. Physical Intelligence's pi0 connected a pretrained multimodal backbone to a flow-matching action expert, making continuous action distributions central to the foundation-model discussion.
 
 The year also exposed evaluation weakness. Models were trained on overlapping Open X-Embodiment mixtures but tested on different robots, tasks, resets, and success definitions. SimplerEnv attempted scalable VLA evaluation through real-to-sim correspondence, while LIBERO and CALVIN remained common but imperfect proxies. The durable breakthrough was not a universally superior policy; it was a research program around open generalist models, heterogeneous data, action chunks, and reproducible adaptation.
-
 
 ## Core Technical Ideas
 
@@ -38,8 +36,8 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
@@ -52,8 +50,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
 > **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Language Conditioned Control must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Levels Of Generalization](08_levels_of_generalization.md), [Embodiment Scaling Questions](10_embodiment_scaling_questions.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Levels of Generalization](08_levels_of_generalization.md), [Embodiment Scaling Questions](10_embodiment_scaling_questions.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For language conditioned control, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -35,11 +33,13 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
@@ -53,7 +53,6 @@ deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
 
-
 ### Grounding and Ambiguity
 
 Language-conditioned control contains at least four subproblems: reference
@@ -65,10 +64,12 @@ allowing a policy to succeed without representing them. Counterfactual scenes
 and clarification options are needed to test genuine grounding.
 
 A useful factorization is
-\[
+
+```math
 p(a\mid o,\ell)=\sum_g p(a\mid o,g)\,p(g\mid o,\ell),
-\]
-where \(g\) is an explicit or latent grounded goal. This separates language
+```
+
+where $`g`$ is an explicit or latent grounded goal. This separates language
 errors from control errors and allows interventions: replace the inferred goal
 with ground truth and measure the remaining motor gap. End-to-end models can be
 analyzed with the same logic by probing or decoding their latent goal state.
@@ -81,7 +82,6 @@ safe refusal, not only completion. Human evaluation should use blinded raters
 and a written success rubric. For interactive correction, report how many
 turns and physical actions are required to recover, and whether corrections
 generalize beyond the episode.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -179,7 +179,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 Language is increasingly used as an intermediate control channel rather than only as a task specification.
 

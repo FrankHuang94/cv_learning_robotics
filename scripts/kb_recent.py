@@ -912,3 +912,6 @@ The historical significance of 2024–2026 is the shift from single demonstratio
 4. Run `python3 scripts/build_kb_zh.py`. The Chinese builder fails on any untranslated new entry, so the two editions cannot silently drift apart.
 """,
 }
+
+# Primary sources rendered under each "Recent Developments" section (shared by both editions).
+RECENT_SOURCES: dict[str, list[tuple[str, str]]] = {}

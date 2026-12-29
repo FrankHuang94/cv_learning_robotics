@@ -5,7 +5,6 @@
 > **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Industry Status 2026 must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [Future Roadmaps](07_future_roadmaps.md), [Knowledge Base Index](../INDEX.md)
 
-
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
 ## Overview
@@ -28,7 +27,6 @@ Policy, safety, and adjacent markets. China's NDRC warned in November 2025 of bu
 
 The research implication is that capital, announced capacity, and demonstrations have outrun published reliability evidence. Deployment claims should be read with unit counts, intervention and teleoperation accounting, and task definitions; announced factory capacity is not production, and preorders are not deliveries.
 
-
 ## Core Technical Ideas
 
 1. **Task-conditioned sufficiency.** Representations should retain variables required by the controller while excluding nuisance variation. The sufficient state differs for collision avoidance, insertion, cloth folding, and language-conditioned search.
@@ -48,8 +46,8 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
@@ -62,8 +60,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

@@ -5,7 +5,6 @@
 > **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Embodiment Scaling Questions must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [Language Conditioned Control](09_language_conditioned_control.md), [Knowledge Base Index](../INDEX.md)
 
-
 ## Overview
 
 A VLA maps visual observations, language, and robot state to actions, often by adapting a pretrained VLM and adding an action decoder. Architectures differ in action tokenization, continuous regression, diffusion or flow heads, action chunking, memory, and control hierarchy. The central constraint is multi-timescale operation: semantic reasoning can run at a few hertz, while stable contact and whole-body control may require tens to hundreds of hertz. World models instead learn predictive state transitions and can support imagination or planning; hybrid systems increasingly combine both.
@@ -13,7 +12,6 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
-
 
 ## Core Technical Ideas
 
@@ -35,11 +33,13 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
@@ -53,7 +53,6 @@ deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
 
-
 ### What Can Be Shared Across Bodies?
 
 Embodiments differ in morphology, action coordinates, workspace, sensing,
@@ -64,9 +63,9 @@ are strongly body-specific. A scalable architecture should state where this
 boundary is represented: embodiment tokens, morphology encoders, action
 adapters, kinematic retargeting, or separate experts.
 
-One can model a canonical task-space action \(u\) and embodiment-specific
-decoder \(a=D_e(u,q)\). This creates a testable bottleneck: does the canonical
-space preserve contact and whole-body constraints, and can a new \(D_e\) be
+One can model a canonical task-space action $`u`$ and embodiment-specific
+decoder $`a=D_e(u,q)`$. This creates a testable bottleneck: does the canonical
+space preserve contact and whole-body constraints, and can a new $`D_e`$ be
 learned with less data than a new policy? Alternatives learn a shared latent
 without explicit task-space meaning. Compare them at fixed target-embodiment
 data, including bodies whose kinematics differ qualitatively rather than only
@@ -74,14 +73,13 @@ different arm brands.
 
 ### Scaling-Law Methodology
 
-Robot scaling curves need independent axes for model parameters \(N\), number
-of trajectories \(D\), task diversity \(K\), embodiments \(E\), and deployment
-compute \(C\). Varying all at once cannot identify the source of improvement.
+Robot scaling curves need independent axes for model parameters $`N`$, number
+of trajectories $`D`$, task diversity $`K`$, embodiments $`E`$, and deployment
+compute $`C`$. Varying all at once cannot identify the source of improvement.
 Fit curves on multiple scales, reserve out-of-mixture tasks, and report
 uncertainty over dataset resampling and seeds. Measure the point at which adding
 heterogeneous data causes interference. The scientifically important result may
 be a boundary condition where scaling stops helping, not a smooth average trend.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -179,7 +177,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **New scaling evidence, much of it company-reported**
 

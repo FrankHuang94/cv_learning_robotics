@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
 > **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. pi0 GR00T Helix must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Openvla Octo And Open Models](03_openvla_octo_and_open_models.md), [World Models For Robotics](05_world_models_for_robotics.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [OpenVLA Octo and Open Models](03_openvla_octo_and_open_models.md), [World Models for Robotics](05_world_models_for_robotics.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
@@ -22,9 +21,7 @@ Figure's Helix, announced February 20, 2025, uses two jointly trained systems. A
 
 The comparison is not a leaderboard. pi0 emphasizes a reusable continuous action expert and heterogeneous co-training; GR00T emphasizes a platform-scale synthetic-data and humanoid ecosystem; Helix emphasizes onboard, high-rate, high-dimensional control through timescale separation. Humanoids must coordinate gaze, torso, balance, hands, and whole-body reach while self-motion changes perception, making embodiment and deployment architecture central.
 
-
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
-
 
 ## Core Technical Ideas
 
@@ -46,11 +43,13 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 A VLA policy models an action sequence conditioned on multimodal history and a
 goal:
-\[
+
+```math
 \pi_\theta(a_{t:t+H-1}\mid o_{t-K:t},q_{t-K:t},\ell,e),
-\]
-where \(q\) is proprioception, \(\ell\) is language, and \(e\) identifies the
-embodiment or action convention. The horizon \(H\), observation window \(K\),
+```
+
+where $`q`$ is proprioception, $`\ell`$ is language, and $`e`$ identifies the
+embodiment or action convention. The horizon $`H`$, observation window $`K`$,
 control rate, and execution strategy are part of the model definition. A
 one-step policy, an open-loop action chunk, and a receding-horizon diffusion
 policy induce different closed-loop systems even when trained on the same
@@ -64,7 +63,6 @@ deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
 
-
 ### Three Distinct System Hypotheses
 
 These systems should not be grouped merely because they target general-purpose
@@ -76,10 +74,10 @@ asynchronous hierarchy in which a slower semantic model conditions a compact
 high-rate visuomotor policy. The scientific hypotheses concern action
 distribution, data infrastructure, and timescale separation respectively.
 
-For flow matching, define a path between noise \(a^0\) and demonstrated action
-chunks \(a^1\), for example \(a^\tau=(1-\tau)a^0+\tau a^1\). A network predicts
-the velocity field \(v_\theta(a^\tau,\tau,c)\) under context \(c\), minimizing
-\(\mathbb{E}\|v_\theta-(a^1-a^0)\|^2\). At inference, integrating the learned
+For flow matching, define a path between noise $`a^0`$ and demonstrated action
+chunks $`a^1`$, for example $`a^\tau=(1-\tau)a^0+\tau a^1`$. A network predicts
+the velocity field $`v_\theta(a^\tau,\tau,c)`$ under context $`c`$, minimizing
+$`\mathbb{E}\|v_\theta-(a^1-a^0)\|^2`$. At inference, integrating the learned
 field maps noise to a conditional action sample. The important robotics
 variables are solver steps, chunk horizon, receding-horizon execution, and the
 frequency at which visual context is refreshed.
@@ -101,7 +99,6 @@ identical intervention accounting, which are generally unavailable. The
 appropriate scholarly response is to compare disclosed mechanisms and derive
 falsifiable experiments, while avoiding capability rankings unsupported by a
 shared protocol.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -186,7 +183,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for pi0 gr00t helix, and
+1. Which latent variables are necessary and sufficient for pi0 GR00T Helix, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?
@@ -199,7 +196,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **Physical Intelligence**
 

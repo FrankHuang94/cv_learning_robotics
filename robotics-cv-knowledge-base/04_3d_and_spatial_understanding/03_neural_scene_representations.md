@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
 > **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Neural Scene Representations must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Sfm Slam And Visual Odometry](02_sfm_slam_and_visual_odometry.md), [3D Gaussian Splatting For Robotics](04_3d_gaussian_splatting_for_robotics.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [SfM SLAM and Visual Odometry](02_sfm_slam_and_visual_odometry.md), [3D Gaussian Splatting for Robotics](04_3d_gaussian_splatting_for_robotics.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Spatial representations encode different invariants. Point clouds preserve measu
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For neural scene representations, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -33,10 +31,10 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-A spatial model estimates a scene field or structured state \(S_t\) from posed
+A spatial model estimates a scene field or structured state $`S_t`$ from posed
 observations. It should answer at least four query classes: occupancy
-\(p(\mathrm{occ}(q))\), semantics \(p(c\mid q)\), geometry such as signed
-distance \(d(q)\), and dynamics \(p(S_{t+1}\mid S_t,a_t)\). Rendering quality is
+$`p(\mathrm{occ}(q))`$, semantics $`p(c\mid q)`$, geometry such as signed
+distance $`d(q)`$, and dynamics $`p(S_{t+1}\mid S_t,a_t)`$. Rendering quality is
 not sufficient: planning needs conservative free space, consistent frames, and
 bounded update latency. The representation must distinguish unobserved space
 from observed free space, a distinction that image synthesis metrics often
@@ -49,8 +47,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

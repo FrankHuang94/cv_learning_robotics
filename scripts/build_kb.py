@@ -7,7 +7,8 @@ from datetime import date
 from pathlib import Path
 import re
 
-from kb_recent import RECENT_UPDATES
+from kb_recent import RECENT_SOURCES, RECENT_UPDATES
+from kb_topics import TOPIC_NOTES, TOPIC_READING
 
 
 ROOT = Path(__file__).resolve().parents[1] / "robotics-cv-knowledge-base"
@@ -943,7 +944,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for {topic.lower()}, and
+1. Which latent variables are necessary and sufficient for {in_sentence(topic)}, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?
@@ -958,8 +959,33 @@ is not an analysis.
 """.strip()
 
 
+TITLE_WORDS = {
+    "3d": "3D", "4d": "4D", "6d": "6D", "ai": "AI", "cv": "CV", "gr00t": "GR00T", "octo": "Octo", "openvla": "OpenVLA",
+    "phd": "PhD", "pi0": "pi0", "rgb": "RGB", "rgbd": "RGB-D", "rt1": "RT-1", "rt2": "RT-2", "rtx": "RT-X", "sfm": "SfM",
+    "slam": "SLAM", "vla": "VLA", "helix": "Helix",
+}
+SMALL_WORDS = {"and", "as", "for", "in", "of", "the", "to", "vs", "with"}
+
+
 def title(slug: str) -> str:
-    return re.sub(r"^\d+_", "", slug).replace("_", " ").title().replace("Vla", "VLA").replace("Rgbd", "RGB-D").replace("Rt1", "RT-1").replace("Rt2", "RT-2").replace("Rtx", "RT-X").replace("Pi0", "pi0").replace("Gr00T", "GR00T").replace("3D", "3D").replace("4D", "4D")
+    words = re.sub(r"^\d+_", "", slug).split("_")
+    text = " ".join(
+        TITLE_WORDS.get(w, w if w in SMALL_WORDS and i else w.capitalize()) for i, w in enumerate(words)
+    )
+    return text.replace("2024 2026", "2024-2026")
+
+
+def in_sentence(text: str) -> str:
+    """Lower-case a title for running text while keeping acronyms and names."""
+    return " ".join(w if w in TITLE_WORDS.values() else w.lower() for w in text.split(" "))
+
+
+def github_math(text: str) -> str:
+    r"""Convert \( \) and \[ \] to the delimiters that GitHub renders."""
+    text = re.sub(r"\s*\\\[(.*?)\\\]\s*", lambda m: f"\n\n```math\n{m[1].strip()}\n```\n\n", text, flags=re.S)
+    text = re.sub(r"\\\((.*?)\\\)", lambda m: "$`" + " ".join(m[1].split()) + "`$", text, flags=re.S)
+    text = re.sub(r"(?<=[\u3400-\u9fff])(?=\$`)|(?<=`\$)(?=[\u3400-\u9fff])", " ", text)
+    return re.sub(r"\n{3,}", "\n\n", text)
 
 
 def level(directory: str) -> str:
@@ -1008,18 +1034,29 @@ def topic_analysis(slug: str, topic: str) -> str:
     if "event_camera" in key:
         additions.append("Event cameras asynchronously report brightness changes with microsecond-scale latency, high dynamic range, and little motion blur. They suit high-speed interception, drone flight, and visual servoing, but require new representations, calibration, fusion, and benchmarks. Most foundation models assume frames, so event-to-token pretraining and low-power deployment remain open.")
     if not text and not additions:
-        additions.append(f"For {topic.lower()}, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.")
+        additions.append(f"For {in_sentence(topic)}, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.")
     return (text + "\n\n" + "\n\n".join(additions)).strip()
 
 
+def topic_notes(directory: str, slug: str) -> str:
+    text = TOPIC_NOTES.get(f"{directory}/{slug}", "").strip()
+    return f"\n## Topic Notes\n\n{text}\n" if text else ""
+
+
+def source_links(key: str, label: str) -> str:
+    rows = RECENT_SOURCES.get(key, [])
+    return f"\n\n**{label}** " + " · ".join(f"[{n}]({u})" for n, u in rows) if rows else ""
+
+
 def recent_updates(directory: str, slug: str) -> str:
-    text = RECENT_UPDATES.get(f"{directory}/{slug}", "").strip()
+    key = f"{directory}/{slug}"
+    text = RECENT_UPDATES.get(key, "").strip()
     if not text:
         return ""
     return f"""
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
-{text}
+{text}{source_links(key, "Sources:")}
 """
 
 
@@ -1041,7 +1078,7 @@ def note_inputs(directory: str, slug: str) -> tuple[list, list, list, bool]:
         ("Annual Review of Control, Robotics, and Autonomous Systems", "https://www.annualreviews.org/journal/control"),
         ("IEEE Robotics and Automation Letters", "https://www.ieee-ras.org/publications/ra-l"),
     ]
-    return systems, datasets, src, recent
+    return systems, datasets, TOPIC_READING.get(f"{directory}/{slug}", []) + src, recent
 
 
 def note(directory: str, slug: str) -> str:
@@ -1090,6 +1127,7 @@ The robotics-first question is not whether a model can describe an image, but wh
 {topic_analysis(slug, t)}
 
 {diagram}
+{topic_notes(directory, slug)}
 ## Core Technical Ideas
 
 1. **Task-conditioned sufficiency.** Representations should retain variables required by the controller while excluding nuisance variation. The sufficient state differs for collision avoidance, insertion, cloth folding, and language-conditioned search.
@@ -1257,7 +1295,7 @@ def main() -> None:
         out = ROOT / directory
         out.mkdir(parents=True, exist_ok=True)
         for slug in slugs.split():
-            (out / f"{slug}.md").write_text(note(directory, slug), encoding="utf-8")
+            (out / f"{slug}.md").write_text(github_math(note(directory, slug)), encoding="utf-8")
             paths.append((directory, slug))
     (ROOT / "README.md").write_text(make_readme(), encoding="utf-8")
     (ROOT / "INDEX.md").write_text(make_index(paths), encoding="utf-8")

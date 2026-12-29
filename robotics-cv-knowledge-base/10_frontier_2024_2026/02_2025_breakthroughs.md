@@ -5,7 +5,6 @@
 > **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. 2025 Breakthroughs must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [2024 Breakthroughs](01_2024_breakthroughs.md), [2026 Current Frontier](03_2026_current_frontier.md), [Knowledge Base Index](../INDEX.md)
 
-
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
 ## Overview
@@ -21,7 +20,6 @@ These systems should be compared cautiously. pi0.5 reports controlled ablations 
 The second half of 2025 added four durable results. First, reinforcement learning returned on top of imitation pretraining: Physical Intelligence's pi*0.6 with RECAP (November 2025) used advantage-conditioned offline RL, autonomous experience, and teleoperator corrections to report more than doubled throughput on laundry, box assembly, and espresso tasks, while academic systems such as SimpleVLA-RL and piRL extended online RL to open VLAs. Second, world models acquired control roles: Meta's V-JEPA 2 (June) planned zero-shot pick-and-place from a latent predictor trained on under 62 hours of robot video, DeepMind's Genie 3 (August) generated interactive worlds in real time, Dreamer 4 trained agents purely inside an offline world model, and Ctrl-World and a Veo-based evaluator ranked robot policies without physical rollouts. Third, the reasoner-plus-actor split became explicit in Gemini Robotics 1.5 and ER 1.5 (September 25) and in GR00T N1.6 with Cosmos Reason (December). Fourth, data and evaluation scaled: Generalist AI reported scaling relations at more than 270,000 hours of real data (GEN-0, November), TRI published a careful large-behavior-model study, RoboArena introduced distributed blind pairwise evaluation, and the NeurIPS BEHAVIOR Challenge showed that even the best entry reached only about 26% partial credit on fifty household tasks.
 
 On the perception side, feed-forward geometry won the CVPR 2025 best paper (VGGT), Meta released DINOv3 (August) and SAM 3 with concept prompts (November), and learned stereo (FoundationStereo) became a credible depth source. Open releases broadened through SmolVLA, pi0.5 weights in openpi, X-VLA, RDT2, and Galaxea G0. Hardware milestones included Jetson Thor general availability (August), the Boston Dynamics and TRI whole-body Atlas behavior model (August), Figure 03 (October), and 1X NEO consumer preorders (October). Most capability numbers from this period remain developer-reported.
-
 
 ## Core Technical Ideas
 
@@ -42,8 +40,8 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
@@ -56,8 +54,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

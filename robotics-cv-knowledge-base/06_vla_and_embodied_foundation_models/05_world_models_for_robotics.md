@@ -1,10 +1,9 @@
-# World Models For Robotics
+# World Models for Robotics
 
 > **Last Updated:** 2026-10-18
 > **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. World Models For Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [pi0 GR00T Helix](04_pi0_gr00t_helix.md), [Diffusion Policy And Action Generation](06_diffusion_policy_and_action_generation.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. World Models for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [pi0 GR00T Helix](04_pi0_gr00t_helix.md), [Diffusion Policy and Action Generation](06_diffusion_policy_and_action_generation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -20,9 +19,7 @@ Passive video teaches object permanence, human-object interactions, rough dynami
 
 World models help perception by completing occluded objects, predicting where a moved object should reappear, maintaining state through self-motion, and distinguishing expected from anomalous outcomes. Their main failure is model exploitation: a planner finds trajectories that look good in the learned model but fail physically. Uncertainty, short replanning horizons, real-data correction, and hard constraints are necessary.
 
-
 World models learn p(z_{t+1}|z_t,a_t) or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.
-
 
 ## Core Technical Ideas
 
@@ -43,11 +40,13 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 A world model separates state inference, dynamics, and decision making:
-\[
+
+```math
 z_t=E_\theta(o_{\leq t}),\qquad
 p_\phi(z_{t+1}\mid z_t,a_t),\qquad
 a_t=\Pi(z_t,g;p_\phi).
-\]
+```
+
 This factorization matters because predictive accuracy and control utility are
 not identical. A model can produce sharp videos while misrepresenting contact,
 or predict a task-sufficient latent without reconstructing texture. The state
@@ -55,7 +54,7 @@ space, prediction target, uncertainty model, planning horizon, and mechanism
 for grounding imagined trajectories in new observations are therefore part of
 the formal problem.
 
-For **World Models For Robotics**, the paper-level specification should name the random variables,
+For **World Models for Robotics**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
@@ -63,14 +62,13 @@ deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
 
-
 ### Prediction Targets and Planning
 
 A world model can predict pixels, discrete latent tokens, object states,
 occupancy, contact events, rewards, or value-relevant features. Let an encoder
-produce \(z_t=E(o_{\leq t})\), a dynamics model predict
-\(\hat z_{t+1}=F(z_t,a_t)\), and a decoder or task head answer queries from
-\(\hat z\). Pixel losses preserve appearance but overweight texture; latent
+produce $`z_t=E(o_{\leq t})`$, a dynamics model predict
+$`\hat z_{t+1}=F(z_t,a_t)`$, and a decoder or task head answer queries from
+$`\hat z`$. Pixel losses preserve appearance but overweight texture; latent
 losses depend on what the encoder chooses to discard; object-centric losses
 require stable discovery and correspondence; geometric losses provide
 structure but may omit material and semantics. Multi-target training is often
@@ -78,7 +76,7 @@ necessary because no single prediction space captures all control-relevant
 variables.
 
 Planning chooses an action sequence by approximately optimizing
-\(\arg\max_{a_{t:t+H}} \mathbb{E}_{F}[R(z_{t:t+H},a_{t:t+H})]\). Sampling-based
+$`\arg\max_{a_{t:t+H}} \mathbb{E}_{F}[R(z_{t:t+H},a_{t:t+H})]`$. Sampling-based
 MPC, gradient-based planning, tree search, and policy-guided proposal methods
 make different smoothness and compute assumptions. Every planner can exploit
 model error. Robust protocols therefore test predicted and realized returns,
@@ -95,7 +93,6 @@ simulation, and instrumented human demonstrations can align actions with
 transitions, but each has bias. Ensembles, latent stochasticity, and
 out-of-distribution scores should be evaluated by whether they prevent planning
 through unsupported regions, not only by calibration on held-out frames.
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -193,7 +190,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 The period from mid-2025 to October 2026 produced the first credible evidence that world models can serve robot control and evaluation, not just visualization. Performance figures below are the authors' or companies' own unless noted.
 

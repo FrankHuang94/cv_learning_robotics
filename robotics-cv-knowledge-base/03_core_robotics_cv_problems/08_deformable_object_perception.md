@@ -5,7 +5,6 @@
 > **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Deformable Object Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [Human Robot Scene Understanding](09_human_robot_scene_understanding.md), [Egocentric Perception](07_egocentric_perception.md), [Knowledge Base Index](../INDEX.md)
 
-
 ## Overview
 
 Robot perception tasks should be defined by downstream decision sufficiency, not annotation convenience. Detection without metric pose may be useless for grasping; a perfect mask may omit material, articulation, support, or reachability; a map may be geometrically accurate but stale after interaction. Strong systems combine object-level semantics, dense geometry, temporal tracking, uncertainty, and action-conditioned queries. Evaluation should include closed-loop task success and calibrated failure detection alongside offline accuracy.
@@ -15,7 +14,6 @@ The robotics-first question is not whether a model can describe an image, but wh
 Deformables violate the rigid-body assumptions behind pose estimation, object permanence, and compact state. Cloth has effectively infinite configurations; cables combine continuous geometry with discrete knot and crossing structure; bags change topology between open, folded, and crumpled states; food and soft packaging exhibit irreversible deformation. A single SE(3) pose is therefore not a sufficient statistic.
 
 Useful representations include keypoints and contours, dense particle or mesh states, learned latent states, graph models, and topological descriptors. Each fails differently: keypoints miss folds, meshes are difficult to reconstruct under self-occlusion, particles drift without correspondence, and latent states can be visually predictive while physically wrong. Contact is partially observed because the gripper occludes the manipulation region and RGB-D sensors fail on thin, reflective, or textureless material. Benchmarks such as SoftGym, DeformableRavens, and cloth-folding suites remain substantially simpler than laundry, cables in clutter, food handling, or opening flexible packaging.
-
 
 ## Core Technical Ideas
 
@@ -35,12 +33,14 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 
 ## Formal Problem Formulation
 
-For a perception output \(y=f_\theta(o)\), the correct objective is not merely
-\(\ell(y,y^\star)\) but expected downstream regret:
-\[
+For a perception output $`y=f_\theta(o)`$, the correct objective is not merely
+$`\ell(y,y^\star)`$ but expected downstream regret:
+
+```math
 \mathcal{R}(\theta)=\mathbb{E}\left[
 J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
-\]
+```
+
 This exposes why annotation metrics can be misleading. A small mask error on a
 background pixel may be irrelevant, while a similar error at a grasp contact,
 door edge, or traversability boundary changes the feasible action set. Research
@@ -54,8 +54,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
 > **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Sensor Suites must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Mobile Robots And Navigation Stacks](03_mobile_robots_and_navigation_stacks.md), [Compute Latency And Deployment](05_compute_latency_and_deployment.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Mobile Robots and Navigation Stacks](03_mobile_robots_and_navigation_stacks.md), [Compute Latency and Deployment](05_compute_latency_and_deployment.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Hardware is part of the learning problem. Camera placement trades field of view 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Fusion should be reliability-aware rather than simple concatenation. RGB contributes texture and semantics; depth or LiDAR adds range; tactile and force reveal local contact; proprioception supplies kinematic context; IMU stabilizes motion estimation. Calibration, timestamp error, unequal sampling rates, and missing modalities can dominate network architecture. Training with modality dropout and explicit uncertainty is therefore essential.
-
 
 ## Core Technical Ideas
 
@@ -34,10 +32,12 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Deployment feasibility is constrained by a latency budget
-\[
+
+```math
 T_{\mathrm{sense}}+T_{\mathrm{transfer}}+T_{\mathrm{infer}}+
 T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
-\]
+```
+
 Average throughput does not establish this inequality. Tail latency, thermal
 throttling, sensor jitter, dropped frames, and asynchronous clocks determine
 whether the robot observes and reacts to the same physical event. Hardware
@@ -51,8 +51,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

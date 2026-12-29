@@ -3,8 +3,7 @@
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
 > **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Perception For Manipulation](01_perception_for_manipulation.md), [Knowledge Base Index](../INDEX.md)
-
+> **Related Sections:** [Perception for Manipulation](01_perception_for_manipulation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -34,11 +32,11 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Closed-loop performance follows the coupled dynamics
-\(x_{t+1}=F(x_t,a_t,w_t)\), \(o_t=G(x_t,v_t)\), and
-\(a_t=\pi_\theta(o_{0:t},g)\). Perception, planning, and control cannot be
+$`x_{t+1}=F(x_t,a_t,w_t)`$, $`o_t=G(x_t,v_t)`$, and
+$`a_t=\pi_\theta(o_{0:t},g)`$. Perception, planning, and control cannot be
 evaluated as independent blocks when their errors change the next observation.
 For action chunks, the executed command is often
-\(a_{t:t+h-1}\) with \(h\leq H\); choosing \(h\) trades inference cost against
+$`a_{t:t+h-1}`$ with $`h\leq H`$; choosing $`h`$ trades inference cost against
 feedback and should be treated as an experimental variable.
 
 For **Overview**, the paper-level specification should name the random variables,
@@ -48,8 +46,6 @@ calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

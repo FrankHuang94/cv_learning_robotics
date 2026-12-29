@@ -1,10 +1,9 @@
-# World Model Vs VLA
+# World Model vs VLA
 
 > **Last Updated:** 2026-10-18
 > **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. World Model Vs VLA must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Spatial Intelligence](04_spatial_intelligence.md), [Robotics Cv Open Problems](06_robotics_cv_open_problems.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. World Model vs VLA must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Spatial Intelligence](04_spatial_intelligence.md), [Robotics CV Open Problems](06_robotics_cv_open_problems.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
 
@@ -22,11 +21,9 @@ Data efficiency depends on the target. Demonstrations strongly constrain useful 
 
 The likely convergence is hierarchical: a VLA proposes goals or action chunks, a predictive model evaluates consequences and detects surprise, and a fast specialist controller executes. The world model may predict occupancy, object state, contact events, or value-relevant latent features rather than pixels. Likewise, a VLA may internally learn predictive representations. The useful distinction is architectural accountability, not branding.
 
-
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
 
 World models learn p(z_{t+1}|z_t,a_t) or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.
-
 
 ## Core Technical Ideas
 
@@ -47,22 +44,20 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Frontier evidence should be represented as a set of dated claims
-\(C=\{(c_i,s_i,t_i,r_i)\}\), where \(s_i\) is the source, \(t_i\) the date, and
-\(r_i\) a reproducibility level. A peer-reviewed paper, an open checkpoint, a
+$`C=\{(c_i,s_i,t_i,r_i)\}`$, where $`s_i`$ is the source, $`t_i`$ the date, and
+$`r_i`$ a reproducibility level. A peer-reviewed paper, an open checkpoint, a
 company technical report, and a demonstration video provide different evidence.
 They should not be collapsed into a single capability ranking. Claims about
 generality require explicit train-test boundaries and claims about autonomy
 require accounting for resets, interventions, remote operation, and selection.
 
-For **World Model Vs VLA**, the paper-level specification should name the random variables,
+For **World Model vs VLA**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
@@ -147,7 +142,7 @@ is not an analysis.
 
 ## Thesis-Level Research Questions
 
-1. Which latent variables are necessary and sufficient for world model vs vla, and
+1. Which latent variables are necessary and sufficient for world model vs VLA, and
    how can sufficiency be tested through interventions rather than probes alone?
 2. Under which distribution shifts does the proposed representation fail
    gracefully, become miscalibrated, or produce confidently unsafe actions?
@@ -160,7 +155,7 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
-## Recent Developments (Mid-2025 to October 2026)
+## Recent Developments (Mid-2025 to December 2026)
 
 **The 2026 answer to "world model or VLA" is increasingly "both in one network".**
 

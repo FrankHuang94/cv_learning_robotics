@@ -192,7 +192,7 @@ RESEARCH_DEPTH_TEMPLATE_ZH = r"""
 # note(): returned text
 # Placeholders: <<TITLE>>, <<TITLE_EN>>, <<SOURCE_LINK>>, <<UPDATED>>,
 # <<LEVEL>>, <<FRAME>>, <<RELATED>>, <<FRESHNESS>>, <<CORE>>,
-# <<TOPIC_ANALYSIS>>, <<DIAGRAM>>, <<RESEARCH_DEPTH>>, <<RECENT_UPDATES>>,
+# <<TOPIC_ANALYSIS>>, <<DIAGRAM>>, <<TOPIC_NOTES>>, <<RESEARCH_DEPTH>>, <<RECENT_UPDATES>>,
 # <<SYSTEMS_ROWS>>, <<DATA_ROWS>>, <<READING>>
 # ---------------------------------------------------------------------------
 
@@ -214,6 +214,7 @@ NOTE_TEMPLATE_ZH = r"""# <<TITLE>>
 <<TOPIC_ANALYSIS>>
 
 <<DIAGRAM>>
+<<TOPIC_NOTES>>
 ## 核心技术思想
 
 1. **任务条件下的充分性。** 表示应保留控制器所需的变量，同时排除干扰性变化。对于避碰、插装、叠衣服以及语言条件下的搜索，所需的充分状态各不相同。

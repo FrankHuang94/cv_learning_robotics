@@ -1,10 +1,9 @@
-# Perception For Mobile Navigation
+# Perception for Mobile Navigation
 
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Perception For Mobile Navigation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
-> **Related Sections:** [Perception For Manipulation](01_perception_for_manipulation.md), [Bimanual And Dexterous Tasks](03_bimanual_and_dexterous_tasks.md), [Knowledge Base Index](../INDEX.md)
-
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Perception for Mobile Navigation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Related Sections:** [Perception for Manipulation](01_perception_for_manipulation.md), [Bimanual and Dexterous Tasks](03_bimanual_and_dexterous_tasks.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
 
@@ -13,7 +12,6 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Metric maps answer where free space exists, topological maps encode connectivity, and semantic maps support task queries. Open-vocabulary maps attach language-aligned features to 3D locations, but similarity does not imply navigability or current object presence. Long-term robots need change detection, forgetting policies, provenance, and separate episodic from semantic memory.
-
 
 ## Core Technical Ideas
 
@@ -34,22 +32,20 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Closed-loop performance follows the coupled dynamics
-\(x_{t+1}=F(x_t,a_t,w_t)\), \(o_t=G(x_t,v_t)\), and
-\(a_t=\pi_\theta(o_{0:t},g)\). Perception, planning, and control cannot be
+$`x_{t+1}=F(x_t,a_t,w_t)`$, $`o_t=G(x_t,v_t)`$, and
+$`a_t=\pi_\theta(o_{0:t},g)`$. Perception, planning, and control cannot be
 evaluated as independent blocks when their errors change the next observation.
 For action chunks, the executed command is often
-\(a_{t:t+h-1}\) with \(h\leq H\); choosing \(h\) trades inference cost against
+$`a_{t:t+h-1}`$ with $`h\leq H`$; choosing $`h`$ trades inference cost against
 feedback and should be treated as an experimental variable.
 
-For **Perception For Mobile Navigation**, the paper-level specification should name the random variables,
+For **Perception for Mobile Navigation**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 

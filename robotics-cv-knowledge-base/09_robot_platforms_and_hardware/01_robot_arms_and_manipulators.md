@@ -1,10 +1,9 @@
-# Robot Arms And Manipulators
+# Robot Arms and Manipulators
 
 > **Last Updated:** 2026-10-18
 > **Level:** Intermediate
-> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Robot Arms And Manipulators must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Robot Arms and Manipulators must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
 > **Related Sections:** [Overview](00_overview.md), [Humanoid Platforms](02_humanoid_platforms.md), [Knowledge Base Index](../INDEX.md)
-
 
 ## Overview
 
@@ -13,7 +12,6 @@ Hardware is part of the learning problem. Camera placement trades field of view 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 For robot arms and manipulators, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
-
 
 ## Core Technical Ideas
 
@@ -34,25 +32,25 @@ Consequently, a credible result should state the embodiment, sensors, control fr
 ## Formal Problem Formulation
 
 Deployment feasibility is constrained by a latency budget
-\[
+
+```math
 T_{\mathrm{sense}}+T_{\mathrm{transfer}}+T_{\mathrm{infer}}+
 T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
-\]
+```
+
 Average throughput does not establish this inequality. Tail latency, thermal
 throttling, sensor jitter, dropped frames, and asynchronous clocks determine
 whether the robot observes and reacts to the same physical event. Hardware
 comparisons should normalize image resolution, precision, batch size, power
 mode, controller interface, and the portion of computation performed offboard.
 
-For **Robot Arms And Manipulators**, the paper-level specification should name the random variables,
+For **Robot Arms and Manipulators**, the paper-level specification should name the random variables,
 coordinate frames, prediction horizon, and decision interface. It should also
 state assumptions that are often hidden: static versus dynamic scene,
 calibrated versus drifting sensors, known versus open-set objects, rigid versus
 deformable interactions, and whether test-time adaptation or human correction
 is allowed. These assumptions define the actual problem more precisely than the
 model name.
-
-
 
 ## Experimental Design at a CVPR / Robotics Research Standard
 
