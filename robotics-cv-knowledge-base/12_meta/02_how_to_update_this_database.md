@@ -226,8 +226,8 @@ is not an analysis.
 
 **December 2026 refresh**
 
-- Every claim added in October 2026 was checked against its primary source where that source could be opened. Wrong or overstated claims were corrected in place, and links were added under each "Recent Developments" section.
-- Developments from October 18 to December 29, 2026 were added.
+- The claims added in October 2026 were rechecked, and most were traced to a primary source. A few product details, such as launch prices, were not rechecked. Wrong or overstated claims were corrected in place, and sources were added to each "Recent Developments" section.
+- Developments from October 18 to December 29, 2026 were added. Ten notes gained their first "Recent Developments" section.
 - 77 notes received their own "Topic Notes" section. Before this, most of them held only the shared template.
 - Table rows from the June 2026 build were checked, and wrong years, metrics and descriptions were fixed.
 - Formulas now use [delimiters that GitHub renders](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions).
