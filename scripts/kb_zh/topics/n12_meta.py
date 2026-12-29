@@ -151,7 +151,7 @@ NOTES = {
 
 - **目标。** 在相机、工具和基座坐标系之间转换点而不出现符号错误。预测标定误差如何变成位置误差。
 - **笔记。** [几何与坐标系](../02_robot_perception_foundations/01_geometry_and_coordinate_frames.md)、[相机模型与标定](../02_robot_perception_foundations/02_camera_models_calibration.md)、[状态估计与不确定性](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md)。
-- **阅读。** [Modern Robotics](https://modernrobotics.northwestern.edu/) 的刚体运动一章、[Solà 等人关于李理论的论文](https://arxiv.org/abs/1812.01537)，以及 [Szeliski](https://szeliski.org/Book/) 的相机几何各章。
+- **阅读。** [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics) 的刚体运动一章、[Solà 等人关于李理论的论文](https://arxiv.org/abs/1812.01537)，以及 [Szeliski](https://szeliski.org/Book/) 的相机几何各章。
 - **项目。** 使用 [AprilTag](https://april.eecs.umich.edu/software/apriltag) 把相机标定到机械臂，机械臂可以是真实的，也可以是带噪声的仿真。提交一个脚本，以及分别使用 5、10、20 个标定位姿时留出点误差（毫米）的曲线图。
 - **结业测试。** 预测 0.5 度旋转误差在 0.6 m 处造成的误差（约 5 mm），注入该误差并确认预测。
 

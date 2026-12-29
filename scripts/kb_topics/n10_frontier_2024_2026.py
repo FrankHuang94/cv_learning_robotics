@@ -40,7 +40,7 @@ The class measures how much is known about a result. Many impressive systems are
 - **Long household activities.** The winner of the 2025 BEHAVIOR Challenge earned [26% of the available credit](https://arxiv.org/abs/2512.06951) over 50 simulated tasks (B+).
 - **New skills from an instruction alone.** In [RoboArena](https://arxiv.org/abs/2506.18123)'s blind multi-site trials, generalist policies handled pick-and-place far better than tool use, cloth, precise alignment or multi-step tasks (B+).
 - **Several changes at once.** On [THE COLOSSEUM](https://arxiv.org/abs/2402.08191), combined changes in lighting, color, distractors and camera pose removed at least 75% of success (B, simulation with a real-world check).
-- **Unattended work for a full shift by a general-purpose robot.** This database holds no source that publishes intervention counts for it. Public claims are at C or D.
+- **Unattended work for a full shift by a general-purpose robot.** The most detailed intervention count found is Boston Dynamics' [one-week Atlas pilot](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/) in December 2026: about one intervention every 20 minutes at roughly half the required speed (C).
 
 ### Four variables that explain the table
 

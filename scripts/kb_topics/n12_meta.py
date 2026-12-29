@@ -151,7 +151,7 @@ The path takes 24 weeks at roughly 12 hours a week: 4 for reading, 6 for the pro
 
 - **Goals.** Move points between camera, tool and base frames without sign errors. Predict how calibration error becomes position error.
 - **Notes.** [Geometry and Coordinate Frames](../02_robot_perception_foundations/01_geometry_and_coordinate_frames.md), [Camera Models and Calibration](../02_robot_perception_foundations/02_camera_models_calibration.md), [State Estimation and Uncertainty](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md).
-- **Read.** The rigid-body motion chapter of [Modern Robotics](https://modernrobotics.northwestern.edu/), [Solà et al. on Lie theory](https://arxiv.org/abs/1812.01537), and the camera geometry chapters of [Szeliski](https://szeliski.org/Book/).
+- **Read.** The rigid-body motion chapter of [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics), [Solà et al. on Lie theory](https://arxiv.org/abs/1812.01537), and the camera geometry chapters of [Szeliski](https://szeliski.org/Book/).
 - **Project.** Calibrate a camera to an arm, real or simulated with noise, using [AprilTags](https://april.eecs.umich.edu/software/apriltag). Deliver a script and a plot of held-out point error in millimeters for 5, 10 and 20 calibration poses.
 - **Exit test.** Predict the error caused by a 0.5 degree rotation error at 0.6 m (about 5 mm), inject that error, and confirm the prediction.
 
@@ -377,7 +377,7 @@ Start with an S question whose answer would change what you build next. Do a pow
 
 READING = {
     "00_research_glossary": [
-        ("Modern Robotics: Mechanics, Planning, and Control (Lynch and Park)", "https://modernrobotics.northwestern.edu/"),
+        ("Modern Robotics: Mechanics, Planning, and Control (Lynch and Park)", "https://hades.mech.northwestern.edu/index.php/Modern_Robotics"),
         ("REP 105: Coordinate Frames for Mobile Platforms (ROS)", "https://reps.openrobotics.org/rep-0105/"),
         ("A micro Lie theory for state estimation in robotics, 2018", "https://arxiv.org/abs/1812.01537"),
         ("Camera Calibration and 3D Reconstruction (OpenCV documentation)", "https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html"),
