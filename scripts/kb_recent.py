@@ -1057,7 +1057,7 @@ Other notable moves:
   - **June:** V-JEPA 2, SmolVLA, Gemini Robotics On-Device, Real-Time Chunking.
   - **July:** ByteDance GR-3, TRI's LBM study, Skild Brain.
   - **August:** Genie 3, MolmoAct, Atlas LBM demo, Jetson Thor GA.
-  - **September:** Gemini Robotics 1.5 and ER 1.5; π0.5 open weights; Figure's $39B round.
+  - **September:** Gemini Robotics 1.5 and ER 1.5; π0.5 open weights; Figure's round at a $39B valuation.
   - **October:** Figure 03; Cosmos Predict 2.5; 1X NEO preorders.
   - **November:** π\\*0.6 with RECAP; GEN-0.
   - **December:** GR00T N1.6; BEHAVIOR Challenge.
