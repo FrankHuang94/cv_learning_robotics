@@ -11,6 +11,7 @@ raise an error so the two editions cannot silently drift apart.
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import build_kb as en
 from kb_zh.domain import DOMAIN_ZH
@@ -45,6 +46,17 @@ def fill(template: str, **values: str) -> str:
         template = template.replace(f"<<{key}>>", value)
     assert "<<" not in template, template[template.index("<<"):][:80]
     return template
+
+
+def space_bold(text: str) -> str:
+    """Add the spaces without which GitHub shows ** literally between punctuation and Chinese text."""
+    def fix(m: re.Match) -> str:
+        before, body, after = m.groups()
+        lead = " " if before and re.match(r"\w", before) and not re.match(r"\w", body[0]) else ""
+        trail = " " if after and re.match(r"\w", after) and not re.match(r"\w", body[-1]) else ""
+        return f"{before}{lead}**{body}**{trail}"
+
+    return re.sub(r"(^|[^*])\*\*([^*\s](?:[^*\n]*[^*\s])?)\*\*(?=([^*]?))", fix, text, flags=re.M)
 
 
 def zh(phrase: str) -> str:
@@ -123,7 +135,7 @@ def note(directory: str, slug: str) -> str:
     systems, datasets, sources, recent = en.note_inputs(directory, slug)
     reading = "\n".join(f"- [{SOURCE_ZH.get(n, n)}]({u})" for n, u in sources)
     diagram = MERMAID_ZH if slug == "00_overview_roadmap" else ""
-    return fill(
+    return space_bold(fill(
         NOTE_TEMPLATE_ZH,
         TITLE=t,
         TITLE_EN=en.title(slug),
@@ -142,7 +154,7 @@ def note(directory: str, slug: str) -> str:
         SYSTEMS_ROWS=system_rows(systems),
         DATA_ROWS=dataset_rows(datasets),
         READING=reading,
-    )
+    ))
 
 
 def make_index() -> str:
@@ -170,8 +182,8 @@ def main() -> None:
         out.mkdir(parents=True, exist_ok=True)
         for slug in slugs.split():
             (out / f"{slug}.md").write_text(en.github_math(note(directory, slug)), encoding="utf-8")
-    (ROOT / "README.md").write_text(fill(README_ZH, UPDATED=en.UPDATED), encoding="utf-8")
-    (ROOT / "INDEX.md").write_text(make_index(), encoding="utf-8")
+    (ROOT / "README.md").write_text(space_bold(fill(README_ZH, UPDATED=en.UPDATED)), encoding="utf-8")
+    (ROOT / "INDEX.md").write_text(space_bold(make_index()), encoding="utf-8")
 
 
 if __name__ == "__main__":

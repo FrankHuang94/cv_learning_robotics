@@ -83,6 +83,8 @@ def check_files() -> list[str]:
         name = path.relative_to(REPO)
         if "\\(" in text or "\\[" in text or "<<" in text:
             problems.append(f"{name}: unconverted math or placeholder")
+        if "\\operatorname" in text:
+            problems.append(f"{name}: GitHub rejects \\operatorname; use \\mathrm")
         for target in LINK.findall(text):
             if not re.match(r"[a-z]+:", target) and not (path.parent / unquote(target.split("#")[0])).exists():
                 problems.append(f"{name}: broken link {target}")
