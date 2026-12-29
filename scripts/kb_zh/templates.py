@@ -1,7 +1,7 @@
 """Simplified Chinese translations of the template prose in build_kb.py.
 
 Covers ``note()``, ``research_depth()`` (returned text, not the formalism
-blocks) and ``topic_analysis()`` (per-condition additions and the fallback).
+blocks) and ``topic_analysis()`` (per-condition additions).
 
 All placeholders use the ``<<NAME>>`` form and are meant to be filled with
 ``str.replace()`` (not ``str.format``), so literal braces are safe.
@@ -28,7 +28,7 @@ TOPIC_ADDITIONS_ZH = {
         "（action chunking）摊薄了延迟，却降低了反应性。"
     ),
     "world_model": (
-        "世界模型学习 p(z_{t+1}|z_t,a_t) 或更长时域的预测分布。像素级预测保留了外观"
+        "世界模型学习 \\(p(z_{t+1}\\mid z_t,a_t)\\) 或更长时域的预测分布。像素级预测保留了外观"
         "信息，但会把模型容量消耗在无关细节上；隐空间预测可以聚焦于可控状态，却有"
         "丢失与接触相关几何信息的风险。被动视频预训练能够习得动力学先验，但缺乏"
         "干预语义；而动作条件化的机器人数据则能够辨识因果性的状态转移。规划可以"
@@ -88,12 +88,6 @@ TOPIC_ADDITIONS_ZH = {
     ),
 }
 
-FALLBACK_ADDITION_ZH = (
-    "就<<TOPIC>>而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人"
-    "干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及"
-    "拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量"
-    "一致性或不确定性的模型，可能会使整个机器人系统变差。"
-)
 
 
 # ---------------------------------------------------------------------------
@@ -196,12 +190,14 @@ RESEARCH_DEPTH_TEMPLATE_ZH = r"""
 # <<SYSTEMS_ROWS>>, <<DATA_ROWS>>, <<READING>>
 # ---------------------------------------------------------------------------
 
+JUDGED_BY_ACTION_ZH = "评估“<<TITLE>>”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。"
+
 NOTE_TEMPLATE_ZH = r"""# <<TITLE>>
 
 > **英文原文：** [<<TITLE_EN>>](<<SOURCE_LINK>>)
 > **最后更新：** <<UPDATED>>
 > **难度级别：** <<LEVEL>>
-> **对机器人的意义：** <<FRAME>>评估“<<TITLE>>”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **对机器人的意义：** <<FRAME>>
 > **相关章节：** <<RELATED>>
 <<FRESHNESS>>
 

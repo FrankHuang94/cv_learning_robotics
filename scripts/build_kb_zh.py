@@ -21,8 +21,8 @@ from kb_zh.phrases import PHRASE_ZH, SOURCE_ZH
 from kb_zh.recent import RECENT_HEADING_ZH, RECENT_UPDATES_ZH
 from kb_zh.special import SPECIAL_ZH
 from kb_zh.templates import (
-    FALLBACK_ADDITION_ZH,
     FRESHNESS_ZH,
+    JUDGED_BY_ACTION_ZH,
     LEVEL_ZH,
     MERMAID_ZH,
     NOTE_TEMPLATE_ZH,
@@ -69,6 +69,10 @@ def zh_title(directory: str, slug: str) -> str:
     return TITLE_ZH[f"{directory}/{slug}"]
 
 
+def judged_by_action(directory: str, topic: str) -> str:
+    return "" if directory in en.REFERENCE_DIRECTORIES else fill(JUDGED_BY_ACTION_ZH, TITLE=topic)
+
+
 def related(directory: str, slug: str) -> str:
     local = en.STRUCTURE[directory].split()
     i = local.index(slug)
@@ -80,7 +84,7 @@ def related(directory: str, slug: str) -> str:
     return "、".join(links)
 
 
-def topic_analysis(slug: str, topic: str) -> str:
+def topic_analysis(slug: str) -> str:
     text = SPECIAL_ZH[slug].strip() if slug in en.SPECIAL else ""
     key = slug.lower()
     conditions = [
@@ -96,8 +100,6 @@ def topic_analysis(slug: str, topic: str) -> str:
         ("event_camera", "event_camera" in key),
     ]
     additions = [TOPIC_ADDITIONS_ZH[name].strip() for name, hit in conditions if hit]
-    if not text and not additions:
-        additions.append(fill(FALLBACK_ADDITION_ZH, TOPIC=topic).strip())
     return (text + "\n\n" + "\n\n".join(additions)).strip()
 
 
@@ -142,11 +144,11 @@ def note(directory: str, slug: str) -> str:
         SOURCE_LINK=f"../../{EN_DIR}/{directory}/{slug}.md",
         UPDATED=en.UPDATED,
         LEVEL=LEVEL_ZH[en.level(directory)],
-        FRAME=d["frame"],
+        FRAME=d["frame"] + judged_by_action(directory, t),
         RELATED=related(directory, slug),
         FRESHNESS=FRESHNESS_ZH if recent else "",
         CORE=d["core"],
-        TOPIC_ANALYSIS=topic_analysis(slug, t),
+        TOPIC_ANALYSIS=topic_analysis(slug),
         DIAGRAM=diagram,
         TOPIC_NOTES=topic_notes(directory, slug),
         RESEARCH_DEPTH=research_depth(directory, slug, t),
@@ -181,7 +183,7 @@ def main() -> None:
         out = ROOT / directory
         out.mkdir(parents=True, exist_ok=True)
         for slug in slugs.split():
-            (out / f"{slug}.md").write_text(en.github_math(note(directory, slug)), encoding="utf-8")
+            (out / f"{slug}.md").write_text(en.github_markdown(note(directory, slug)), encoding="utf-8")
     (ROOT / "README.md").write_text(space_bold(fill(README_ZH, UPDATED=en.UPDATED)), encoding="utf-8")
     (ROOT / "INDEX.md").write_text(space_bold(make_index()), encoding="utf-8")
 

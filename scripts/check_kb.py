@@ -77,7 +77,7 @@ def check_files() -> list[str]:
     for d, s in keys():
         for root, render in [(en.ROOT, en.note), (zh.ROOT, zh.note)]:
             path = root / d / f"{s}.md"
-            if not path.exists() or path.read_text(encoding="utf-8") != en.github_math(render(d, s)):
+            if not path.exists() or path.read_text(encoding="utf-8") != en.github_markdown(render(d, s)):
                 problems.append(f"{path.relative_to(REPO)}: out of date, rebuild both editions")
     for path in pages():
         text = path.read_text(encoding="utf-8")

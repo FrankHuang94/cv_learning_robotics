@@ -162,7 +162,7 @@ Figure's Helix, announced February 20, 2025, uses two jointly trained systems. A
 The comparison is not a leaderboard. pi0 emphasizes a reusable continuous action expert and heterogeneous co-training; GR00T emphasizes a platform-scale synthetic-data and humanoid ecosystem; Helix emphasizes onboard, high-rate, high-dimensional control through timescale separation. Humanoids must coordinate gaze, torso, balance, hands, and whole-body reach while self-motion changes perception, making embodiment and deployment architecture central.
 """,
     "05_world_models_for_robotics": """
-A robot world model predicts how task-relevant state changes under action: p(z[t+1:t+H] | z[t], a[t:t+H-1]). The state may be pixels, object slots, occupancy, geometry, language-aligned features, or a learned latent. The model can support model-predictive control, counterfactual evaluation, policy training from imagined rollouts, data generation, or anomaly detection.
+A robot world model predicts how task-relevant state changes under action: \\(p(z_{t+1:t+H}\\mid z_t, a_{t:t+H-1})\\). The state may be pixels, object slots, occupancy, geometry, language-aligned features, or a learned latent. The model can support model-predictive control, counterfactual evaluation, policy training from imagined rollouts, data generation, or anomaly detection.
 
 Pixel prediction preserves appearance and produces inspectable videos, but spends capacity on texture and can generate visually plausible yet physically inconsistent contact. Abstract latent prediction can focus on predictable structure and scale to longer horizons, but may discard small geometric or force cues needed for insertion and grasp stability. Object-centric models improve compositionality and permanence but require robust discovery and tracking. 3D or 4D models add viewpoint consistency at significant sensing and computation cost.
 
@@ -1075,12 +1075,13 @@ def in_sentence(text: str) -> str:
     return " ".join(w if w in TITLE_WORDS.values() else w.lower() for w in text.split(" "))
 
 
-def github_math(text: str) -> str:
-    r"""Convert \( \) and \[ \] to the delimiters that GitHub renders."""
+def github_markdown(text: str) -> str:
+    r"""Adapt source text to GitHub: \( \) and \[ \] math, literal asterisks, header line breaks."""
     text = re.sub(r"\s*\\\[(.*?)\\\]\s*", lambda m: f"\n\n```math\n{m[1].strip()}\n```\n\n", text, flags=re.S)
     text = re.sub(r"\\\((.*?)\\\)", lambda m: "$`" + " ".join(m[1].split()) + "`$", text, flags=re.S)
     text = re.sub(r"(?<=[\u3400-\u9fff])(?=\$`)|(?<=`\$)(?=[\u3400-\u9fff])", " ", text)
     text = re.sub(r"(?<!\\)(π|\bpi)\*(?=0)", r"\1\\*", text)  # a bare asterisk would start emphasis
+    text = re.sub(r"^(> \*\*.*\S)(?=\n> \*\*)", r"\1  ", text, flags=re.M)
     return re.sub(r"\n{3,}", "\n\n", text)
 
 
@@ -1094,6 +1095,16 @@ def level(directory: str) -> str:
     return "Intermediate"
 
 
+# Directories whose notes describe the field or its resources, not a robot capability.
+REFERENCE_DIRECTORIES = {"00_scope_and_map", "01_history", "11_datasets_papers_labs", "12_meta"}
+
+
+def judged_by_action(directory: str, topic: str) -> str:
+    if directory in REFERENCE_DIRECTORIES:
+        return ""
+    return f" {topic} must be evaluated by its effect on physical decisions, not only by passive recognition accuracy."
+
+
 def related(directory: str, slug: str) -> str:
     local = STRUCTURE[directory].split()
     i = local.index(slug)
@@ -1105,14 +1116,14 @@ def related(directory: str, slug: str) -> str:
     return ", ".join(links)
 
 
-def topic_analysis(slug: str, topic: str) -> str:
+def topic_analysis(slug: str) -> str:
     text = SPECIAL.get(slug, "")
     key = slug.lower()
     additions = []
     if "vla" in key or "rt1" in key or "pi0" in key or "generalist" in key or "embodiment_scaling" in key:
         additions.append("A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.")
     if "world_model" in key:
-        additions.append("World models learn p(z_{t+1}|z_t,a_t) or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.")
+        additions.append("World models learn \\(p(z_{t+1}\\mid z_t,a_t)\\) or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.")
     if "diffusion" in key:
         additions.append("Diffusion Policy represents a conditional distribution over action sequences and handles multimodal demonstrations better than mean regression. Receding-horizon execution restores feedback, while denoising iterations create a latency-quality trade-off. Consistency models, rectified flow, and flow matching seek fewer inference steps. The method is strongest for local dexterous behavior and becomes less reliable when high-level task decomposition or persistent memory is required.")
     if "slam" in key or "odometry" in key:
@@ -1129,8 +1140,6 @@ def topic_analysis(slug: str, topic: str) -> str:
         additions.append("Egocentric observations couple gaze, body motion, hands, and task intent. Wrist cameras offer precise local views but severe motion blur and self-occlusion; head cameras preserve context but may miss contact. Human datasets such as Ego4D and EPIC-KITCHENS provide rich action priors, yet embodiment, hand morphology, and action labels differ from robots.")
     if "event_camera" in key:
         additions.append("Event cameras asynchronously report brightness changes with microsecond-scale temporal resolution, high dynamic range, and little motion blur. They suit high-speed interception, drone flight, and visual servoing, but require new representations, calibration, fusion, and benchmarks. Most foundation models assume frames, so event-to-token pretraining and low-power deployment remain open.")
-    if not text and not additions:
-        additions.append(f"For {in_sentence(topic)}, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.")
     return (text + "\n\n" + "\n\n".join(additions)).strip()
 
 
@@ -1210,7 +1219,7 @@ graph TD
 
 > **Last Updated:** {UPDATED}
 > **Level:** {level(directory)}
-> **Why It Matters for Robotics:** {d['frame']} {t} must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Why It Matters for Robotics:** {d['frame']}{judged_by_action(directory, t)}
 > **Related Sections:** {related(directory, slug)}
 {freshness}
 
@@ -1220,7 +1229,7 @@ graph TD
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-{topic_analysis(slug, t)}
+{topic_analysis(slug)}
 
 {diagram}
 {topic_notes(directory, slug)}
@@ -1399,7 +1408,7 @@ def main() -> None:
         out = ROOT / directory
         out.mkdir(parents=True, exist_ok=True)
         for slug in slugs.split():
-            (out / f"{slug}.md").write_text(github_math(note(directory, slug)), encoding="utf-8")
+            (out / f"{slug}.md").write_text(github_markdown(note(directory, slug)), encoding="utf-8")
             paths.append((directory, slug))
     (ROOT / "README.md").write_text(make_readme(), encoding="utf-8")
     (ROOT / "INDEX.md").write_text(make_index(paths), encoding="utf-8")
