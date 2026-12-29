@@ -81,7 +81,7 @@ TOPIC_ADDITIONS_ZH = {
         "具身形态、手部形态与动作标签都与机器人不同。"
     ),
     "event_camera": (
-        "事件相机以异步方式报告亮度变化，具有微秒级延迟、高动态范围和极小的运动模糊。"
+        "事件相机以异步方式报告亮度变化，具有微秒级时间分辨率、高动态范围和极小的运动模糊。"
         "它们适用于高速拦截、无人机飞行和视觉伺服，但需要新的表示、标定、融合方法与"
         "基准。大多数基础模型都假设输入为图像帧，因此事件到词元的预训练以及低功耗"
         "部署仍是开放问题。"
@@ -280,5 +280,5 @@ NOTE_TEMPLATE_ZH = r"""# <<TITLE>>
 
 <<READING>>
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)
 """
