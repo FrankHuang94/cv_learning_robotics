@@ -1,9 +1,9 @@
 # 视触觉学习
 
-> **英文原文：** [Visuotactile Learning](../../robotics-cv-knowledge-base/05_multimodal_perception/02_visuotactile_learning.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估视触觉学习，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Visuotactile Learning](../../robotics-cv-knowledge-base/05_multimodal_perception/02_visuotactile_learning.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估“视触觉学习”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [RGB、深度、触觉与本体感觉](01_rgb_depth_tactile_proprioception.md)、[语言接地感知](03_language_grounded_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,69 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 融合应当感知各模态的可靠性，而不是简单拼接。RGB 提供纹理与语义；深度或 LiDAR 补充距离信息；触觉与力觉揭示局部接触；本体感觉提供运动学上下文；IMU 稳定运动估计。标定、时间戳误差、不一致的采样率以及模态缺失，其影响可能超过网络架构本身。因此，采用模态丢弃（modality dropout）进行训练并显式建模不确定性至关重要。
+
+## 专题内容
+
+### 光学触觉传感器
+
+相机从背面观察一块带涂层的软胶体，胶体由多个方向的光源照明。物体压入胶体时，表面发生倾斜，明暗随之改变。给定高度图 $`z=f(x,y)`$，[GelSight 模型](https://www.mdpi.com/1424-8220/17/12/2762)为
+
+```math
+I(x,y) = R\left(\frac{\partial f}{\partial x}, \frac{\partial f}{\partial y}\right)
+```
+
+其中 $`R`$ 是每个传感器各自的反射函数，每种光源颜色对应一个通道。把已知尺寸的小球压在胶体上，可以标定出 $`R`$ 的逆函数查找表。对恢复出的梯度积分即可得到深度。手指尺寸的版本可分辨约 30-100 微米。
+
+印在胶体上的标记点提供力信息。在法向载荷下它们向外扩散，在剪切下一起移动，在面内扭矩下发生旋转。它们的运动大致与载荷成正比，因此标记点流可以直接作为控制输入。
+
+滑移由摩擦决定。当 $`\lVert F_t\rVert \le \mu F_n`$ 时抓取保持稳定。在完全滑移之前，接触区域的边缘先开始移动，而中心仍然粘附，剪切力也不再增大。能观测到这一点的控制器可以及时收紧夹持。[She 等人](https://arxiv.org/abs/1910.02860)在 60 Hz 的夹持回路中使用这种反馈，仅凭触觉沿松弛的线缆滑动跟随。
+
+### 传感器类别
+
+| 类别 | 输出 | 优点 | 缺点 |
+|---|---|---|---|
+| 光学式：GelSight、[DIGIT](https://arxiv.org/abs/2005.14679) | 图像；DIGIT 在 19×16 mm 范围内以 60 fps 输出 640×480 | 几何最精细；可直接使用视觉网络 | 体积大，受相机帧率限制，胶体会磨损 |
+| 磁性皮肤：[ReSkin](https://arxiv.org/abs/2111.00071)、[AnySkin](https://arxiv.org/abs/2409.08276) | 五个三轴磁力计输出 15 个值，最高 400 Hz | 薄、便宜、能感知剪切，皮肤可更换 | 空间细节少；受附近磁铁和钢材干扰 |
+| 电阻式触觉阵列：[3D-ViTac](https://arxiv.org/abs/2410.24091) | 每个指垫 16×16 压力网格，约 30 Hz | 柔性，可覆盖大面积 | 主要测法向力；每个指垫都要标定 |
+| 基于事件的光学式：[Evetac](https://arxiv.org/abs/2312.01236) | 以 1 kHz 跟踪标记点 | 可测最高 498 Hz 的振动，能提供早期滑移线索 | 仍是科研硬件 |
+
+### 哪些任务已证明触觉有帮助
+
+| 任务 | 无触觉 | 有触觉 | 来源 |
+|---|---|---|---|
+| 抓取 12 个未见过的物体，按预测结果选择抓取 | 80% | 94% | [Calandra 等人，2017](https://arxiv.org/abs/1710.05512) |
+| 把销钉越过盒内凸起插入 | 25% | 75%；再加音频为 100% | [See, Hear, and Feel](https://arxiv.org/abs/2212.03858) |
+| 插头插入 | 10 次中 1.7 次 | 10 次中 6.7 次 | [AnySkin](https://arxiv.org/abs/2409.08276) |
+| 刷卡 | 10 次中 2.0 次 | 10 次中 7.0 次 | [AnySkin](https://arxiv.org/abs/2409.08276) |
+| 削皮（得分范围 0 到 1） | 0.44 | 配合快速触觉回路为 0.90 | [RDP](https://arxiv.org/abs/2503.02881) |
+
+[NeuralFeels](https://arxiv.org/abs/2312.13469) 融合触觉和视觉来跟踪手中的物体。它报告对新物体的平均位姿漂移为 4.7 mm，在严重遮挡下的跟踪效果比仅用视觉最多提升 94%。这些任务的共同点是存在遮挡，或者公差比相机能看清的更小。传感器的选择也很重要：在 AnySkin 的研究中，DIGIT 只把插头插入的成绩提高到 10 次中 2.3 次。试验次数都不多，也没有共享基准可以跨实验室比较方法。
+
+### 表征学习
+
+力和滑移等标签获取成本高，因此自监督很有吸引力。[Sparsh](https://arxiv.org/abs/2410.24090) 在超过 46 万张触觉图像上做预训练。它报告，在其自建基准上只使用 33-50% 的标签时，平均比端到端模型提升 95.1%。[T3](https://arxiv.org/abs/2406.13640) 使用来自 13 种传感器的超过 300 万个样本，训练了各传感器专用的编码器和一个共享主干。在亚毫米级插装任务上，它的成功率比从头训练的编码器高 25%，比不用触觉高 53%。
+
+策略究竟需要其中多少，仍有争议。RDP 发现，标记点运动的 PCA 与原始触觉图像表现相近，而且对胶体损坏和更换更为宽容。
+
+### 仿真
+
+- **渲染**：[Taxim](https://arxiv.org/abs/2109.04027) 利用标定数据把胶体形状映射为图像，像素误差约为一个更早仿真器的一半（平均绝对误差为 5.6 个灰度级，对方为 10.9）。
+- **速度**：[TacSL](https://arxiv.org/abs/2408.06506) 在 GPU 上仿真触觉图像，作者称其速度是此前工作的 200 倍以上。
+- **迁移**：一个 TacSL 插销策略未经微调，在 81 次真实试验中成功 67 次。在物体放置任务上，输入与无接触图像的差值并做颜色增强，成功率为 91.4%，不做增强时为 27.2%。
+- **粗化**：[Qi 等人](https://arxiv.org/abs/2309.09979)在手内旋转中把触觉简化为离散的接触位置，以损失细节为代价缩小了差距。
+
+法向压入的迁移效果良好。剪切、粘滑和胶体老化仍是薄弱环节。
+
+### 耐久性
+
+柔软表面是消耗品。[GelSlim](https://arxiv.org/abs/1803.00628) 增加了一层织物表皮，并在 3,000 多次抓取中跟踪其信号。ReSkin 的模型在超过 50,000 次交互后仍然准确。更换是更难的问题，因为策略会学到某一块皮肤的特性。更换之后，使用 ReSkin 的插头插入成功率下降了 43 个百分点，降到仅用相机的水平。使用 AnySkin 时下降了 13 个百分点。更换皮肤所需时间，AnySkin 为 12 秒，DIGIT 为 58 秒。
+
+### 合理的默认选择
+
+- 感知形状、纹理或手内位姿时使用光学传感器，感知滑移或做插装策略时使用磁性皮肤。
+- 输入与无接触参考图像的差值，并在每次启动时重新采集参考图像。
+- 在每次任务中记录皮肤的序列号和使用时长，并用多块皮肤训练。
+- 以高于 20 Hz 的频率运行触觉修正，并将其放在动作块之外。
 
 ## 核心技术思想
 
@@ -90,26 +153,35 @@
 
 - **表征学习**
   - Meta 的 Sparsh：自监督触觉表征。
-  - Digit 360：一款多模态指尖传感器，于 2024 年底与 GelSight 和 Wonik 联合发布。
-  - Sparsh-X（2025 年 6 月）融合来自 Digit 360 的图像、音频、惯性和压力信号。其作者报告策略成功率大幅提升。
+  - Digit 360：一款多模态指尖传感器，于 2024 年底公布，由 GelSight 负责制造和分销。
+  - Sparsh-X（2025 年 6 月）融合来自 Digit 360 的图像、音频、运动和压力信号。其作者报告，策略成功率比使用触觉图像的端到端模型高 63%。
 - **商用硬件与模型**
   - Figure 03 增加了触觉指尖。
   - Amazon 的 Vulcan 上架与拣选机器人（2025 年 5 月）在生产中使用力觉和触觉感知。
-  - Microsoft 的 Rho-alpha（2026 年 1 月）在 VLA 内部通过一个专用的动作专家来处理触觉输入。
-- **规模化预印本：** 2026 年出现了一批关于视触觉规模化的预印本，包括视觉-触觉-语言-动作模型和触觉世界模型。目前尚无一项成为标准基线。
+  - Microsoft 的 Rho-alpha（2026 年 1 月）为 VLA 加入了触觉感知。据二手报道，触觉信号绕过视觉-语言骨干网络，在动作专家中进行融合。
+- **规模化预印本：** 2026 年出现了一批关于视触觉规模化的预印本，包括视觉-触觉-语言-动作模型和触觉世界模型。截至 2026 年底，尚无一项成为标准基线。
+
+**更新：2025 年下半年至 2026 年**
+
+- **跨传感器预训练。** [LingBot-Touch](https://technology.robbyant.com/lingbot-touch)（2026 年 11 月）发布了在三类传感器共 4,983 小时数据上训练的编码器。
+- **触觉失灵时反而可能有害。** [RoboTouch](https://arxiv.org/abs/2612.24575)（2026 年 12 月，仿真）注入了 14 种触觉故障。平均成功率下降 8.5%–41.2%，四个模型中有两个最终低于各自不带触觉的版本。
+
+**来源：** [Sparsh](https://arxiv.org/abs/2410.24090) · [Digit 360 paper](https://arxiv.org/abs/2411.02479) · [Meta tactile release (GelSight, Wonik)](https://ai.meta.com/blog/fair-robotics-open-source/) · [Sparsh-X](https://arxiv.org/abs/2506.14754) · [Amazon Vulcan](https://www.aboutamazon.com/news/operations/amazon-vulcan-robot-pick-stow-touch) · [Microsoft Rho-alpha](https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/) · [Figure 03](https://www.figure.ai/news/introducing-figure-03) · [Heterogeneous Tactile Transformer](https://arxiv.org/abs/2606.29948) · [FTP-1](https://arxiv.org/abs/2606.13102)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | CLIP | 2021 | 视觉语言模型 | 提供开放词汇语义先验 |
-| GelSight | 2017 | 触觉传感器 | 获取高分辨率接触几何 |
-| ViViDex | 2023 | 视触觉策略 | 利用人类视频与触觉传感实现灵巧操作 |
+| GelSight | 2009 | 触觉传感器 | 获取高分辨率接触几何 |
+| 3D-ViTac | 2024 | 视触觉策略 | 在统一的 3D 表示中融合密集触觉与视觉，用于双臂操作 |
 | Grounding DINO | 2023 | 开放集检测器 | 将自由文本定位到图像中 |
 | DINOv3 | 2025 | 自监督主干网络 | 冻结的稠密特征可与专用模型相媲美 |
 | SAM 3 | 2025 | 概念分割 | 分割并跟踪文本或示例所指概念的全部实例 |
-| GelSight | 2017 | 触觉视觉 | 高分辨率接触几何 |
-| See to Touch | 2023 | 视触觉策略 | 面向灵巧控制的跨模态预训练 |
+| GelSight | 2009 | 触觉视觉 | 高分辨率接触几何 |
+| See to Touch | 2023 | 视触觉策略 | 以基于视觉的奖励进行在线强化学习，改进触觉灵巧策略 |
+| Sparsh | 2024 | 触觉表示 | 在多种视觉式触觉传感器间共享的自监督触觉编码器 |
+| Reactive Diffusion Policy | 2025 | 视触觉策略 | 慢速隐空间扩散加快速触觉反馈，用于接触密集型任务 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -117,10 +189,10 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| Touch and Go | 视触觉学习 | 检索与分类 | 配对真实场景中的视觉与触觉 |
+| Touch and Go | 视触觉学习 | 材质分类与触觉预测 | 配对真实场景中的视觉与触觉 |
 | Ego4D | 第一人称视频 | 任务特定指标 | 提供第一人称时序先验 |
-| ObjectFolder 2.0 | 多感官物体 | 识别与生成 | 对视觉、听觉与触觉建模 |
-| VisGel | 视觉-触觉表示学习 | 检索与预测 | 成对的视觉与触觉观测 |
+| ObjectFolder 2.0 | 多感官物体 | 尺度、接触与形状误差 | 为 1,000 个虚拟物体建模视觉、听觉与触觉 |
+| VisGel | 视觉—触觉跨模态预测 | 接触时刻与形变误差 | 成对的视觉与触觉观测 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -153,9 +225,16 @@
 
 ## 延伸阅读
 
+- [GelSight: High-Resolution Robot Tactile Sensors for Estimating Geometry and Force, Sensors 2017](https://www.mdpi.com/1424-8220/17/12/2762)
+- [The Feeling of Success: Does Touch Sensing Help Predict Grasp Outcomes?, CoRL 2017](https://arxiv.org/abs/1710.05512)
+- [AnySkin: Plug-and-play Skin Sensing for Robotic Touch, 2024](https://arxiv.org/abs/2409.08276)
+- [Sparsh: Self-supervised touch representations for vision-based tactile sensing, CoRL 2024](https://arxiv.org/abs/2410.24090)
+- [Transferable Tactile Transformers (T3), CoRL 2024](https://arxiv.org/abs/2406.13640)
+- [TacSL: A Library for Visuotactile Sensor Simulation and Learning, 2024](https://arxiv.org/abs/2408.06506)
+- [Neural feels with neural fields: Visuo-tactile perception for in-hand manipulation, Science Robotics 2024](https://arxiv.org/abs/2312.13469)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

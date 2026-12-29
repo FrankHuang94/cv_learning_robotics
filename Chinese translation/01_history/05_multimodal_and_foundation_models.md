@@ -1,9 +1,9 @@
 # 多模态与基础模型
 
-> **英文原文：** [Multimodal and Foundation Models](../../robotics-cv-knowledge-base/01_history/05_multimodal_and_foundation_models.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。评估多模态与基础模型，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Multimodal and Foundation Models](../../robotics-cv-knowledge-base/01_history/05_multimodal_and_foundation_models.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。  
 > **相关章节：** [深度学习机器人感知](04_deep_robot_perception.md)、[具身智能（2024–2026）](06_embodied_ai_2024_2026.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,66 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就多模态与基础模型而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 2021 至 2023 年的三项引入
+
+机器人学从外部引入了三样东西：无需机器人标签就能预训练的视觉编码器、图像与文本的对齐，以及语言模型。它们以独立模块的形式到来，到 2023 年年中已合并进同一个网络。
+
+CLIP（2021 年 2 月）提供了对齐。图像编码器和文本编码器在 4 亿对数据上训练，使匹配的嵌入 $`u_i,v_i`$ 得分高于不匹配的嵌入：
+
+```math
+\mathcal L=-\frac{1}{2N}\sum_{i=1}^{N}\left[\log\frac{e^{u_i^{\top}v_i/\tau}}{\sum_{j}e^{u_i^{\top}v_j/\tau}}+\log\frac{e^{u_i^{\top}v_i/\tau}}{\sum_{j}e^{u_j^{\top}v_i/\tau}}\right].
+```
+
+它在 ImageNet 上的零样本准确率达到 76.2%，与最初的有监督 ResNet-50 持平。对机器人来说，类别列表变成了一段文本。这个损失比较的是整幅图像与整句描述，因此其中没有任何一项要求模型掌握位置、数量或空间关系。后来的大部分设计都可以由这个缺口来解释。
+
+### CLIP 特征如何进入机器人策略
+
+| 途径 | 例子 | 机器人得到什么 | 局限 |
+|---|---|---|---|
+| 冻结的视觉骨干 | EmbCLIP（2021） | 冻结的 CLIP ResNet-50 加一个小型循环策略，以 20 个百分点的优势登顶 RoboTHOR 物体导航榜 | 在仿真中测试 |
+| 语义流与空间流并列 | CLIPort（2021） | CLIP 说明是什么，Transporter 网络说明在哪里；用 179 个图像-动作对完成九个真实任务 | 平面拾取与放置 |
+| 只用文本编码器 | PerAct（2022） | 为体素策略提供语言目标；用 53 次示范完成七个真实任务 | 视觉部分仍从头学习 |
+| 以开放词汇检测器为接口 | MOO（2023） | OWL-ViT 标出被点名的物体，策略看到的是掩码 | 限于少数技能模板 |
+| 存入地图的特征 | VLMaps、CLIP-Fields（2022） | 用文本查询搜索整栋建筑 | 地图是静态的；相似度不能给出抓取 |
+| VLA 内部可训练的编码器 | OpenVLA（2024） | SigLIP 提供语义，DINOv2 提供空间细节 | 用 97 万次机器人示范训练 |
+
+OpenVLA 的双编码器选择是 CLIPort“是什么与在哪里”划分的再现。OK-Robot（2024 年 1 月）显示了模块化路线在不经训练时能走多远：在十个真实家庭中，拾取并投放的成功率为 58.5%，清除杂物后升至 82.4%。作者的结论是，集成细节主导了结果。
+
+### 视觉预训练对控制有帮助吗？
+
+这个问题争论激烈，证据并不一致。
+
+- **支持。** R3M（2022）在 Ego4D 人类视频上预训练后冻结，在 12 个仿真任务上比从头训练的成功率高出 20% 以上，比 CLIP 特征高出 10% 以上。
+- **反对。** Hansen 等人（2022）发现，带数据增强的小型卷积网络可与冻结的 R3M 及其同类竞争。VC-1（2023）测试了 17 个任务，发现没有哪种表示在所有任务上都最好。
+- **原因。** Dasari 等人（2023）在真实机器人上发现，ImageNet、Kinetics 和人手视频优于 Ego4D 和 RoboNet，成功率约为 40% 对 30%，并且预训练集的图像分布比其规模更重要。Burns 等人（2023）发现，视觉 Transformer 的分割能力比 ImageNet 准确率更能预测鲁棒性。
+
+对大型策略而言，有一个结果现在看来已有定论：不要冻结。在 OpenVLA 的微调研究中，冻结视觉编码器的成功率为 47.0%，完整微调则为 69.7%。
+
+### 用语言模型做规划器
+
+SayCan（2022 年 4 月）在给定指令 $`i`$ 和状态 $`s`$ 时，为每个带文本标签 $`\ell_\pi`$ 的技能 $`\pi`$ 合并两个分数：
+
+```math
+\pi^{*}=\arg\max_{\pi}\;p(c_\pi\mid s,\ell_\pi)\;p(\ell_\pi\mid i).
+```
+
+语言模型评估技能是否有用，学习到的价值函数评估技能是否可行。它在 101 条指令中正确规划了 84%，成功执行了 74%。Code as Policies（2022）让模型编写调用感知与控制函数的程序。VoxPoser（2023）让模型为运动规划器组合出三维价值图。三者都依赖固定的技能库或感知 API，而且只有在有人专门搭建反馈时，规划器才会得知物理上的失败。Inner Monologue（2022）就是为补上这种反馈所做的尝试。
+
+### 汇聚为一个网络
+
+RT-1（2022 年 12 月）在一个模型内部仍保持各部分分离：在 ImageNet 上预训练的 EfficientNet 由句子嵌入调制，再送入 Transformer。它有 3500 万参数，以 3 Hz 运行，从 13 台机器人在 17 个月内收集的约 130,000 条轨迹中学习。RT-2（2023 年 7 月）把动作写成文本词元，每个维度 256 个分箱，并用网络数据和机器人数据联合训练视觉语言模型。它的泛化能力约为 RT-1 和 MOO 的两倍。其最大版本有 550 亿参数，在云端以 1 到 3 Hz 运行。这个速率决定了下一阶段的议题，见 [具身智能（2024–2026）](06_embodied_ai_2024_2026.md)。
+
+### 哪些失败了
+
+- **把相似度当作理解。** Yuksekgonul 等人（2022）表明，对比式模型常常忽略词序和关系，表现得像词袋。“杯子在盘子左边”与其反向描述的得分可能相同。
+- **冻结的特征地图。** 物体移动后地图就会过时，而且相似度阈值需要针对每栋建筑调整。
+- **以文本为唯一接口。** 力、时机和精确的接触位置难以通过一句话传递。
+
+### 哪些留存下来
+
+CLIP 系列编码器仍是许多 VLA 的视觉前端；OpenVLA 和 π0 都使用 SigLIP。开放词汇检测和可提示分割（Segment Anything，2023）是为经典规划器指定物体的默认方式。在长任务中，由语言模型在学习到的低层策略之上做高层规划已是标准做法，其中的技能库已被语言条件策略取代。
 
 ## 核心技术思想
 
@@ -101,7 +160,7 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| KITTI | 自动驾驶感知 | ATE、AP | 标准化了真实移动平台感知评测 |
+| KITTI | 自动驾驶感知 | 相对位姿误差、AP | 标准化了真实移动平台感知评测 |
 | NYU Depth V2 | 室内 RGB-D | 深度误差、mIoU | 支撑室内几何与语义研究 |
 | ImageNet | 视觉预训练 | top-1 | 提供了可迁移的视觉特征，但并非具身监督 |
 
@@ -136,9 +195,17 @@
 
 ## 延伸阅读
 
+- [Radford et al., Learning Transferable Visual Models From Natural Language Supervision (CLIP), 2021](https://arxiv.org/abs/2103.00020)
+- [Shridhar et al., CLIPort: What and Where Pathways for Robotic Manipulation, CoRL 2021](https://arxiv.org/abs/2109.12098)
+- [Khandelwal et al., Simple but Effective: CLIP Embeddings for Embodied AI, CVPR 2022](https://arxiv.org/abs/2111.09888)
+- [Ahn et al., Do As I Can, Not As I Say: Grounding Language in Robotic Affordances (SayCan), 2022](https://arxiv.org/abs/2204.01691)
+- [Majumdar et al., Where Are We in the Search for an Artificial Visual Cortex for Embodied Intelligence? (VC-1), 2023](https://arxiv.org/abs/2303.18240)
+- [Dasari et al., An Unbiased Look at Datasets for Visuo-Motor Pre-Training, CoRL 2023](https://arxiv.org/abs/2310.09289)
+- [RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control, 2023](https://arxiv.org/abs/2307.15818)
+- [Liu et al., OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

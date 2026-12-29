@@ -1,9 +1,9 @@
 # 算力、延迟与部署
 
-> **英文原文：** [Compute Latency and Deployment](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估算力、延迟与部署，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Compute Latency and Deployment](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估“算力、延迟与部署”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [传感器套件](04_sensor_suites.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,77 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就算力、延迟与部署而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 加速器
+
+厂商数据，核对日期 2026-12-29：
+
+| 模组 | 厂商 AI 指标 | 内存与带宽 | 功耗 |
+|---|---|---|---|
+| Jetson Orin Nano 8GB (Super) | 67 TOPS | 8 GB，102 GB/s | 7 到 25 W |
+| Jetson Orin NX 16GB | 157 TOPS | 16 GB，102 GB/s | 10 到 40 W |
+| Jetson AGX Orin 64GB | 275 TOPS | 64 GB，205 GB/s | 15 到 60 W |
+| Jetson T4000 (Thor) | 1200 TFLOPS，稀疏 FP4 | 64 GB，273 GB/s | 40 到 70 W |
+| Jetson T5000 (Thor) | 2070 TFLOPS，稀疏 FP4 | 128 GB，273 GB/s | 40 到 130 W |
+| Hailo-8 | 26 TOPS | 仅片上内存 | 典型约 2.5 W |
+| Hailo-10H | 40 TOPS INT4 | 外接 LPDDR4 | 典型约 2.5 W |
+
+不要跨行比较这些数字。Orin 的 TOPS 与 Thor 的稀疏 FP4 TFLOPS 统计的是不同运算。从 AGX Orin 到 T5000，标称指标增长 7.5 倍，内存带宽只增长 1.3 倍。对每个词元都要读取全部权重的 Transformer 往往受限于带宽。
+
+NVIDIA 自己的基准显示了实际差距。对于 GR00T N1.7（批大小 1、两幅 256 像素图像、四步去噪、40 步预测时域），每次策略调用的中位时间为：
+
+| 设备 | PyTorch eager | TensorRT | TensorRT 加混合 FP4 |
+|---|---|---|---|
+| Jetson Orin | 357.9 ms | 149.0 ms | 未报告 |
+| AGX Thor | 106.8 ms | 76.8 ms | 35.6 ms |
+| L40 | 123.7 ms | 35.0 ms | 未报告 |
+| H100 | 101.5 ms | 22.9 ms | 未报告 |
+
+软件与芯片同样重要：仅编译一项就带来 1.4 到 4.4 倍的提升。
+
+检测器和分割器等小型视觉网络可在 Orin NX 或 Hailo 芯片上运行。20 亿到 40 亿参数的 VLA 需要 AGX Orin、Thor 或工作站 GPU。
+
+### 让模型变快
+
+1. **编译。** 以固定输入形状导出到 ONNX 或 TensorRT，然后与原模型核对输出。
+2. **降低精度。** FP16 几乎没有代价。INT8 需要覆盖部署场景的校准数据。FP8 和 FP4 需要硬件支持。
+3. **减少计算量。** 减少图像词元、去噪步数或相机数量。对策略进行蒸馏。
+4. **复用。** 缓存视觉语言前缀，在每个去噪步骤只运行动作头。
+
+量化可能仅仅因为速度就造成损害。在 OpenVLA 论文中，对八个 BridgeData V2 任务，bfloat16 的成功率为 71.3%，占用 16.8 GB；4 位为 71.9%，占用 7.0 GB；8 位降至 58.1%，占用 10.2 GB。作者把下降归因于 8 位运算的额外开销：它在作者的 A5000 上以 1.2 Hz 运行，对 5 Hz 控制器来说太慢。量化之后务必测量闭环成功率。
+
+### 已公布的 VLA 推理速度
+
+| 模型 | 硬件 | 报告速度 |
+|---|---|---|
+| OpenVLA (7B) | RTX 4090 | 约 6 Hz，每次调用输出一个动作 |
+| OpenVLA-OFT，8 步动作块 | A100 | 每块 73 ms，基础模型每个动作 240 ms |
+| π0 (3B) | RTX 4090 | 本机 73 ms，经网络 86 ms |
+| π0.5，5 步去噪 | RTX 4090 | 76 ms；使用实时动作分块为 97 ms |
+| GR00T N1.7 | AGX Thor | 约 28 Hz，优化后 |
+
+赫兹可以指每秒调用次数，也可以指每秒动作数。OpenVLA-OFT 每秒产生 110 个动作，而每秒调用不到 14 次。前一个数字决定平滑性，后一个数字决定反应时间。
+
+### 延迟核算
+
+从光子到运动逐段测量：曝光中点、读出、传输、解码与预处理、推理、后处理、指令传输和执行器响应。一种低成本的端到端测试是拍摄一个 LED，由机器人回路在相机看到触发信号时点亮它。
+
+设控制周期为 $`\Delta t`$，总延迟为 $`\delta`$，动作块到达时已经过时 $`d = \lceil \delta / \Delta t \rceil`$ 步。在 50 Hz 和 100 ms 下为五步。控制器在上一动作块中至少要剩余 $`d`$ 个动作，并且新动作块必须在衔接处与之一致。以 0.5 m/s 运动的物体在这段时间内移动 50 mm，因此运动目标需要预测或快速的局部回路。
+
+应报告第 99 百分位。长尾的常见原因包括过热降频、垃圾回收、动态形状、与可视化程序共享 GPU 内存，以及传输大图像时使用默认 DDS 设置。NVIDIA 提醒，当模组功耗超过上限时 MAXN 模式会降频，因此应在实际出货的功耗模式下、持续负载 20 分钟之后进行基准测试。
+
+### 机载还是离机
+
+- **机载：** 关节控制、平衡、防碰撞停机、状态估计。这些功能必须在断网时仍能工作。应在实时内核或独立控制器上运行。
+- **通过有线或良好 Wi-Fi 连接的本地服务器：** 实验室中的 VLA 推理。π0 测得的网络时间为 13 ms；实时动作分块论文报告局域网增加 10 到 20 ms。
+- **云端：** 任务规划、日志、再训练。往返时间波动太大，不适合反应式控制。
+
+任何远程运行的部分都需要超时机制，以及在无响应时的安全行为，例如在阻抗控制下保持位置。参见[实时性约束](../02_robot_perception_foundations/07_real_time_constraints.md)。
+
+### 默认路径
+
+先在机器人旁的工作站 GPU 上开发。把接口固定为“输入带时间戳的观测，输出动作块”。策略稳定后再迁移到 Thor 或 AGX Orin，并且到那时才进行编译。
 
 ## 核心技术思想
 
@@ -93,9 +163,9 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-**机载算力。** NVIDIA 的 Jetson AGX Thor（Blackwell GPU，128 GB 内存）于 2025 年 8 月 25 日正式全面上市，开发者套件售价 $3,499。它现已成为众多人形机器人的默认机载计算机，GR00T 参考设计也采用了它。
+**机载算力。** NVIDIA 的 Jetson AGX Thor 采用 Blackwell GPU，配备 128 GB 内存，于 2025 年 8 月 25 日全面上市。它现已是人形机器人常用的机载计算机。更小的 T3000（32 GB）和 T2000 模组于 2026 年 7 月公布，模组预计于 2027 年第一季度推出。
 
-**成本。** 据行业媒体报道，2026 年 7 月 NVIDIA 在未事先公告的情况下将 Jetson 价格最多上调约 100%；Thor 开发者套件涨至 $5,499。相关报道将涨价归因于内存成本。因此，边缘算力是物料清单（BOM）和科研预算中的一项重要因素，而非价格持续下降的大宗商品。
+**成本。** 2026 年 7 月，NVIDIA 在未发布公告的情况下上调了 Jetson 价格。Thor 开发者套件从 3,499 美元涨至 5,499 美元，该产品线中部分产品的涨幅最高达 101%。行业媒体将涨价归因于内存成本。因此，边缘算力是科研预算中一项实实在在的开支。
 
 **模型侧对延迟的应对**
 
@@ -103,9 +173,11 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 - **紧凑模型：** SmolVLA（450M）与 X-VLA（0.9B）。
 - **异步执行：** Real-Time Chunking（实时分块）。
 - **显式的频率分层：** Helix 02 中 S0 以 1 kHz、S1 以 200 Hz 运行，S2 运行频率更低。
-- **非实时层采用托管推理：** Physical Intelligence 的 API 测试版（2026 年 10 月）。
+- **慢速层采用机外推理：** Boston Dynamics 在 Atlas 试点中将推理层放在机器人之外运行，Physical Intelligence 则通过其 API 测试版出售托管推理服务。
 
-**应当报告什么。** 部署类论文应说明哪些层在机载端运行、哪些层在机外运行，以及各层的尾部延迟。
+**应当报告什么。** 部署类论文应说明哪些层在机载端运行、哪些层在其他地方运行，以及各层的尾部延迟。
+
+**来源：** [NVIDIA: Jetson Thor general availability](https://nvidianews.nvidia.com/news/nvidia-blackwell-powered-jetson-thor-now-available-accelerating-the-age-of-general-robotics) · [CNX Software: Jetson price increase](https://www.cnx-software.com/2026/07/22/nvidia-increases-the-price-of-jetson-modules-and-devkits-by-up-to-101/) · [NVIDIA: Jetson T3000 and T2000](https://blogs.nvidia.com/blog/jetson-thor-robotics-edge-ai-agent/) · [NVIDIA GEAR: GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/) · [Physical Intelligence API beta](https://www.unite.ai/physical-intelligence-opens-pi-api-beta-for-robot-foundation-models/) · [Boston Dynamics: Atlas control stack and off-robot reasoning](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/)
 
 ## 关键系统/方法/论文
 
@@ -157,9 +229,16 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 延伸阅读
 
+- [NVIDIA Jetson Thor specifications](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/)
+- [NVIDIA Jetson Orin specifications](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)
+- [Isaac GR00T deployment guide and benchmark](https://raw.githubusercontent.com/NVIDIA/Isaac-GR00T/main/scripts/deployment/README.md)
+- [OpenVLA: An Open-Source Vision-Language-Action Model, 2024](https://arxiv.org/abs/2406.09246)
+- [Fine-Tuning Vision-Language-Action Models: Optimizing Speed and Success, RSS 2025](https://arxiv.org/abs/2502.19645)
+- [Real-Time Execution of Action Chunking Flow Policies, NeurIPS 2025](https://arxiv.org/abs/2506.07339)
+- [TensorRT: working with quantized types](https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

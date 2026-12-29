@@ -1,8 +1,8 @@
 # Deep Robot Perception
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. Deep Robot Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning.  
 > **Related Sections:** [RGB-D and 3D Perception](03_rgbd_and_3d_perception.md), [Multimodal and Foundation Models](05_multimodal_and_foundation_models.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,58 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For deep robot perception, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### The import: pretrained features
+
+AlexNet won the 2012 ImageNet challenge with 15.3% top-5 error against 26.2% for the runner-up. The result that mattered for robotics came a year later. R-CNN (posted November 2013) showed that a network trained on ImageNet classification, then fine-tuned on a small detection dataset, raised mean average precision on PASCAL VOC 2012 by more than 30% relative, to 53.3%. Its stated insight was a recipe: when labeled data is scarce, pretrain on a large auxiliary task and fine-tune. Robotics always has scarce labels.
+
+### How the recipe entered manipulation
+
+| System | Role of the network | Result |
+|---|---|---|
+| Lenz, Lee and Saxena (2013) | Two networks in cascade score grasp rectangles in RGB-D; trained with autoencoder pretraining | 84% success on Baxter, 89% on PR2 |
+| Redmon and Angelova (2014) | ImageNet-pretrained AlexNet regresses grasps in one pass; depth replaces the blue channel | 88% on the Cornell dataset, 76 ms per image against 13.5 s for the Lenz detector |
+| Pinto and Gupta (2015) | AlexNet convolution layers with an 18-way output over gripper angles; 50,000 self-labeled tries in 700 robot hours | 66% success on novel objects |
+| Zeng and colleagues (2017) | Fully convolutional networks score suction and grasp at every pixel, before recognition | First place in the stowing task of the 2017 Amazon Robotics Challenge |
+
+The blue-channel trick deserves attention. Adding a fourth input channel would have discarded the pretrained first layer, so the authors overwrote blue with depth, and features tuned on blue still helped. Pretrained weights had become more valuable than a clean input design. The same logic explains why robot policies today accept 224-pixel color images.
+
+Zeng's order of operations also reversed the classical pipeline. Grasp first, then hold the object up and identify it. Grasping needs local geometry, which generalizes; naming needs instance knowledge, which does not.
+
+### Robots that label their own data
+
+Human grasp labels are biased and ambiguous, so groups let the robot try. Levine and colleagues (2016) collected more than 800,000 grasps over two months with 6 to 14 arms. Their network predicts the probability that a candidate gripper motion will end in a successful grasp, and a sampler picks the best motion at 2 to 5 Hz. Because the camera sees the gripper, no camera-to-robot calibration is needed. The failure rate was 20% with this continuous correction and 43% for an open-loop version. QT-Opt (2018) replaced the one-step target with Q-learning, used 580,000 grasps and about 800 robot hours on 7 robots, and reported 96% success on unseen objects, including learned regrasps.
+
+These numbers also show the ceiling. Hundreds of robot hours bought one skill, for one gripper, over one kind of bin.
+
+### Pixels to torques
+
+Levine, Finn and colleagues (posted April 2015) trained a 92,000-parameter network from 240 by 240 images to joint torques on a PR2, using trajectory optimizers as teachers. Its lasting part is the spatial softmax, which turns each feature map $`a_c`$ into one image coordinate:
+
+```math
+s_{cij}=\frac{e^{a_{cij}}}{\sum_{i',j'}e^{a_{ci'j'}}},\qquad \mathbf f_c=\sum_{i,j}s_{cij}\,(x_{ij},y_{ij}).
+```
+
+The controller receives 32 learned points, a deliberate echo of visual servoing. The layer is cheap and data-efficient, and it fails when two similar objects are visible, because the expected coordinate lands between them.
+
+### Synthetic supervision
+
+- **Analytic labels.** Dex-Net 2.0 (2017) trained on 6.7 million synthetic depth images with grasp robustness computed from mechanics. It reported 93% on eight known adversarial objects. Depth has a smaller appearance gap than color.
+- **Domain randomization.** Tobin and colleagues (2017) randomized textures, lights and cameras until reality looked like another sample. Localization reached 1.5 cm from simulated color images alone.
+- **Pose estimation.** PoseCNN (2017) introduced YCB-Video, with 133,827 real frames, and still refined with ICP when depth was available. DOPE (2018), trained only on synthetic images, beat it on four of five objects and treated 2 cm as the largest error its gripper could absorb.
+- **Contact.** OpenAI (2018) randomized friction and appearance together and transferred in-hand reorientation to a Shadow Hand.
+
+### What failed
+
+- **One network per task.** Changing the gripper, camera or bin meant new data.
+- **Closed label sets.** Detectors knew their training classes; a robot in a home meets objects outside them.
+- **Benchmark drift.** Accuracy on Cornell rectangles rose toward saturation, while real clutter stayed hard. Zeng's group measured about 80% for Dex-Net grasps on its own data, against more than 90% in the original reports, and blamed heavier, more varied objects and noisier commodity depth.
+- **Confident errors.** Softmax scores were used as success probabilities without calibration, so a robot repeated the same failed grasp. Zeng's system needed an explicit rule against retrying.
+
+### What survives
+
+Class-agnostic instance segmentation remains a common front end for bin picking; Danielczuk and colleagues (2018) showed that Mask R-CNN can learn it from rendered depth alone. Per-pixel or per-point grasp scoring is still the default for parallel jaws and suction. Randomization is standard in simulation training. The spatial softmax remains a common pooling layer in small imitation policies. The largest inheritance is economic: this period established that pretraining comes from the internet, geometry from simulation, and only the last correction from the robot. The next step, adding language, is covered in [Multimodal and Foundation Models](05_multimodal_and_foundation_models.md).
 
 ## Core Technical Ideas
 
@@ -160,7 +211,7 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| KITTI | autonomous driving perception | ATE, AP | Standardized real mobile perception |
+| KITTI | autonomous driving perception | relative pose error, AP | Standardized real mobile perception |
 | NYU Depth V2 | indoor RGB-D | depth error, mIoU | Supported indoor geometry and semantics |
 | ImageNet | visual pretraining | top-1 | Supplied transferable visual features, though not embodied supervision |
 
@@ -195,9 +246,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Girshick et al., Rich Feature Hierarchies for Accurate Object Detection and Semantic Segmentation (R-CNN), CVPR 2014](https://arxiv.org/abs/1311.2524)
+- [Lenz, Lee and Saxena, Deep Learning for Detecting Robotic Grasps, 2013](https://arxiv.org/abs/1301.3592)
+- [Redmon and Angelova, Real-Time Grasp Detection Using Convolutional Neural Networks, ICRA 2015](https://arxiv.org/abs/1412.3128)
+- [Levine et al., End-to-End Training of Deep Visuomotor Policies, 2015](https://arxiv.org/abs/1504.00702)
+- [Levine et al., Learning Hand-Eye Coordination for Robotic Grasping with Deep Learning and Large-Scale Data Collection, 2016](https://arxiv.org/abs/1603.02199)
+- [Tobin et al., Domain Randomization for Transferring Deep Neural Networks from Simulation to the Real World, 2017](https://arxiv.org/abs/1703.06907)
+- [Mahler et al., Dex-Net 2.0, RSS 2017](https://arxiv.org/abs/1703.09312)
+- [Zeng et al., Robotic Pick-and-Place of Novel Objects in Clutter with Multi-Affordance Grasping and Cross-Domain Image Matching, 2017](https://arxiv.org/abs/1710.01330)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

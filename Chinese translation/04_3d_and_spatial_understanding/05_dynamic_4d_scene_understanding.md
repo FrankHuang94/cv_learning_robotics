@@ -1,9 +1,9 @@
 # 动态 4D 场景理解
 
-> **英文原文：** [Dynamic 4D Scene Understanding](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估动态 4D 场景理解，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Dynamic 4D Scene Understanding](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“动态 4D 场景理解”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向机器人的 3D 高斯泼溅](04_3d_gaussian_splatting_for_robotics.md)、[占据与世界表示](06_occupancy_and_world_representation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,62 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就动态 4D 场景理解而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 表示运动的方式
+
+| 表示 | 存储内容 | 适用场合 | 失效条件 |
+|---|---|---|---|
+| 场景流 | 两帧之间每个点的 3D 位移 | 运动物体分割、驾驶 | 遮挡；串接时误差累积 |
+| 变形场 | 一个规范形状和每个时刻的形变 | 重建单个形变主体 | 拓扑变化，如打开或切割 |
+| 4D 高斯 | 带轨迹或时变参数的基元 | 回放、数字孪生 | 单相机、快速运动 |
+| 点轨迹 | 带可见性的长 2D 或 3D 路径 | 操作、从视频中模仿 | 无纹理、长时间遮挡 |
+| 物体位姿 | 每个物体随时间变化的刚体变换 | 刚体与铰接物体操作 | 可变形物体、未知部件 |
+
+场景流 $`s_t`$ 通过相机运动 $`T_{t+1\leftarrow t}`$ 和投影 $`\pi`$ 与光流 $`u`$ 相联系：
+
+```math
+u(p)=\pi\!\left(T_{t+1\leftarrow t}\left(X_t(p)+s_t(p)\right)\right)-p
+```
+
+因此，自运动或深度的任何误差都会表现为虚假的物体运动。应先由静态背景或运动学估计相机，然后再解释残差。
+
+### 场景流
+
+RAFT-3D 从 RGB-D 图像对出发，迭代更新逐像素的刚体运动场，并把一起运动的像素归为一组。在 LiDAR 上，测试时优化无需标签但很慢：ZeroFlow（ICLR 2024）把每对扫描约需 26 s 的 NSFP 蒸馏为前馈网络，在 V100 上只需 29 ms。看分数之前先看指标。驾驶扫描中约 80% 的点是静态背景，因此一个预测“没有运动”的模型，其平均端点误差也会很好看。应优先使用三分误差（three-way error），它对背景、静态前景和运动前景分别取平均。
+
+### 变形场与 4D 高斯
+
+DynamicFusion（CVPR 2015）早已用实时形变场把深度流融合到规范体中。D-NeRF 把这一思路带到辐射场，HyperNeRF 则增加了额外的环境维度，使拓扑可以变化。4D-GS（CVPR 2024）用一个小网络使同一组高斯变形，在 800 × 800 下以 82 帧/s 渲染，约占 18 MB。
+
+Dynamic 3D Gaussians 则赋予每个基元持久身份，并加入局部刚性损失。借助 27 个同步相机，它在训练两小时后，于 150 个时间步上以 2.21 cm 的平均误差跟踪点。Shape of Motion（ICCV 2025）通过共享少量刚体运动基，可由单段带位姿的视频工作，在 A100 上处理 300 帧约需两小时。对“单目”声称应仔细审视：DyCheck 研究发现，当采集中没有多视角线索时，掩码 PSNR 下降 1–2 dB，复杂运动下则下降 4–5 dB。
+
+### 点跟踪
+
+任意点跟踪（TAP）返回被查询像素在视频中的路径与可见性。TAPIR 和 CoTracker3 是常用的 2D 基线，CoTracker3 还有滑动窗口的在线版本。TAPIP3D 把特征提升到相机稳定的 3D 空间，在 L40S 上以 10 帧/s 跟踪 1,024 个点。
+
+深度如今是瓶颈。在合成的 LSFOdyssey 基准上，TAPIP3D 的 3D 平均 Jaccard 在使用单目视频深度时为 20.5，在使用真值深度时为 72.2。在 DexYCB 手-物视频上使用真实深度相机输入时，得分为 30.3。拥有已标定深度传感器的机器人应当使用该传感器，并把精力放在深度滤波上。
+
+轨迹还可以充当视频与动作之间的接口。RoboTAP 由少量示范出发，对跟踪点做伺服。Any-point Trajectory Modeling 从无动作标签的视频中预测未来轨迹，并以此作为策略的条件，报告在 130 多个任务上相对视频预训练基线平均提升 80%。Track2Act 和 Im2Flow2Act 从包括人类视频在内的视频中学习轨迹或流的预测，并以此作为机器人策略的条件。
+
+### 机器人移动物体时的跟踪
+
+在物体位姿最重要的时刻，机械臂恰好把它遮住。一种可行的设计包含以下部分：
+
+- **先初始化，再跟踪。** FoundationPose 首次位姿估计约需 1.3 s，之后以约 32 Hz 跟踪。BundleSDF 可对没有模型的物体做到这一点。
+- **去除机器人。** 由 URDF 和关节角渲染机械臂与夹爪，并在融合或跟踪之前删除这些像素。
+- **抓取时切换运动模型。** 物体被握住后，用末端执行器位姿乘以抓取变换来预测其位姿。用视觉修正该预测，并在残差增大时检测滑动。
+- **让状态与物体匹配。** 刚体有 6 个自由度，抽屉只有 1 个。布料需要粒子或网格状态。DeformGS 报告，在仿真中对 1.5 × 1.5 m 的带纹理布料，中位误差为 3.3 mm，使用了多个同步相机和离线优化。更多内容见[可变形物体感知](../03_core_robotics_cv_problems/08_deformable_object_perception.md)。
+- **保留久未更新的物体。** 被遮挡的物体保留其最后位姿，且不确定性不断增大，直到有证据与之矛盾。
+
+### 前馈式 4D
+
+MonST3R 对 DUSt3R 进行微调，使其为每个时间步输出一张点图，因此运动区域不再破坏几何。这给出了随时间变化的形状，但没有对应关系。St4RTrack 和 Dynamic Point Maps 在选定的参考时刻预测点图，从而直接得到场景流和 3D 轨迹。尚存的局限是度量尺度、机载硬件上的延迟，以及超出网络窗口的长时间遮挡。
+
+### 已有定论与仍有争议
+
+- **已有定论：** 建图之前先把静态点与运动点分开。否则 SLAM、TSDF 融合和泼溅拟合都会悄无声息地失效。
+- **有争议：** 机器人是否需要在线的稠密 4D 重建。稀疏轨迹和物体位姿以极小一部分计算量覆盖了大多数已发表的操作结果。目前稠密 4D 最有用的场合是离线，用于把视频转化为训练数据和仿真资产。
 
 ## 核心技术思想
 
@@ -89,12 +144,19 @@
 
 **基于单目视频的动态 4D 重建已变得快速且前馈化。**
 
-- **D4RT**（Google DeepMind、UCL 与 Oxford；CVPR 2026 最佳论文）采用全局编码器和查询解码器。它可回答任意时刻任意点的几何与运动，据报道比先前方法快 18–300 倍。
+- **D4RT**（Google DeepMind、UCL 与 Oxford；CVPR 2026 最佳论文）采用全局编码器和查询解码器。它可回答任意时刻任意点的几何与运动。论文报告，在 3D 点跟踪上，其吞吐量是先前方法的 18–300 倍。
 - **MegaSaM**（CVPR 2025 荣誉提名）可从随手拍摄的动态视频中恢复相机和深度。
 - **SpatialTrackerV2**（ICCV 2025）执行前馈式 3D 点跟踪，并联合估计深度与位姿。
 - **CUT3R** 可在线处理动态场景。
 
 **在操作中的应用。** 这些模型使得在操作过程中跟踪形变物体和铰接物体变得可行。但针对机械臂遮挡、并在满足控制需求的延迟下进行的机器人专项评测仍然稀缺。
+
+**更新：2025 年下半年至 2026 年**
+
+- **[SCALE4D](https://arxiv.org/abs/2611.35119)**（Meta，2026 年 11 月）可由一台或多台已标定相机预测度量几何和 3D 轨迹，并在机器人视频上做过测试。
+- **[CoWTracker2](https://arxiv.org/abs/2612.37752)**（Meta，2026 年 12 月）在跟踪点的同时标记每个点在世界坐标系中是否运动，从而将物体运动与相机运动区分开来。
+
+**来源：** [D4RT](https://arxiv.org/abs/2512.08924) · [D4RT blog (Google DeepMind)](https://deepmind.google/blog/d4rt-teaching-ai-to-see-the-world-in-four-dimensions/) · [MegaSaM](https://arxiv.org/abs/2412.04463) · [SpatialTrackerV2](https://arxiv.org/abs/2507.12462) · [CUT3R](https://arxiv.org/abs/2501.12387)
 
 ## 关键系统/方法/论文
 
@@ -109,6 +171,7 @@
 | D4RT | 2025 | 前馈式四维重建 | 可在任意时刻查询任意点的动态几何与运动 |
 | D-NeRF | 2021 | 动态场 | 基于规范空间的动态神经渲染 |
 | Dynamic 3D Gaussians | 2024 | 四维表示 | 跟踪时变的高斯场景 |
+| MegaSaM | 2024 | 动态运动恢复结构 | 从随手拍摄的运动场景视频中恢复相机与深度 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -118,7 +181,7 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -151,9 +214,17 @@
 
 ## 延伸阅读
 
+- [RAFT-3D: Scene Flow using Rigid-Motion Embeddings, CVPR 2021](https://arxiv.org/abs/2012.00726)
+- [ZeroFlow: Scalable Scene Flow via Distillation, ICLR 2024](https://arxiv.org/abs/2305.10424)
+- [Dynamic 3D Gaussians: Tracking by Persistent Dynamic View Synthesis, 3DV 2024](https://arxiv.org/abs/2308.09713)
+- [Monocular Dynamic View Synthesis: A Reality Check, NeurIPS 2022](https://arxiv.org/abs/2210.13445)
+- [TAPIP3D: Tracking Any Point in Persistent 3D Geometry, NeurIPS 2025](https://arxiv.org/abs/2504.14717)
+- [Any-point Trajectory Modeling for Policy Learning, RSS 2024](https://arxiv.org/abs/2401.00025)
+- [FoundationPose, CVPR 2024](https://arxiv.org/abs/2312.08344)
+- [MonST3R, ICLR 2025](https://arxiv.org/abs/2410.03825)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 面向操作的感知
 
-> **英文原文：** [Perception for Manipulation](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/01_perception_for_manipulation.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估面向操作的感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Perception for Manipulation](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/01_perception_for_manipulation.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“面向操作的感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [概述](00_overview.md)、[面向移动导航的感知](02_perception_for_mobile_navigation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,68 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就面向操作的感知而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 各阶段及其必须知道的信息
+
+一次抓取-放置要经过多个阶段，各阶段的感知需求差别很大。精度一列给出的是针对手掌大小物体和平行夹爪的工作估计值。真实容差由任务决定，例如夹爪开口与物体宽度之差的一半。
+
+| 阶段 | 感知要回答的问题 | 工作精度 | 典型来源 |
+|---|---|---|---|
+| 搜索 | 是哪个物体，它是否被遮住？ | 2 到 5 cm | 场景相机、开放词汇检测器 |
+| 接近 | 障碍物在哪里？ | 1 到 2 cm | 场景深度、点云 |
+| 预接触 | 抓取位姿在夹爪坐标系中的何处？ | 2 到 5 mm，几度 | 腕部相机、精化后的物体位姿 |
+| 接触 | 手指是否碰到，物体是否在滑动？ | 数十毫秒内的力阈值 | 夹爪电流、力/力矩、触觉 |
+| 搬运 | 物体在手中的姿态如何？ | 5 到 10 mm | 手内视图、关节编码器 |
+| 放置或插入 | 所持零件相对目标在何处？ | 放到架子上为 5 mm，插入则为配合间隙 | 腕部相机，然后是力 |
+| 验证 | 预期的变化是否发生？ | 是或否，误报要少 | 任何无遮挡的视图 |
+
+[kPAM](https://arxiv.org/abs/1903.06684) 表明容差对成功的影响有多大。同一条关键点流水线把普通马克杯挂到架子上的成功率为 100%，对小把手的杯子则为 50%，后者允许的总误差约为 1 到 1.5 cm。作者将其归因于手指闭合时物体的移动，这一误差出现在最后一帧图像之后。
+
+### 误差预算
+
+相互独立的误差按平方和相加：
+
+```math
+\sigma_{\text{total}}^2 = \sigma_{\text{calib}}^2 + \sigma_{\text{pose}}^2 + \sigma_{\text{grasp}}^2 + \sigma_{\text{robot}}^2
+```
+
+若标定误差为 2 mm，位姿误差为 2 mm，抓取打滑为 3 mm，机械臂误差为 1 mm，则总误差为 4.2 mm。这对桌上的碗已经足够，对间隙为 0.5 mm 的轴孔则大了约八倍。即使只把位姿估计器改进到零误差，仍会剩下 3.7 mm。紧配合还需要柔顺性、搜索运动或触觉反馈。
+
+双目深度噪声随距离的平方增长：
+
+```math
+\sigma_Z \approx \frac{Z^2}{f\,b}\,\sigma_d
+```
+
+对于 RealSense D435（基线 50 mm，图像宽 1280 像素时焦距约 674 像素），视差误差为 0.1 像素时，0.5 m 处为 0.7 mm，1 m 处为 3 mm，2 m 处为 12 mm。[厂商的调参指南](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/)只在纹理良好的目标上预期低于 0.1 像素。在玻璃上，读数往往完全错误：[ClearGrasp](https://arxiv.org/abs/1910.02550) 通过重建透明物体的深度，把平行夹爪的成功率从 12% 提高到 72%。
+
+### 腕部相机还是固定相机
+
+- **固定相机。** 它能看到整个场景且自身不动，但在接近接触时机械臂会挡住视线。外参旋转误差 1 度，在 1 m 处会使目标偏移 17 mm。
+- **腕部相机。** 同样的 1 度在 0.2 m 处只造成 3.5 mm 偏差，而且误差随手部靠近而缩小。它看到的场景很少，可能产生运动模糊，可能被手中物体挡住，过近时还会失去深度。D435 需要约 20 cm；[D405](https://www.realsenseai.com/products/d405/) 的规格为 7 到 50 cm。
+
+[Hsu 等人](https://arxiv.org/abs/2203.12677)（ICLR 2022）在学习型抓取中比较了两种视角。只要从手部能看清任务，腕部视角就能把分布外失败在仿真中减少 92% 到 100%，在真实机器人上减少 45%。看不清时，第三人称视角是必要的，但会损害泛化。常见做法由此而来：[DROID](https://arxiv.org/abs/2403.12945) 使用两台外部双目相机和一台腕部相机，ALOHA 使用一台前视、一台俯视和两台腕部相机。
+
+### 成功检测
+
+- **夹爪状态。** 闭合后宽度大于空手时的数值，说明夹住了东西。这几乎没有成本，但发现不了抓错物体和姿态不佳。
+- **力特征。** 卡扣到位时的力突变、硬止点或增加的重量可以确认插入或提起。
+- **几何检验。** 估计的物体位姿落在目标区域内。
+- **学习型检测器。** [Du 等人](https://arxiv.org/abs/2303.07280)（2023 年）在齿轮任务上微调了一个 3B 视觉语言模型。它在插入任务上的平衡准确率为 94% 到 96%，在取出任务上为 82% 到 87%。换用新的相机视角后，它下降 4 到 8 个百分点，而任务专用检测器下降 11 到 48 个百分点。
+
+误报的代价高于漏报，因为机器人会从一个并不存在的状态继续执行。应在运动停止后再检查，并结合两个相互独立的信号。
+
+### 典型失败与合理的默认选择
+
+典型失败包括：闭合的手指推动了物体，物体边缘的深度溢出，手中物体在腕部图像里挡住目标，以及碰撞后外参漂移。
+
+- 使用一到两台场景相机，每只手臂再加一台腕部相机，并每天用固定标记检查外参。
+- 在距目标约 10 cm 的预抓取位姿处重新估计目标。
+- 最后几毫米交给力控制或阻抗控制。
+- 每次抓取和每次放置后都要验证。
+
+是否需要显式位姿仍有争议。模仿策略往往跳过位姿，直接从腕部图像学习相对运动。当存在 CAD 模型、容差有明确规定或结果必须可审计时，位姿仍是务实的选择。参见[位姿估计与 6D 位姿](../03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md)和[抓取感知](../03_core_robotics_cv_problems/04_grasp_perception.md)。
 
 ## 核心技术思想
 
@@ -134,9 +195,16 @@
 
 ## 延伸阅读
 
+- [Vision-Based Manipulators Need to Also See from Their Hands, ICLR 2022](https://arxiv.org/abs/2203.12677)
+- [kPAM: KeyPoint Affordances for Category-Level Robotic Manipulation, 2019](https://arxiv.org/abs/1903.06684)
+- [Vision-Language Models as Success Detectors, 2023](https://arxiv.org/abs/2303.07280)
+- [ClearGrasp: 3D Shape Estimation of Transparent Objects for Manipulation, 2019](https://arxiv.org/abs/1910.02550)
+- [FoundationPose: Unified 6D Pose Estimation and Tracking of Novel Objects, 2023](https://arxiv.org/abs/2312.08344)
+- [AnyGrasp: Robust and Efficient Grasp Perception in Spatial and Temporal Domains, T-RO](https://arxiv.org/abs/2212.08333)
+- [Tuning RealSense depth cameras for best performance (vendor guide)](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

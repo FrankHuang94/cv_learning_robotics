@@ -1,8 +1,8 @@
 # 2026 Current Frontier
 
-> **Last Updated:** 2026-10-18
-> **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. 2026 Current Frontier must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Frontier  
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. 2026 Current Frontier must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [2025 Breakthroughs](02_2025_breakthroughs.md), [Spatial Intelligence](04_spatial_intelligence.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -13,15 +13,45 @@ The frontier is converging on heterogeneous co-training, continuous action gener
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-As of October 18, 2026, this section must still be treated as provisional, but the shape of the year is clear. Four threads define the 2026 research frontier: whole-body humanoid control, world action models, steerable generalist policies with memory, and evaluation through arenas and learned simulators. Public claims continue to arrive faster than peer-reviewed, independently reproduced evidence.
+This note describes the 2026 frontier as of December 29, 2026. Most performance figures come from the developers of the systems. Independent replication is named where it exists.
 
-Whole-body control arrived in several industrial stacks at once. Figure's Helix 02 (February) added a 1 kHz learned whole-body controller beneath its 200 Hz visuomotor policy; Google DeepMind's Gemini Robotics 2 (July 30) extended its VLA from upper bodies to full humanoids on Apptronik Apollo 2, alongside ER 2 for streaming video understanding and multi-robot coordination and On-Device 2 for local adaptation; NVIDIA's GR00T N1.6 and N1.7 targeted loco-manipulation; and Boston Dynamics began producing the electric Atlas for Hyundai and DeepMind. Reported success rates remain far from industrial reliability: Gemini Robotics 2 reports roughly 46-76% pickup success depending on surface.
+### The year in five shifts
 
-World action models narrowed the boundary between policies and predictive models. NVIDIA's DreamZero (February) jointly predicts video and actions at 7 Hz and underlies the GR00T N2 preview announced at GTC in March; Cosmos 3 (June) unifies physical reasoning, video generation, and action generation in one open model; 1X's world model (January) converts imagined video into actions with inverse dynamics. Latent alternatives also scaled: RoboJEPA (October) reports compute power laws for latent world-model error across twelve embodiments, and Yann LeCun's AMI Labs raised a $1.03B seed for representation-space world models.
+1. **Whole-body control became a learned skill.** Figure's [Helix 02](https://www.figure.ai/news/helix-02) (January) placed a 1 kHz learned controller beneath a 200 Hz visuomotor policy. [Gemini Robotics 2](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/) (July) extended a VLA to full humanoids, with 46-76% pickup success depending on the surface. [SuperMimic](https://arxiv.org/abs/2610.28480), the CoRL Best Paper, trained a humanoid tracking policy in hours through a differentiable world model.
+2. **World action models joined VLAs as a default design.** [DreamZero](https://arxiv.org/abs/2602.15922) (February) and [Cosmos 3](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai) (May) led to [GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/) (November), which predicts video and actions together.
+3. **Policies gained memory and steerability.** [MEM](https://arxiv.org/abs/2603.03596) and [RoboTTT](https://arxiv.org/abs/2607.15275) extend usable history to minutes. [π0.7](https://arxiv.org/abs/2604.15483) accepts prompts that mix text, metadata and goal images.
+4. **General multimodal models became robot policies.** A frozen [GPT-6 Astra](https://arxiv.org/abs/2609.24170) ranked first among 41 policies on RoboDojo in September. By December such models led the [PhAIL](https://arxiv.org/abs/2612.16633) physical benchmark on completion rate, at a fraction of the speed of learned policies.
+5. **Evaluation caught up and corrected the record.** An [audit of five simulation benchmarks](https://arxiv.org/abs/2606.04233) found that a tiny model without language input nearly matches the best LIBERO results.
 
-Generalist policies became more steerable and longer-lived. Physical Intelligence's MEM (March) adds multi-scale memory for tasks beyond ten minutes, and pi0.7 (April) accepts mixed prompts of subtask text, metadata, and subgoal images while reportedly matching RL-tuned specialists; its API beta opened on October 13. Generalist's GEN-1 (April) claims more than 500,000 hours of training data. In perception, feed-forward 4D reconstruction won the CVPR 2026 best paper (D4RT), and SAM 3, DINOv3, and VGGT-style models became standard front ends.
+### What the best evidence says
 
-The research bar for the rest of 2026 should remain longitudinal and operational: unseen-site deployment, hours between interventions, recovery after induced perturbations, calibrated stopping, whole-body collision safety, and transparent accounting of teleoperation or remote assistance. Items to watch include the promised GR00T N2 release, CoRL 2026 in November, and whether any humanoid deployment publishes intervention-accounted reliability data. Updates to this note should cite a dated technical report, paper, benchmark protocol, or reproducible release and explicitly separate those from press or company claims.
+| Question | Best evidence in 2026 | Reading |
+|---|---|---|
+| Are world action models better than VLAs? | [Matched comparison](https://arxiv.org/abs/2612.41454): 62 wins and 20 ties in 114 simulated tasks; 78% against 72% in real tasks | A modest advantage that depends on video supervision |
+| Can policies recombine known skills? | [Compositionality study](https://arxiv.org/abs/2612.30380): almost complete failure | Unsolved |
+| How do robots compare with people? | [PhAIL](https://arxiv.org/abs/2612.16633): 81.1% for the best language model, 95.6% for human teleoperators, at most 37% for any autonomous system on multi-step tasks | Simple tasks are close, sequences are far |
+| Does human video help? | [GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/): progress rises from 50% to 70% with the full set | Yes according to NVIDIA; the best way to select data is disputed |
+| Can a humanoid do factory work? | [Atlas pilot](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/): 98% of sequences, one intervention about every 20 minutes, half speed | Close to useful under supervision |
+
+### Long tasks
+
+The [2026 BEHAVIOR Challenge](https://behavior.stanford.edu/challenge/) winner completed 48.2% of 100 simulated household tasks. It is a [vision-language agent that writes and repairs programs](https://arxiv.org/abs/2612.35965) and calls learned policies where they fit. Explicit structure is therefore competitive again, now written by a model instead of a person. Physical Intelligence reports that [π1](https://hol.org/blog/physical-intelligence-pi1) (December 16) keeps half of the expected progress on tasks of almost seven minutes. The company ran that test itself.
+
+### Perception
+
+Feed-forward reconstruction of dynamic scenes won the CVPR 2026 Best Paper award ([D4RT](https://arxiv.org/abs/2512.08924)). SAM 3, DINOv3 and VGGT-style models are standard front ends. Policies still fail on simple perceptual changes: they [reach for the location seen in training even when their attention follows the moved object](https://arxiv.org/abs/2611.32206).
+
+### What was still missing at the end of 2026
+
+- Reliability over months, with every intervention counted. The Atlas pilot covered one week.
+- Independent replication of the scaling laws reported by companies.
+- Open weights for the strongest systems. GR00T 2 had been promised for December and was not found by December 29.
+- Force and touch as inputs to the largest models.
+- Safe behavior from general models. The first real-robot test of GPT-6 Astra was stopped because of unsafe actions.
+
+### Reading rule
+
+Before accepting a 2026 claim, find the number of trials, the interventions, the speed relative to a person, and who ran the test. Prefer physical results with confidence intervals to simulation scores, and prefer simulation scores that report perturbed versions of the benchmark.
 
 ## Core Technical Ideas
 
@@ -162,11 +192,12 @@ is not an analysis.
 | Gemini Robotics | 2025 | VLA | Extended a multimodal model toward dexterous physical action |
 | Helix | 2025 | humanoid VLA | Demonstrated asynchronous semantic and 200 Hz control |
 | pi0.5 | 2025 | VLA | Targeted unseen-home generalization with heterogeneous co-training |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
 | V-JEPA 2 | 2025 | latent world model | Self-supervised video model with action-conditioned planning |
 | Helix 02 | 2026 | humanoid VLA | Adds a 1 kHz learned whole-body controller beneath the 200 Hz policy |
 | Cosmos 3 | 2026 | world foundation model | Open model unifying physical reasoning, video generation, and actions |
+| GR00T 2 | 2026 | world action model | Predicts future video and actions together across grippers, hands, and humanoids |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -219,10 +250,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

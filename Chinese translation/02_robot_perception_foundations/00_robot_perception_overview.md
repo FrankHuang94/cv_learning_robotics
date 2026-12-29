@@ -1,9 +1,9 @@
 # 机器人感知概述
 
-> **英文原文：** [Robot Perception Overview](../../robotics-cv-knowledge-base/02_robot_perception_foundations/00_robot_perception_overview.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估机器人感知概述，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Robot Perception Overview](../../robotics-cv-knowledge-base/02_robot_perception_foundations/00_robot_perception_overview.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“机器人感知概述”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [几何与坐标系](01_geometry_and_coordinate_frames.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,77 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就机器人感知概述而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 感知栈交付什么
+
+机器人的感知栈把传感器数据流转换成规划器和控制器要读取的少数几类量：
+
+- **自身状态：** 位姿、速度和重力方向，需要 100 到 1000 Hz。
+- **度量几何：** 深度、自由空间和碰撞表面，10 到 60 Hz。
+- **物体状态：** 身份、6D 位姿或掩码、门或抽屉的关节角，1 到 30 Hz。
+- **接触状态：** 力、滑移和触觉，30 Hz 到 1 kHz。
+
+其中每一个量都需要四个标签：参考坐标系、时间戳、单位和不确定性。一个没有坐标系或采集时间的位姿，无论多么准确，控制器都无法安全使用。
+
+### 各种传感器及其短板
+
+| 传感器 | 典型频率 | 主要贡献 | 典型弱点 |
+|---|---|---|---|
+| RGB 相机 | 30-60 Hz | 以低成本提供纹理与语义 | 单视图没有度量尺度，有运动模糊 |
+| 双目或 RGB-D | 30-90 Hz | 机器人近处的稠密度量距离 | 误差随距离增大，在玻璃和深色金属上失效 |
+| LiDAR | 10-20 Hz | 数十米处仍为厘米级测距误差 | 小物体上点很稀疏 |
+| IMU | 200-1000 Hz | 帧间运动、重力方向 | 有零偏，位置在数秒内漂移 |
+| 关节编码器 | 500-1000 Hz | 精确的机械臂相对位姿 | 感知不到连杆柔性和底座运动 |
+| 力与触觉 | 30-1000 Hz | 相机看不到的接触 | 只有局部信息，且接触后才有 |
+
+这些弱点几乎不重叠，这正是机器人携带多种传感器的实际原因。如何把它们结合起来，见 [传感器融合](06_sensor_fusion.md)。
+
+### 误差预算算例
+
+考虑用小基线双目相机在 0.6 m 处完成一次抓取。下表数值是示意性假设；双目一行采用厂商给出的 RealSense D435 的 0.08 px 亚像素噪声。
+
+| 来源 | 假设 | 位置误差 |
+|---|---|---|
+| 双目噪声 | 0.08 px 视差噪声 | 1.4 mm |
+| 内参标定偏差 | 0.05 px 视差偏差 | 0.8 mm |
+| 手眼旋转 | 0.6 m 处 0.5 度 | 5.2 mm |
+| 手眼平移 | 直接偏移 | 2.0 mm |
+| 物体位姿估计 | 网络输出 | 3.0 mm |
+| 机械臂绝对精度 | 完成运动学标定后 | 1.0 mm |
+
+平方和开方得到
+
+```math
+\sigma_{\mathrm{total}}=\sqrt{1.4^2+0.8^2+5.2^2+2.0^2+3.0^2+1.0^2}\approx 6.6\ \mathrm{mm}.
+```
+
+把位姿网络的误差从 3 mm 降到 1 mm，总误差只降到 6.0 mm。把手眼旋转误差减半，总误差则降到 4.8 mm。如果物体还以 0.1 m/s 运动，而 100 ms 的延迟没有补偿，就会再增加 10 mm，超过表中其他所有项。在选择模型之前先做这笔计算，通常会改变团队的工作重点。
+
+有两点需要注意。该公式假设各误差独立且均值为零，而标定误差是偏差：它在每次试验中重复出现，不会被平均掉。此外，这份预算只涵盖位置，姿态需要单独计算。
+
+### 组织感知栈的三种方式
+
+- **模块化估计。** 不同模块分别产生深度、位姿和地图，再由规划器使用。它是无人机、移动底盘和工业拣选的标准做法，因为每个接口都可以测量。弱点是误差和信息损失会在接口处累积。
+- **学习式前端加几何后端。** 网络提供带置信度的匹配、深度或掩码，优化器或滤波器施加刚体运动和已知标定的约束。这种模式主导着当前的视觉 SLAM 和位姿估计研究。
+- **端到端策略。** 图像和本体感觉直接映射到动作。[Levine 等人](https://arxiv.org/abs/1504.00702) 在 2015 年用一个 92,000 参数的网络把原始图像映射为电机力矩；当前的视觉-语言-动作模型是它的大规模后继者。这种方式没有可供检查的中间状态。
+
+端到端策略仍然建立在经典基础之上。它们读取基于编码器的位姿，其动作由关节控制器或阻抗控制器跟踪，延迟也必须补偿。有些方法通过设计消除某项依赖：[UMI](https://arxiv.org/abs/2402.10329) 相对于当前夹爪位姿表示观测和动作，因此不需要相机到底座的标定。
+
+已有定论的是：飞行和行驶机器人的状态估计是几何的、概率的，内部可以包含学习组件。仍有争议的是：在数据足够多之后，操作策略是否还需要显式深度和已标定的相机。已发表的比较在相机布置、数据量和任务上各不相同，因此还不能回答这个问题。
+
+### 把感知当作动作
+
+机器人可以选择下一次测量。把腕部相机从 0.6 m 移到 0.3 m，双目噪声降为四分之一，手眼旋转误差的影响减半。第二个视角可以解决许多单图像网络无法解决的遮挡。[Bajcsy、Aloimonos 和 Tsotsos](https://arxiv.org/abs/1603.02729) 综述了这一称为主动感知的思想。它往往比更好的模型更便宜。
+
+### 合理的默认选择与阅读顺序
+
+1. 在编写任何模型代码之前先固定坐标系和时间戳约定：[几何与坐标系](01_geometry_and_coordinate_frames.md)。
+2. 先标定，再在工作距离上以毫米为单位验证：[相机模型与标定](02_camera_models_calibration.md)。
+3. 按表面材料和距离选择深度传感器：[深度、立体视觉与 RGB-D](03_depth_stereo_rgbd.md)。
+4. 加入带协方差的运动估计与状态估计：[运动与时序感知](04_motion_and_temporal_perception.md) 和 [状态估计与不确定性](05_state_estimation_and_uncertainty.md)。
+5. 在真实机器人上测量端到端延迟：[实时性约束](07_real_time_constraints.md)。
+6. 从第一天起就记录带硬件时间戳的原始传感器数据。处理后的日志以后无法重新估计。
 
 ## 核心技术思想
 
@@ -142,9 +212,15 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [State Estimation for Robotics (Barfoot), 2nd edition draft PDF](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf)
+- [Computer Vision: Algorithms and Applications (Szeliski), 2nd edition](https://szeliski.org/Book/)
+- [Past, Present, and Future of SLAM, IEEE T-RO 2016](https://arxiv.org/abs/1606.05830)
+- [Revisiting Active Perception, 2016](https://arxiv.org/abs/1603.02729)
+- [End-to-End Training of Deep Visuomotor Policies, 2015](https://arxiv.org/abs/1504.00702)
+- [Universal Manipulation Interface, 2024](https://arxiv.org/abs/2402.10329)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

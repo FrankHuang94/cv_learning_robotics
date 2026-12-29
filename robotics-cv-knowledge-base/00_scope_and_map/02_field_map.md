@@ -1,8 +1,8 @@
 # Field Map
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence. Field Map must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence.  
 > **Related Sections:** [What Counts as Robotics CV](01_what_counts_as_robotics_cv.md), [Major Debates](03_major_debates.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,69 @@ Robotics CV is best understood as estimation for intervention. A representation 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For field map, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### How to read the map
+
+Each row states what a subfield turns into what, how it is scored, where it is mainly published, and which notes cover it. The four tables run from geometry to decisions. Venue lists give the usual homes, not every home. Abbreviations: ATE is absolute trajectory error, RPE relative pose error, AP average precision, IoU intersection over union, SPL success weighted by path length.
+
+### Geometry and state
+
+| Subfield | Input → estimate | Metric; venues | Notes |
+|---|---|---|---|
+| Calibration | Target images and joint readings → intrinsics, extrinsics, time offset | Reprojection error in pixels, held-out point error in mm; ICRA, IROS, RA-L | [Frames](../02_robot_perception_foundations/01_geometry_and_coordinate_frames.md), [Calibration](../02_robot_perception_foundations/02_camera_models_calibration.md) |
+| Depth and stereo | Image pairs, projected pattern or time of flight → metric depth | Relative depth error, share of bad pixels; CVPR, ICCV, RA-L | [Depth](../02_robot_perception_foundations/03_depth_stereo_rgbd.md) |
+| State estimation and fusion | IMU, cameras, LiDAR, encoders → pose, velocity, covariance | ATE, RPE, filter consistency; T-RO, IJRR, ICRA | [Estimation](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md), [Fusion](../02_robot_perception_foundations/06_sensor_fusion.md) |
+| Odometry and SLAM | Image or LiDAR stream → trajectory and map | ATE, drift per distance; T-RO, ICRA, CVPR | [SfM, SLAM, VO](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md) |
+| Scene representation | Posed images or depth → mesh, occupancy, radiance field, splats | PSNR for rendering, F-score or occupancy IoU for geometry; CVPR, ECCV, SIGGRAPH | [Point clouds and meshes](../04_3d_and_spatial_understanding/01_point_clouds_voxels_meshes.md), [Neural scenes](../04_3d_and_spatial_understanding/03_neural_scene_representations.md), [Splatting](../04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics.md), [Occupancy](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md) |
+| Motion and dynamic scenes | Video or events → flow, point tracks, 4D geometry | Endpoint error, track accuracy; CVPR, ICCV | [Motion](../02_robot_perception_foundations/04_motion_and_temporal_perception.md), [4D scenes](../04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding.md), [Event cameras](../05_multimodal_perception/06_event_cameras_and_high_speed_vision.md) |
+
+### Objects and meaning
+
+| Subfield | Input → estimate | Metric; venues | Notes |
+|---|---|---|---|
+| Detection and segmentation | RGB, optionally text → boxes and masks | AP, mask IoU; CVPR, ICCV, NeurIPS | [Detection](../03_core_robotics_cv_problems/01_object_detection_for_robotics.md), [Open vocabulary](../05_multimodal_perception/04_open_vocabulary_robot_perception.md) |
+| 6D object pose | RGB-D plus CAD model or reference views → rotation and translation | BOP average recall and AP; CVPR, ICRA | [6D pose](../03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md) |
+| Affordance and language grounding | Image and instruction → region, point or possible action | Point or region accuracy, downstream success; CoRL, RSS, CVPR | [Affordance](../03_core_robotics_cv_problems/03_affordance_detection.md), [Language grounding](../05_multimodal_perception/03_language_grounded_perception.md) |
+| Semantic mapping and memory | Posed images over time → object map or scene graph | Retrieval recall, SPL on goal search; ICRA, RSS, CoRL | [Semantic mapping](../03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md), [Scene memory](../05_multimodal_perception/05_documentation_of_scene_memory.md) |
+| Human and egocentric perception | Head, wrist or external video → body and hand pose, intent | Joint position error in mm, anticipation recall; CVPR, HRI | [Egocentric](../03_core_robotics_cv_problems/07_egocentric_perception.md), [Human-robot scenes](../03_core_robotics_cv_problems/09_human_robot_scene_understanding.md) |
+
+### Physical interaction
+
+| Subfield | Input → estimate | Metric; venues | Notes |
+|---|---|---|---|
+| Grasp perception | Depth or point cloud → scored gripper poses | Grasp success, picks per hour; ICRA, RSS, CoRL | [Grasping](../03_core_robotics_cv_problems/04_grasp_perception.md) |
+| Deformable objects | Images of cloth, rope, bags → mesh, keypoints, dynamics | Coverage, folds per hour, task success; CoRL, ICRA | [Deformables](../03_core_robotics_cv_problems/08_deformable_object_perception.md) |
+| Touch and force | Tactile images, wrench, joint torque → contact patch, slip, stiffness | Force error in N, gain in success over vision only; ICRA, RA-L, CoRL | [Modalities](../05_multimodal_perception/01_rgb_depth_tactile_proprioception.md), [Visuotactile](../05_multimodal_perception/02_visuotactile_learning.md) |
+| Navigation perception | Depth, map, goal → free space, traversability, route | Success, SPL, collisions; ICRA, IROS, CoRL | [Mobile navigation](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md) |
+
+### Decisions, data and systems
+
+| Subfield | Input → estimate | Metric; venues | Notes |
+|---|---|---|---|
+| Visuomotor policies | Images and robot state → action chunk | Success with confidence interval; CoRL, RSS | [Action generation](../06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md), [Closed loop](../08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md) |
+| Vision-language-action models | Images, robot state, instruction → actions | Success on held-out tasks and scenes; CoRL, RSS, ICLR | [Architectures](../06_vla_and_embodied_foundation_models/01_vla_model_architectures.md) |
+| World models | Observations and actions → future observations or latent state | Prediction error, planning success; NeurIPS, ICLR, CoRL | [World models](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md) |
+| Data and evaluation | Demonstrations, assets, trials → training set, policy ranking | Agreement of ranking with real trials; CoRL, RSS | [Data bottleneck](../07_data_simulation_and_training/01_robot_data_bottleneck.md), [Evaluation](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md) |
+| Real-time systems | Sensors, compute, network → delay and uptime budget | 95th and 99th percentile delay, interventions per hour; ICRA, IROS, Science Robotics | [Real-time limits](../02_robot_perception_foundations/07_real_time_constraints.md), [Compute](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md) |
+
+### How the parts connect
+
+**Errors flow downward.** Calibration error enters every metric estimate below it. A map built with a wrong time offset places correctly recognized objects in the wrong spot. When a grasp fails, check in this order: timestamps, extrinsics, depth at the contact point, pose or grasp score, controller.
+
+**Two loops run at different speeds.** The slow loop (0.1-2 Hz) recognizes, maps and plans. The fast loop (20-1,000 Hz) tracks, servos and controls force. Touch, proprioception and odometry live in the fast loop. Language models live in the slow one. Many system bugs are a slow result used as if it were fresh.
+
+**Borders are moving.** [VGGT](https://arxiv.org/abs/2503.11651) predicts cameras, depth, point maps and tracks in one network, merging four rows of the first table. [FoundationPose](https://arxiv.org/abs/2312.08344) handles new objects without retraining. Visuomotor policies absorb grasping and pose estimation for tasks with enough demonstrations. The metrics of the absorbed rows remain useful as diagnostics.
+
+**Some rows are isolated.** Tactile sensing and event cameras have few shared datasets with the policy rows, so progress there transfers slowly. The link from semantic mapping to manipulation is also thin: [OK-Robot](https://arxiv.org/abs/2401.12202) joined existing detection, navigation and grasping modules and reached 58.5% success on pick-and-drop in ten homes, with the authors stressing integration details as the main lesson.
+
+### Choosing where to work
+
+- **Mature, with strong baselines:** SLAM in static scenes, detection of known objects, 6D pose of rigid objects with CAD models. New work needs a harder condition, such as dynamics or no calibration.
+- **Active, with fast turnover:** VLA models, world models, feed-forward 3D. New work needs compute or a sharp question.
+- **Open, with weak benchmarks:** contact sensing, long-term scene memory, failure detection, evaluation itself. New work can define the measurement.
+
+The [Research Questions Backlog](../12_meta/03_research_questions_backlog.md) lists concrete starting points for each group.
 
 ## Core Technical Ideas
 
@@ -194,9 +256,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Computer Vision: Algorithms and Applications, 2nd ed. (Szeliski)](https://szeliski.org/Book/)
+- [Robotic Manipulation: Perception, Planning, and Control (Tedrake, MIT course notes)](https://manipulation.csail.mit.edu/)
+- [On Evaluation of Embodied Navigation Agents (defines SPL), 2018](https://arxiv.org/abs/1807.06757)
+- [BOP Challenge 2024 on Model-Based and Model-Free 6D Object Pose Estimation, 2025](https://arxiv.org/abs/2504.02812)
+- [OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
+- [VGGT: Visual Geometry Grounded Transformer, CVPR 2025](https://arxiv.org/abs/2503.11651)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

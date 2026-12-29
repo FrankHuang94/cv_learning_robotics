@@ -1,9 +1,9 @@
 # 任务与运动接口
 
-> **英文原文：** [Task and Motion Interface](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/05_task_and_motion_interface.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估任务与运动接口，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Task and Motion Interface](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/05_task_and_motion_interface.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“任务与运动接口”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [长时程任务执行](04_long_horizon_task_execution.md)、[基于视觉表示的规划](06_planning_with_visual_representations.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,80 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就任务与运动接口而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 两个相互耦合的搜索
+
+任务与运动规划（TAMP）既选择动作序列，也选择使其可行的连续量：抓取、放置和关节路径。计划骨架固定了动作，而把数值留待求解：
+
+```math
+\text{find } a_{1:n},\,\theta_{1:n} \quad \text{s.t.} \quad s_i = f(s_{i-1},a_i,\theta_i),\;\; C_{a_i}(s_{i-1},\theta_i) \le 0,\;\; s_n \in G
+```
+
+两个层次相互依赖。要把马克杯放到拥挤的架子上，机器人可能要先打开柜门（符号事实），而从上方抓取可能失败，因为架子没有给手留出空间（几何事实）。纯符号计划会漏掉第二个问题，单独的运动规划器则永远想不到柜门。
+
+[Garrett 等人](https://arxiv.org/abs/2010.01083)（2021 年综述）按连续量的求解时机对方法分类：
+
+- **先定序列：** 先找到骨架，再求解其约束。当多数骨架可行时效率高。
+- **先求满足：** 先采样大量抓取、放置和路径，再在其上搜索。
+- **交错进行：** 同时添加动作和数值，尽早剪除不完整的计划。
+
+### 求解约束
+
+**采样。** [PDDLStream](https://arxiv.org/abs/1802.08705)（ICAPS 2020）用“流”扩展了规划语言 PDDL。流是一种采样器，它声明自己的输入、输出以及所认证的事实，例如“该构型能够到达该抓取”。规划器先假设乐观的输出，找到计划，然后只运行该计划需要的采样器。它通用性强，但在有效取值稀少时会变慢。
+
+**优化。** 骨架变成一个带接触切换的轨迹问题。图形处理器使其变得实用：[cuRobo](https://arxiv.org/abs/2310.17274) 平均用 50 ms 求解无碰撞的机械臂运动，[cuTAMP](https://arxiv.org/abs/2411.11833)（RSS 2025）并行精化同一骨架的数千个候选解，并能在数秒内处理高度受限的问题。它可能停在局部极小值，而且仍然需要骨架。
+
+### 感知必须交付什么
+
+| 规划器需要 | 感知输出 | 典型失败 |
+|---|---|---|
+| 物体以及 On、In、Open 等符号 | 实例掩码、关系或状态分类器 | 错误的关系让目标看起来已经完成 |
+| 碰撞几何 | 补全的网格、有符号距离场、标出未知空间 | 把被遮挡的空间当作空闲 |
+| 候选抓取与放置 | 带分数且从当前底盘位置可达的位姿 | 分数很高，但机械臂无解 |
+| 铰接结构 | 关节轴、限位、当前角度 | 轴偏几度就会把门卡住 |
+| 可信度 | 置信度、时间戳、最近一次确认的视图 | 把旧事实当作当前事实 |
+
+[Curtis 等人](https://arxiv.org/abs/2108.04145)（2021 年）把学习型分割、形状补全和抓取预测接入 PDDLStream。机器人能处理未知物体，在五个任务的 25 次试验中有 24 次达到目标。在该实现中，每次迭代需要 30 到 48 s 的感知和 18 到 42 s 的规划。
+
+### 学习得到的接口
+
+| 系统 | 任务与运动之间传递什么 | 报告的表现 | 主要限制 |
+|---|---|---|---|
+| [SayCan](https://arxiv.org/abs/2204.01691)，2022 年 | 每个技能一个分数 | 计划正确率 84%，执行成功率 74% | 一次只选一个技能 |
+| [Text2Motion](https://arxiv.org/abs/2303.12153)，2023 年 | 整个技能序列的可行性 | 82%，而此前的语言规划器为 13% | 技能库固定 |
+| [VoxPoser](https://arxiv.org/abs/2307.05973)，2023 年 | 由语言模型编写的 3D 价值图 | 真实任务 88%，有干扰时 70%；以 5 Hz 重新规划 | 每边 100 格的粗网格，会漏掉精细几何 |
+| [ReKep](https://arxiv.org/abs/2409.01652)，2024 年 | 定义在被跟踪 3D 关键点上的代价函数 | 人工标注约束时 69%，全自动时 44% | 遮挡下的点跟踪 |
+
+SayCan 把语言得分与价值函数相乘，后者估计技能从当前状态出发能否成功：
+
+```math
+\pi^\ast = \arg\max_{\pi}\; p(\ell_\pi \mid i)\; p(c_\pi \mid s,\ell_\pi)
+```
+
+其中 $`i`$ 是指令，$`\ell_\pi`$ 是技能描述，$`c_\pi`$ 是技能成功这一事件。这个乘积是贪心的。它看不到现在选择的抓取会妨碍后面的放置，而这正是 Text2Motion 要弥补的缺口。
+
+VoxPoser 和 ReKep 把接口从符号移到了几何。语言模型编写代码，在观测到的场景中放置吸引、回避或关键点约束，再由优化器生成运动。ReKep 首次求解约需 1 s，之后以大约 10 Hz 求解，因此能在物体移动时作出反应。
+
+### 过时的状态
+
+计划只对最近一次观测时的世界有效。三种情形会使它失效：有人移动了物体，先前的动作产生了副作用，或者第一次观察就是错的。例如，OK-Robot 用对住宅的一次扫描建立地图，之后不再更新，其作者把这一点列为局限。
+
+当物体可能移动的距离超过容差时，一条事实就过期了：
+
+```math
+T_{\max} \approx \delta / v
+```
+
+当 $`\delta = 1`$ cm，且人手以 0.2 m/s 移动物体时，这一时间为 50 ms，因此共享工作空间需要持续跟踪。对于关着的柜子里的杯子，到达时检查一次就够了。实用规则如下：
+
+- 为每条符号事实保存时间戳和置信度。
+- 在每个动作即将开始前检查前提条件，在动作刚结束后检查效果。
+- 从新状态重新规划，若旧计划的剩余部分仍然有效则复用。[Garrett 等人](https://arxiv.org/abs/1911.04577)（ICRA 2020）在信念空间中这样做，其中打开抽屉查看内部本身就是一个被规划的动作。
+
+### 已有定论与仍有争议之处
+
+已有定论的是：几何约束紧的长任务需要在两个层次上推理，而语言模型单独作为可行性检查器并不可靠。接口是否应保持显式仍有争议。端到端策略省去了接口，代价是失去保证，也难以方便地更换目标。几何约束紧且目标多变时使用 TAMP，物体开放而容差宽松时使用学习得到的接口，顺序从不改变时使用普通的技能序列。
 
 ## 核心技术思想
 
@@ -94,6 +167,7 @@
 | Mobile ALOHA | 2024 | 移动操作 | 展示了全身模仿学习 |
 | RAFT | 2020 | 光流 | 迭代式稠密运动估计 |
 | TAPIR | 2023 | 跟踪 | 穿越遮挡的长程点跟踪 |
+| CoTracker3 | 2024 | 点跟踪 | 在真实视频上以伪标签训练，可跟踪可见与被遮挡的点 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -136,9 +210,17 @@
 
 ## 延伸阅读
 
+- [Integrated Task and Motion Planning, Annual Review of Control, Robotics, and Autonomous Systems 2021](https://arxiv.org/abs/2010.01083)
+- [PDDLStream: Integrating Symbolic Planners and Blackbox Samplers via Optimistic Adaptive Planning, ICAPS 2020](https://arxiv.org/abs/1802.08705)
+- [Long-Horizon Manipulation of Unknown Objects via Task and Motion Planning with Estimated Affordances, 2021](https://arxiv.org/abs/2108.04145)
+- [Do As I Can, Not As I Say: Grounding Language in Robotic Affordances (SayCan), 2022](https://arxiv.org/abs/2204.01691)
+- [VoxPoser: Composable 3D Value Maps for Robotic Manipulation with Language Models, 2023](https://arxiv.org/abs/2307.05973)
+- [ReKep: Spatio-Temporal Reasoning of Relational Keypoint Constraints for Robotic Manipulation, 2024](https://arxiv.org/abs/2409.01652)
+- [Online Replanning in Belief Space for Partially Observable Task and Motion Problems, ICRA 2020](https://arxiv.org/abs/1911.04577)
+- [Differentiable GPU-Parallelized Task and Motion Planning (cuTAMP), RSS 2025](https://arxiv.org/abs/2411.11833)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

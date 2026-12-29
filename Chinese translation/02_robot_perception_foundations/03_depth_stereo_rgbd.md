@@ -1,9 +1,9 @@
 # 深度、立体视觉与 RGB-D
 
-> **英文原文：** [Depth Stereo RGB-D](../../robotics-cv-knowledge-base/02_robot_perception_foundations/03_depth_stereo_rgbd.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估深度、立体视觉与 RGB-D，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Depth Stereo RGB-D](../../robotics-cv-knowledge-base/02_robot_perception_foundations/03_depth_stereo_rgbd.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“深度、立体视觉与 RGB-D”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [相机模型与标定](02_camera_models_calibration.md)、[运动与时序感知](04_motion_and_temporal_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,79 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就深度、立体视觉与 RGB-D而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 双目几何与平方律
+
+经过极线校正后，基线为 $`B`$、焦距为 $`f`$（以像素计）的两台相机看到的同一点会产生视差 $`d`$：
+
+```math
+Z=\frac{fB}{d},\qquad \sigma_Z\approx\frac{Z^2}{fB}\,\sigma_d.
+```
+
+匹配误差以像素计大致恒定，因此深度误差随距离的平方增长。基线或像素焦距加倍，误差减半。更长的基线也会增大最小测距，并扩大只有一台相机能看到的区域。
+
+**算例。** [RealSense 调优指南](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/) 给出的 D435 参数为：848 px 宽度、90 度水平视场角、50 mm 基线和 0.08 px 亚像素噪声。于是 $`f=424\ \mathrm{px}`$，$`fB=21.2\ \mathrm{px\,m}`$。D455 具有 [95 mm 基线](https://www.realsenseai.com/product-family/450-series/) 和 87 度视场角，因此 $`fB\approx 42.4\ \mathrm{px\,m}`$。
+
+| 距离 | D435 深度噪声 | D455 深度噪声 | 0.05 px 造成的 D435 偏差 |
+|---|---|---|---|
+| 0.5 m | 0.9 mm | 0.5 mm | 0.6 mm |
+| 1 m | 3.8 mm | 1.9 mm | 2.4 mm |
+| 2 m | 15 mm | 7.5 mm | 9.4 mm |
+| 4 m | 60 mm | 30 mm | 38 mm |
+
+这些是纹理良好的目标上的最佳情况数值。最后一列最重要：对多帧取平均可以降低噪声，但标定偏差仍然存在。误差还是各向异性的。在 2 m 处，D435 的横向精度为几毫米，沿视线方向则约为 15 mm，因此抓取规划器应使用沿观察方向拉长的协方差。
+
+### 各类传感器的工作原理
+
+- **被动双目** 匹配自然纹理。它可以在户外工作，适用于基线允许的任何距离，但在空白墙面上失效。
+- **主动红外双目** 投射点阵图案以增加纹理。图案不需要标定，多台相机可以共用一个场景，在阳光下相机会退化为被动双目。
+- **结构光** 投射已知的编码图案，并在投影仪与相机之间做三角测量。它是近距离最精确的选择。它要求场景在图案序列期间保持静止，并且怕强环境光。
+- **间接飞行时间（iToF）** 发射调制光并测量相位偏移。
+- **直接飞行时间（dToF）** 用快速探测器对单个脉冲计时。一厘米深度对应 67 ps 的往返时间。
+- **LiDAR** 是采用扫描光束或阵列光束的 dToF 或调频测距，面向数十米的距离。
+
+对于 iToF，深度由相位 $`\varphi`$ 得到，并在半个调制波长处回绕：
+
+```math
+Z=\frac{c\,\varphi}{4\pi f_{\mathrm{mod}}},\qquad Z_{\max}=\frac{c}{2f_{\mathrm{mod}}}.
+```
+
+在 100 MHz 下，深度每 1.5 m 就产生歧义，因此相机会组合多个频率。光线若经由两条路径到达同一像素，例如在凹角处，相位就会混合，尖锐的墙角会呈现为圆角。这种多径误差是系统性的。
+
+### 比较
+
+| 传感器类型 | 公开示例 | 最适合 | 典型失效 |
+|---|---|---|---|
+| 主动双目 | D435：1 m 处约 4 mm 噪声 | 移动操作，0.2-3 m | 玻璃、镜子、重复纹理 |
+| 结构光 | Zivid 2+ MR60：80 µm 点精度，350-900 mm 最佳距离，25-1500 ms 采集时间 | 固定工位的料箱拣选与装配 | 运动、反光零件 |
+| iToF | Azure Kinect：随机误差最高 17 mm，系统误差低于 11 mm + 距离的 0.1% | 室内人体与房间 | 多径、深色表面、阳光 |
+| LiDAR | Livox Mid-360：10 m 处最高 2 cm（1 sigma），每秒 200,000 点 | 导航与建图 | 小物体上回波稀疏 |
+
+这些数字来自厂商页面（[Zivid](https://www.zivid.com/compare-and-select-3d)、[Microsoft](https://learn.microsoft.com/en-us/previous-versions/azure/kinect-dk/hardware-specification)、[Livox](https://www.livoxtech.com/mid-360/specs)），且对精度的定义各不相同，因此只宜比较数量级。
+
+### 使深度失效的表面
+
+**透明物体** 会产生两种不同的误差，由 [ClearGrasp](https://arxiv.org/abs/1910.02550) 命名。第一类是深度缺失，通常由镜面高光造成。第二类是看似可信的错误值，因为光线穿过玻璃，传感器报告的是背景。第二类更危险，因为点云看上去是完整的。
+
+**镜子和抛光金属** 会返回位于表面后方的虚拟场景。**黑色橡胶、深色布料和头发** 反射的红外光太少。**细线和物体边缘** 会产生把前景与背景平均在一起的“飞点”。[Booster 数据集](https://arxiv.org/abs/2206.04671)（CVPR 2022）之所以被构建，就是因为镜面和透明表面仍是双目网络的主要失效来源。
+
+常用的补救办法有：
+
+- 在仿真透明物体上训练的学习式双目或深度补全，例如 [D3RoMa](https://arxiv.org/abs/2409.14365)；
+- 多个视角，因为高光会随相机移动；
+- 触觉，或在接触时停止的保护性运动；
+- 用掩码把已知的不良材料标为“未知”，而不要标为自由空间。
+
+### 在机器人中使用深度
+
+- 让无效像素保持无效。空洞填充会把“未知”变成表面；RealSense 指南本身也建议自主机器人使用高精度预设，因为错误的深度比缺失的深度更糟。
+- 在构建点云之前，把深度边缘腐蚀一到两个像素。
+- 用标定的外参把彩色图配准到深度图，并预期近距离会出现视差空洞。
+- 在自己的材料上测试。对每一类材料，记录工作距离上的填充率和平面拟合误差。
+- 检查最小测距。对腕部相机而言，抓取的最后 20 cm 往往是盲区。
+
+默认选择：一般移动操作使用主动双目，固定的精密工作单元使用结构光，导航使用 LiDAR 加 IMU。在普通相机对上运行的学习式双目，如今在室内已是真正可行的替代方案。它能否在困难材料上取代主动传感器仍无定论，而且它会占用策略同样需要的 GPU 时间。
 
 ## 核心技术思想
 
@@ -107,6 +179,16 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 - 在透明、反光和无纹理表面上的失效行为，仍须在机器人自身的数据上加以测量。
 - 各检查点（checkpoint）的许可证不尽相同。
 
+**更新：2025 年下半年至 2026 年**
+
+- **玻璃仍是难点。** [GlassBench](https://arxiv.org/abs/2612.22514)（2026 年 12 月，单一作者预印本）评测了 4,510 张 RealSense 图像。在 L515 于玻璃上返回的深度中，68.6% 是错误的，而且几乎所有高置信度错误都把距离估得过远。
+- **针对透明和反光物体的模型**
+  - [DKT](https://arxiv.org/abs/2512.23705) 改造了一个视频扩散模型，用于在玻璃上获得稳定的深度。
+  - [LingBot-Depth](https://arxiv.org/abs/2601.17895) 把传感器缺失的深度视为待填补的掩码，并发布了 300 万对 RGB-深度数据。
+  - [OptiGeo](https://arxiv.org/abs/2608.29881)（CoRL 2026）是一个 30M 参数的单目模型，可纠正从深度传感器继承而来的误差。
+
+**来源：** [FoundationStereo](https://arxiv.org/abs/2501.09898) · [Fast-FoundationStereo](https://arxiv.org/abs/2512.11130) · [Depth Anything 3](https://arxiv.org/abs/2511.10647) · [MapAnything](https://arxiv.org/abs/2509.13414) · [ARStereo](https://arxiv.org/abs/2612.21621)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -117,6 +199,7 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 | Factor graphs / GTSAM | 2012 | 优化 | 统一多传感器状态估计 |
 | Semi-Global Matching | 2008 | 立体匹配 | 强大的经典稠密对应方法 |
 | RAFT-Stereo | 2021 | 学习式立体匹配 | 迭代式高精度视差估计 |
+| FoundationStereo | 2025 | 立体视觉基础模型 | 无需逐领域微调的零样本立体深度 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -159,9 +242,16 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [Intel RealSense Stereoscopic Depth Cameras, CVPR Workshops 2017](https://arxiv.org/abs/1705.05548)
+- [Tuning RealSense depth cameras for best performance](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/)
+- [Azure Kinect DK hardware specifications](https://learn.microsoft.com/en-us/previous-versions/azure/kinect-dk/hardware-specification)
+- [Open Challenges in Deep Stereo: the Booster Dataset, CVPR 2022](https://arxiv.org/abs/2206.04671)
+- [ClearGrasp: 3D Shape Estimation of Transparent Objects, 2019](https://arxiv.org/abs/1910.02550)
+- [D3RoMa: Disparity Diffusion-based Depth Sensing, 2024](https://arxiv.org/abs/2409.14365)
+- [FoundationStereo: Zero-Shot Stereo Matching, CVPR 2025](https://arxiv.org/abs/2501.09898)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

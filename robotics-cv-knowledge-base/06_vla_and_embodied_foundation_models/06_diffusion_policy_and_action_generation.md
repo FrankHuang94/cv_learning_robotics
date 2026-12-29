@@ -1,8 +1,8 @@
 # Diffusion Policy and Action Generation
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Diffusion Policy and Action Generation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Diffusion Policy and Action Generation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [World Models for Robotics](05_world_models_for_robotics.md), [Generalist vs Specialist](07_generalist_vs_specialist.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -14,6 +14,58 @@ The robotics-first question is not whether a model can describe an image, but wh
 Diffusion Policy represents a conditional distribution over action sequences and handles multimodal demonstrations better than mean regression. Receding-horizon execution restores feedback, while denoising iterations create a latency-quality trade-off. Consistency models, rectified flow, and flow matching seek fewer inference steps. The method is strongest for local dexterous behavior and becomes less reliable when high-level task decomposition or persistent memory is required.
 
 Fusion should be reliability-aware rather than simple concatenation. RGB contributes texture and semantics; depth or LiDAR adds range; tactile and force reveal local contact; proprioception supplies kinematic context; IMU stabilizes motion estimation. Calibration, timestamp error, unequal sampling rates, and missing modalities can dominate network architecture. Training with modality dropout and explicit uncertainty is therefore essential.
+
+## Topic Notes
+
+An action decoder turns an observation embedding $`c`$ into a chunk $`a\in\mathbb{R}^{H\times d}`$ of future commands. The formal section below derives the diffusion objective. This section covers how to choose a decoder, which settings published systems use, and what usually breaks.
+
+### Decoder families
+
+Flow matching trains a velocity field along straight lines from noise $`\epsilon`$ to data $`a`$:
+
+```math
+x_\tau=\tau a+(1-\tau)\epsilon,\qquad
+\mathcal{L}=\mathbb{E}\,\|v_\theta(x_\tau,\tau,c)-(a-\epsilon)\|^2.
+```
+
+Sampling integrates $`v_\theta`$ from $`\tau=0`$ to $`\tau=1`$ with a few Euler steps. DDIM reaches a similar step count by taking a deterministic, subsampled path through a trained diffusion model. Consistency and distilled policies compress that path to one to three passes. FAST applies a discrete cosine transform to the chunk, quantizes it and compresses it with byte-pair encoding, so a language model can predict actions as tokens.
+
+| Family | Passes and reported latency | Several valid actions? | Training cost |
+|---|---|---|---|
+| Diffusion with DDIM | 100 training steps, 10 at inference: 0.1 s on an RTX 3080 (Diffusion Policy) | Yes | Stable loss; OpenVLA-OFT needed 100,000–250,000 steps |
+| Flow matching | 10 Euler steps: 73 ms on an RTX 4090 (π0); 4 steps: 63.9 ms for 16 actions on an L40 (GR00T N1) | Yes | Similar to diffusion |
+| Consistency or one-step distillation | 1–3 passes: 21 ms against 192 ms for DDIM on a laptop GPU (Consistency Policy) | Mostly; Consistency Policy drops on the hardest tasks | Needs a trained teacher; OneDP adds 2–10% |
+| FAST tokens, autoregressive | 30–60 tokens: about 750 ms per one-second chunk, against 100 ms for π0 | Yes, by sampling | About 5 times fewer GPU-hours than π0 |
+| L1 regression, parallel decoding | 1 pass: 73 ms on an A100 (OpenVLA-OFT) | No, it learns a median action | 50,000–150,000 steps in the same study |
+
+The cleanest same-backbone comparison is in OpenVLA-OFT. On LIBERO-Long, a diffusion head reached 91.1% with 50 steps (1.9 s), 90.0% with 5 steps (0.23 s) and 0% with a single step. L1 regression reached 90.7% in 73 ms. Fewer sampling steps are safe down to about five; one step needs distillation.
+
+### Is multimodality the reason generative decoders work?
+
+This is contested. Diffusion Policy (2023) named multimodal action modelling as a main reason for its 46.9% average gain over earlier methods. "Much Ado About Noising" (December 2025) gave regression policies the same architectures on 28 behavior-cloning benchmarks. Regression matched flow on most of them, and flow led by more than 5% on only a handful of high-precision tasks. A two-step regression policy closed most of that gap. The practical reading is to choose by latency and convergence speed, and to pay for a generative head when demonstrations really contain conflicting strategies or the task needs insertion-level precision.
+
+### Published chunk settings
+
+| System | Predicted steps | Executed steps | Command rate |
+|---|---|---|---|
+| Diffusion Policy | 16 | 8 (6 on real Push-T) | 10 Hz, interpolated to 125 Hz |
+| ACT on ALOHA | 100 | 1, averaged over overlapping chunks | 50 Hz |
+| π0 | 50 | 16 at 20 Hz, 25 at 50 Hz | 20 or 50 Hz |
+| OpenVLA-OFT | 8 (LIBERO), 25 (ALOHA) | The full chunk | 25 Hz on ALOHA |
+
+In seconds these agree: most policies run 0.5–1 s open-loop and predict one to three times that. ACT rose from 1% success with $`k=1`$ to 44% with $`k=100`$ and then declined slightly. Diffusion Policy found 8 executed steps best on most tasks. Bidirectional Decoding (2024) explains the disagreement between studies: long chunks help when demonstrations contain pauses and other temporal dependencies, and short ones help when the scene is stochastic.
+
+### Implementation mistakes that cost the most
+
+- **Normalizing with the wrong statistics.** Diffusion samplers clip to $`[-1,1]`$, so mean-variance scaling makes part of the action range unreachable. Use per-dimension min-max scaling, or the 1st and 99th percentiles that FAST recommends when the data contain outliers. If actions are converted to relative form, recompute the statistics after the conversion.
+- **Choosing the wrong reference frame.** *Absolute* targets need a consistent base frame. *Delta* actions, each relative to the previous one, accumulate error. *Chunk-relative* actions are all expressed relative to the pose at inference time. On UMI's cup task these scored 5/20, 16/20 and 20/20 respectively; the absolute result suffered from frame calibration error. ACT, with leader-follower joint data, found absolute joint targets better than deltas.
+- **Regressing discontinuous rotations.** Quaternions and Euler angles have jumps that averaging cannot handle. The continuous 6D representation (first two columns of the rotation matrix) avoids this.
+- **Applying temporal ensembling by default.** Averaging overlapping chunks gave ACT 3.3 points and hurt π0. If two chunks choose different sides of an obstacle, the average goes through it.
+- **Ignoring latency.** Actions whose timestamps have already passed must be skipped. Turning off latency matching cut UMI's tossing success from 87.5% to 57.5%.
+
+### A sensible default
+
+For one task with 50–200 consistent demonstrations, train ACT or a small diffusion policy with about one second of open-loop execution. For fine-tuning a VLA, start from its native head, use 4–10 flow steps, and try an L1 head as a cheap baseline. For large-scale pretraining, tokens converge faster, and π0.5 combines both: FAST tokens in pretraining, then a flow head for deployment.
 
 ## Core Technical Ideas
 
@@ -199,12 +251,19 @@ is not an analysis.
 - **πRL** (arXiv 2510.25889) derives tractable likelihoods or SDE-based exploration for flow-matching VLAs.
 - **RECAP** (π\*0.6) instead conditions a flow policy on learned advantages.
 
-**TRI's large behavior model study** (arXiv 2507.05331, July 2025) is the most careful public evaluation of diffusion-based multitask policies. It used about 1,700 hours of data, around 1,800 real trials and more than 47,000 simulated rollouts. Fine-tuned multitask models beat single-task baselines and needed substantially less task-specific data.
+**TRI's large behavior model study** (arXiv 2507.05331, July 2025) is the most careful public evaluation of diffusion-based multitask policies. It used about 1,700 hours of data, around 1,800 real trials and more than 47,000 simulated rollouts. In aggregate, fine-tuned multitask models beat single-task baselines, most clearly under distribution shift, and needed substantially less task-specific data.
 
 **Discrete tokenization has not disappeared.**
 
 - RDT2 offers a residual-VQ variant.
 - The RSS 2026 finalist "OAT: Ordered Action Tokenization" revisits token design.
+
+**Update: October to December 2026**
+
+- **[FlowDPG](https://arxiv.org/abs/2606.22303)** (Skild AI, CoRL 2026) applies deterministic policy gradients to flow policies without backpropagating through the integration steps. On an AirPods assembly task it reports 64% success for behavior cloning, 88% after offline RL and 92% after online RL, with 25 trials each.
+- **Joint denoising of video and actions** is now a mainstream alternative to an action-only head, as in GR00T 2.
+
+**Sources:** [Real-Time Chunking](https://arxiv.org/abs/2506.07339) · [πRL](https://arxiv.org/abs/2510.25889) · [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [TRI large behavior model study](https://arxiv.org/abs/2507.05331) · [RDT2](https://arxiv.org/abs/2602.03310) · [OAT: Ordered Action Tokenization](https://arxiv.org/abs/2602.04215)
 
 ## Key Systems / Methods / Papers
 
@@ -216,10 +275,12 @@ is not an analysis.
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 | Diffusion Policy | 2023 | action generation | Multimodal receding-horizon control |
 | 3D Diffusion Policy | 2024 | 3D policy | Uses compact 3D visual representations |
@@ -233,6 +294,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -265,6 +327,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Diffusion Policy: Visuomotor Policy Learning via Action Diffusion, RSS 2023](https://arxiv.org/abs/2303.04137)
+- [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ACT), RSS 2023](https://arxiv.org/abs/2304.13705)
+- [π0: A Vision-Language-Action Flow Model for General Robot Control, RSS 2025](https://arxiv.org/abs/2410.24164)
+- [FAST: Efficient Action Tokenization for Vision-Language-Action Models, RSS 2025](https://arxiv.org/abs/2501.09747)
+- [Fine-Tuning Vision-Language-Action Models: Optimizing Speed and Success, RSS 2025](https://arxiv.org/abs/2502.19645)
+- [Much Ado About Noising: Dispelling the Myths of Generative Robotic Control, arXiv 2025](https://arxiv.org/abs/2512.01809)
+- [One-Step Diffusion Policy: Fast Visuomotor Policies via Diffusion Distillation, arXiv 2024](https://arxiv.org/abs/2410.21257)
+- [Bidirectional Decoding: Improving Action Chunking via Guided Test-Time Sampling, arXiv 2024](https://arxiv.org/abs/2408.17355)
 - [Open X-Embodiment / RT-X](https://robotics-transformer-x.github.io/)
 - [OpenVLA](https://openvla.github.io/)
 - [Octo](https://octo-models.github.io/)
@@ -273,10 +343,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 可供性检测
 
-> **英文原文：** [Affordance Detection](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/03_affordance_detection.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估可供性检测，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Affordance Detection](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/03_affordance_detection.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“可供性检测”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [位姿估计与 6D 位姿](02_pose_estimation_and_6d_pose.md)、[抓取感知](04_grasp_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -14,7 +14,7 @@
 
 可供性（affordance）是相对于智能体而言的动作机会，而非一成不变的物体标签。一个马克杯的把手处可被抓取，其内腔可用于容纳，在合适的朝向下可用于倾倒；然而这些区域在当前构型下可能无法到达。因此，Gibson 的生态学框架以及后续的机器人研究工作都意味着一个条件函数 A(x, a, e)：可行性取决于场景状态 x、候选动作 a 以及具身形态 e。
 
-主流的建模方式有三种。物体级分类预测诸如“可打开”或“可坐”之类的动词，但丢失了接触几何。稠密可供性分割预测与抓取、切割、支撑或通行相关的像素或点，但往往将标签视为静态的。以动作为条件的评分对候选交互进行评估，最接近控制，但需要代价高昂的示范或仿真。现代 VLM 改进了语义层面的候选提议以及对新物体的迁移，而 Where2Act、VAT-Mart 与 ActAfford 等方法则给出了 3D 交互点与轨迹。尚未解决的问题在于，如何将语言层面的合理性落地到力封闭、铰接结构、可达性以及接触后的状态上。
+主流的建模方式有三种。物体级分类预测诸如“可打开”或“可坐”之类的动词，但丢失了接触几何。稠密可供性分割预测与抓取、切割、支撑或通行相关的像素或点，但往往将标签视为静态的。以动作为条件的评分对候选交互进行评估，最接近控制，但需要代价高昂的示范或仿真。现代 VLM 改进了语义层面的候选提议以及对新物体的迁移，而 Where2Act、VAT-Mart 与 AdaAfford 等方法则给出了 3D 交互点与轨迹。尚未解决的问题在于，如何将语言层面的合理性落地到力封闭、铰接结构、可达性以及接触后的状态上。
 
 ## 核心技术思想
 
@@ -93,6 +93,14 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **[Affogato](https://arxiv.org/abs/2506.12009)**（ECCV 2026）自动生成 750,000 张带语言查询的 3D 可供性热力图，并提供 5,000 对经人工核验的测试样本。
+- **[AFUN](https://arxiv.org/abs/2606.02551)**（2026 年 6 月）根据一个 RGB-D 视角和任务描述，预测功能区域掩码以及接触之后的 3D 运动。论文报告，在八个测试集上，其平均 gIoU 比基线高 23.9 个点。
+- **发展方向：** 可供性预测正从带标注的部件类别转向以语言为条件的接触区域加运动。已发表的结果仍以离线得分为主，真机试验很少。
+
+**来源：** [UniRAP](https://arxiv.org/abs/2610.29768)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -101,6 +109,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 | DETR | 2020 | 检测器 | 无需手工设计锚框的集合预测 |
 | OWL-ViT | 2022 | 开放词汇检测器 | 文本条件的长尾检测 |
 | Where2Act | 2021 | 三维可供性 | 铰接物体的交互候选 |
@@ -115,7 +124,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | YCB-Video | 物体 6D 位姿 | ADD-S、AUC | 测试杂乱桌面场景的位姿估计 |
 | GraspNet-1Billion | 6 自由度抓取 | 不同摩擦系数阈值下的 AP | 大规模杂乱场景抓取评测 |
 | BEHAVIOR-1K | 交互式家庭任务 | 任务成功率 | 评估状态变化与长时程感知 |
-| AffordanceNet | 物体可供性分割 | mIoU | 稠密的部件级可供性标注 |
+| 3D AffordanceNet | 点云可供性估计 | mAP、AUC、aIoU | 约 2.3 万个形状，带 18 类可供性的逐点标注 |
 | PartNet-Mobility | 铰接物体交互 | 位姿与部件指标 | 三维铰接物体结构 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
@@ -150,8 +159,8 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 ## 延伸阅读
 
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

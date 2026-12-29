@@ -1,8 +1,8 @@
 # What Counts as Robotics CV
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence. What Counts as Robotics CV must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence.  
 > **Related Sections:** [Overview](00_overview.md), [Field Map](02_field_map.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,62 @@ Robotics CV is best understood as estimation for intervention. A representation 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For what counts as robotics CV, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### A working definition
+
+Robotics CV is the part of computer vision whose output is consumed by a physical action and whose input is changed by that action. Two consequences follow. The output has units and a coordinate frame, because a motor command needs them. The data distribution depends on the robot's own behavior, because each action determines the next image.
+
+### Four tests
+
+A paper, dataset or product belongs in this database when it passes at least three of these tests.
+
+1. **Consumer.** Does a planner, controller or policy use the output? Name the module and the variable it reads.
+2. **Frame and time.** Is the output tied to a metric frame and a timestamp, or produced fast enough for the loop that uses it?
+3. **Feedback.** Do the robot's motions or contacts change later observations, and does the method or its evaluation account for that?
+4. **Consequence.** Is an error scored by what it causes, such as a missed grasp, a collision or a detour, in addition to label accuracy?
+
+### Verdicts on borderline topics
+
+| Topic | Verdict | Reason |
+|---|---|---|
+| ImageNet classification, image generation | Out | No consumer, frame or feedback. Relevant only as pretraining |
+| Segmentation and tracking models such as [SAM 2](https://arxiv.org/abs/2408.00714) | Adjacent | General tools. They enter when a grasp, map or policy uses the mask and the result is measured |
+| 6D pose on the [BOP](https://bop.felk.cvut.cz/home/) datasets | In | Metric output made for grasping and assembly, although BOP itself scores pose error offline |
+| Visual SLAM and odometry | In | The robot's own motion creates the signal, and navigation consumes the pose |
+| Feed-forward reconstruction such as [VGGT](https://arxiv.org/abs/2503.11651) | Adjacent, moving in | Gives cameras, depth and tracks in one pass. Metric scale and uncertainty must still be supplied for control |
+| Human video for learning, as in [EgoMimic](https://arxiv.org/abs/2410.24221) | In | Human hand motion is used as action data for a robot policy |
+| Legged locomotion from joint sensing alone | Out | No vision. [Perceptive locomotion](https://arxiv.org/abs/2201.08117), which fuses terrain maps with joint sensing, is in |
+| Vision-language-action policies | In | Pixels to motor commands is the most direct coupling |
+| Autonomous driving | Adjacent | Passes all four tests, but has its own datasets, regulation and literature. Covered here only where methods transfer |
+| Video question answering | Out by default | Passes only if the answer is a location or decision that a robot then executes |
+
+### Three levels of claim
+
+Most disagreements about whether a result matters come from mixing levels.
+
+- **Component claim:** "the pose error is 3 mm." Evidence: an offline benchmark with a stated frame, sensor and object set.
+- **Interface claim:** "with this pose, the grasp planner succeeds more often." Evidence: the same downstream module run with the old and the new estimate, and with a ground-truth estimate as the upper bound.
+- **System claim:** "the robot tidies unseen kitchens." Evidence: autonomous trials in places that were not used in development.
+
+A component claim cannot stand in for a system claim. [Gervet et al.](https://arxiv.org/abs/2212.00922) give the clearest example. For finding objects in six unfamiliar homes, an end-to-end policy that reached 77% success in simulation fell to 23% on the robot, while a modular method reached 90%. The authors name two causes: the image gap between simulation and reality, and error modes that differ between the two.
+
+### Why a high score on a vision benchmark can mislead
+
+- **The average hides the case that matters.** Average precision pools easy and hard instances. A robot meets the one object in front of it, often transparent, cropped or 90% occluded by its own gripper.
+- **The tolerance differs.** A box with intersection over union of 0.75 counts as correct at a common detection threshold. For a 60 mm object, that overlap allows a sideways error of about 9 mm, enough to break a tight grasp.
+- **Pretraining for robots needs its own test.** [Burns et al.](https://arxiv.org/abs/2312.12444) found that representations built for manipulation did not reliably keep working under small changes in lighting and texture. [Silwal et al.](https://arxiv.org/abs/2310.02219) found the reassuring opposite for relative ranking: which representation is better in simulation generally agrees with which is better on real robots.
+
+### Neighbors and how to tell them apart
+
+- **Computer vision** optimizes prediction on a fixed dataset. Its methods arrive here as components.
+- **State estimation** supplies filtering, observability and covariance. Robotics CV inherits its standards for metric claims.
+- **Robot learning** studies policies in general, including those without images. The overlap is visuomotor learning.
+- **Control** defines what accuracy and delay are tolerable. It sets the specification that perception must meet.
+
+### Using the definition
+
+For a new paper, write one sentence of the form "module M reads variable X in frame F every T milliseconds, and an error of size E causes failure K." If the sentence cannot be completed from the paper, treat the work as general vision and cite it only as a component. For an investment review, ask the company to fill in the same sentence for its own product. The [Field Map](02_field_map.md) lists the variables and metrics per subfield, and [Failure Modes](../03_core_robotics_cv_problems/10_failure_modes_in_robot_perception.md) lists the consequences.
 
 ## Core Technical Ideas
 
@@ -194,9 +249,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [Where are we in the search for an Artificial Visual Cortex for Embodied Intelligence? (VC-1), 2023](https://arxiv.org/abs/2303.18240)
+- [What do we learn from a large-scale study of pre-trained visual representations in sim and real environments?, 2023](https://arxiv.org/abs/2310.02219)
+- [The Unsurprising Effectiveness of Pre-Trained Vision Models for Control, ICML 2022](https://arxiv.org/abs/2203.03580)
+- [BOP: Benchmark for 6D Object Pose Estimation](https://bop.felk.cvut.cz/home/)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

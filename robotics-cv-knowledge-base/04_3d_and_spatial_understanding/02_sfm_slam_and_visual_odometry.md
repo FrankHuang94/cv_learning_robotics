@@ -1,8 +1,8 @@
 # SfM SLAM and Visual Odometry
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. SfM SLAM and Visual Odometry must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. SfM SLAM and Visual Odometry must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Point Clouds Voxels Meshes](01_point_clouds_voxels_meshes.md), [Neural Scene Representations](03_neural_scene_representations.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,73 @@ Spatial representations encode different invariants. Point clouds preserve measu
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Visual odometry estimates local motion; SLAM couples motion with a reusable map and loop closure. Feature-based systems are efficient and interpretable, direct methods exploit photometric information, and learned systems can improve priors or robustness. Dynamic objects violate static-world assumptions, while lighting change, repetitive texture, rolling shutter, and calibration drift produce catastrophic but sometimes silent failures.
+
+## Topic Notes
+
+### Three problems that share one geometry
+
+- **Structure from motion (SfM)** takes an unordered image set and solves offline for cameras and points with global bundle adjustment.
+- **Visual odometry (VO)** estimates motion from a recent window of frames. Its error grows without bound along the path.
+- **SLAM** adds a persistent map, relocalization and loop closure, so error stays bounded in places the robot revisits.
+
+### Front end and back end
+
+The front end turns images into constraints: tracked features, photometric residuals, or learned matches. The back end finds the most probable states given all constraints, usually as a factor graph over poses, landmarks, velocities and IMU biases:
+
+```math
+X^{*}=\arg\min_{X}\sum_{k}\rho\!\left(r_k(X_k)^\top \Sigma_k^{-1} r_k(X_k)\right)
+```
+
+The robust kernel $`\rho`$ limits the damage from wrong matches. To keep cost constant, a sliding-window estimator marginalizes old states $`m`$ into a prior on the kept states $`b`$ through the Schur complement:
+
+```math
+\Lambda_{\text{prior}}=\Lambda_{bb}-\Lambda_{bm}\Lambda_{mm}^{-1}\Lambda_{mb}
+```
+
+This freezes the linearization point of the removed states and couples the remaining ones. Repeated relinearization elsewhere then makes the filter overconfident, which is why estimators use first-estimate Jacobians or keep keyframes for re-optimization.
+
+Front ends fall into three families:
+
+- **Feature-based** (ORB-SLAM3) minimizes reprojection error on matched corners. The same descriptors serve relocalization and wide baselines. It fails on blank walls and motion blur.
+- **Direct** (DSO) minimizes photometric error on high-gradient pixels. It uses weak texture better, and it needs small motion, photometric calibration and preferably a global shutter.
+- **Learned** (DROID-SLAM, DPVO) predicts flow or patch updates and feeds them to a differentiable bundle adjustment layer. It loses track far less often and needs a GPU.
+
+### Scale and inertial sensing
+
+A single moving camera recovers translation only up to scale, and that scale drifts. Stereo baseline, depth, wheel odometry or an IMU fixes it. Visual-inertial odometry (VIO) also makes roll and pitch observable, while global position and yaw remain free. Scale from an IMU requires changing acceleration: a wheeled robot at constant velocity is a degenerate case, and starting a monocular VIO while standing still is the classic initialization failure. Preintegration compresses the IMU samples between two keyframes into one factor.
+
+### Loop closure
+
+Retrieve candidate places by image descriptor, verify them geometrically, add a relative-pose factor, optimize the pose graph, then optionally rerun bundle adjustment. One false loop in a building with repeated corridors can bend the whole map, so prefer missed loops to false ones and use robust or switchable loop factors. Mapping layers must be told when old poses move.
+
+### Published accuracy
+
+Mean absolute trajectory error (ATE) on the 11 EuRoC drone sequences:
+
+| System | Input | Mean ATE | Remark |
+|---|---|---|---|
+| DSO | Monocular | 0.601 m | No loop closure; one sequence alone is 3.81 m |
+| ORB-SLAM3 | Monocular | 0.041 m | Average excludes V203, which it fails |
+| VINS-Mono | Monocular + IMU | 0.110 m | Run by the ORB-SLAM3 authors |
+| ORB-SLAM3 | Stereo + IMU | 0.035 m | Completes all 11 |
+| DROID-SLAM | Monocular | 0.022 m | 20 frames/s on two RTX 3090 GPUs |
+| MASt3R-SLAM | Monocular | 0.041 m calibrated, 0.164 m uncalibrated | One RTX 4090 |
+
+Monocular results are aligned with a similarity transform that removes scale error, so they flatter the method compared with stereo or inertial rows. EuRoC rooms are also small. On the 0.9–2.7 km outdoor TUM-VI sequences, stereo-inertial ORB-SLAM3 ends 5 to 55 m off. For LiDAR, drift of 0.5% of distance on KITTI is typical of good odometry. DSO's average shows why failure counts belong next to means.
+
+### What feed-forward geometry changes
+
+DUSt3R-style networks predict point maps that work across wide baselines and unknown cameras, where feature matching collapses. Limits are concrete. VGGT's backbone takes 3.1 s and 21 GB for 100 frames on an H100, and 40.6 GB for 200. VGGT-SLAM showed that uncalibrated submaps can differ by a 15-degree-of-freedom projective transform, so aligning them with rotation, translation and scale is insufficient. The current best use is as a matcher, initializer and relocalizer inside an optimizing SLAM system.
+
+### What to run on a robot today
+
+- **Jetson with stereo cameras:** cuVSLAM, one to several stereo pairs plus IMU. Switch the depth camera's infrared projector off on the frames used for tracking, because its dots move with the robot.
+- **Vendor-neutral open source:** OpenVINS (an MSCKF filter) for light odometry, ORB-SLAM3 when map reuse matters (GPLv3 license), OKVIS2-X when you also want dense submaps, LiDAR or GNSS.
+- **LiDAR:** FAST-LIO2 with an IMU, KISS-ICP without one, plus a pose graph for loops.
+- **Multi-session RGB-D or LiDAR in ROS:** RTAB-Map.
+- **Offline:** COLMAP, which has included the GLOMAP global pipeline since version 4.0 (March 2026).
+
+Fuse wheel or leg odometry, log tracked-feature counts and innovation size, and stop the robot when they leave their normal range. Uncertainty handling is covered in [state estimation](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md).
 
 ## Core Technical Ideas
 
@@ -151,11 +218,18 @@ is not an analysis.
 - **MASt3R-SLAM** (CVPR 2025): real-time monocular dense SLAM at about 15 FPS on top of the MASt3R prior. It assumes no parametric camera model, and adds loop closure and global optimization.
 - **CUT3R** (CVPR 2025): maintains a persistent recurrent state that outputs online metric point maps for static and dynamic scenes.
 - **VGGT** and **π³** provide camera estimates in a single feed-forward pass that can initialize or replace classical structure-from-motion for short sequences.
-- **2026 streaming variants:** a wave of preprints targets long sequences and odometry, but these remain arXiv-only.
+- **2026 streaming variants** target long sequences with bounded memory. Several are now peer reviewed: IncVGGT (ICLR 2026), OVGGT (ECCV 2026), Anchor3R (CoRL 2026) and HIST3R (NeurIPS 2026).
 
 **Open questions for robotics**
 
 Long-horizon drift, relocalization and map maintenance under scene change still favor systems with explicit optimization back ends. Benchmarks should report both accuracy and failure frequency over long trajectories.
+
+**Update: later 2025 and 2026**
+
+- **[MetricTrail](https://arxiv.org/abs/2611.07555)** (NVIDIA, November 2026) feeds single-image metric depth into a sparse odometry back end. It reports the lowest average error on KITTI, Oxford Spires and VBR at 12.7 FPS and 3.2 GB of memory.
+- **[LingBot-Map 2.0](https://arxiv.org/abs/2611.36099)** (November 2026) reprocesses keyframes inside the network. Its authors report better accuracy than systems with loop closure on most benchmarks.
+
+**Sources:** [MASt3R-SLAM](https://arxiv.org/abs/2412.12392) · [CUT3R](https://arxiv.org/abs/2501.12387) · [VGGT](https://arxiv.org/abs/2503.11651) · [pi^3](https://arxiv.org/abs/2507.13347) · [Anchor3R](https://arxiv.org/abs/2606.05035) · [HIST3R](https://arxiv.org/abs/2611.12011)
 
 ## Key Systems / Methods / Papers
 
@@ -170,6 +244,7 @@ Long-horizon drift, relocalization and map maintenance under scene change still 
 | D4RT | 2025 | feed-forward 4D | Queries dynamic geometry and motion for any point at any time |
 | DROID-SLAM | 2021 | learned SLAM | Dense recurrent bundle adjustment |
 | iMAP | 2021 | neural SLAM | Online implicit scene mapping |
+| MASt3R-SLAM | 2025 | learned SLAM | Real-time dense monocular SLAM on a two-view 3D reconstruction prior |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -179,7 +254,7 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
 | TartanAir | visual odometry | ATE | Diverse difficult synthetic trajectories |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
@@ -213,9 +288,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [ORB-SLAM3, IEEE T-RO 2021](https://arxiv.org/abs/2007.11898)
+- [DROID-SLAM, NeurIPS 2021](https://arxiv.org/abs/2108.10869)
+- [On-Manifold Preintegration for Real-Time Visual-Inertial Odometry, IEEE T-RO 2016](https://arxiv.org/abs/1512.02363)
+- [MASt3R-SLAM, CVPR 2025](https://arxiv.org/abs/2412.12392)
+- [VGGT-SLAM: Dense RGB SLAM Optimized on the SL(4) Manifold, NeurIPS 2025](https://arxiv.org/abs/2505.12549)
+- [cuVSLAM: CUDA accelerated visual odometry and mapping, arXiv 2025](https://arxiv.org/abs/2506.04359)
+- [FAST-LIO2: Fast Direct LiDAR-inertial Odometry, IEEE T-RO 2022](https://arxiv.org/abs/2107.06829)
+- [COLMAP documentation and changelog](https://colmap.github.io/changelog.html)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

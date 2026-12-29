@@ -1,9 +1,9 @@
 # 几何与坐标系
 
-> **英文原文：** [Geometry and Coordinate Frames](../../robotics-cv-knowledge-base/02_robot_perception_foundations/01_geometry_and_coordinate_frames.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估几何与坐标系，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Geometry and Coordinate Frames](../../robotics-cv-knowledge-base/02_robot_perception_foundations/01_geometry_and_coordinate_frames.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“几何与坐标系”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [机器人感知概述](00_robot_perception_overview.md)、[相机模型与标定](02_camera_models_calibration.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,85 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就几何与坐标系而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 刚体变换与记号的含义
+
+刚体变换是 SE(3) 的元素，由一个旋转和一个平移组成：
+
+```math
+T_{ab}=\begin{bmatrix}R_{ab} & p_{ab}\\ 0 & 1\end{bmatrix},\qquad
+p_a=T_{ab}\,p_b,\qquad
+T_{ab}^{-1}=T_{ba}=\begin{bmatrix}R_{ab}^{\top} & -R_{ab}^{\top}p_{ab}\\ 0 & 1\end{bmatrix}.
+```
+
+把 $`T_{ab}`$ 读作“把 b 系中书写的坐标映射到 a 系”。它同时也是从 a 系看到的 b 系位姿。采用这种命名后，复合运算就变成对下标的检查：$`T_{ac}=T_{ab}T_{bc}`$ 成立，因为内侧字母相同。把这对字母写进变量名（`T_base_cam`），大多数坐标系错误在代码评审时就能看出来。在 ROS 中，`lookupTransform(target, source)` 返回 $`T_{\mathrm{target},\mathrm{source}}`$，带有父坐标系和子坐标系的消息保存的是 $`T_{\mathrm{parent},\mathrm{child}}`$。
+
+### ROS 坐标系约定
+
+[REP 103](https://reps.openrobotics.org/rep-0103/) 规定使用 SI 单位和右手坐标系，机体坐标系为 x 向前、y 向左、z 向上。带 `_optical` 后缀的相机坐标系为 z 向前、x 向右、y 向下。混用两者会使点云的坐标轴互换，这是第一天非常常见的错误。
+
+[REP 105](https://reps.openrobotics.org/rep-0105/) 定义了 `map` → `odom` → `base_link` 这条链。`odom` 中的位姿是连续的，但漂移没有上界。`map` 中的位姿不漂移，但在定位自我修正时可能跳变。因此局部控制和避障应在 `odom` 中运行，存储的目标点应放在 `map` 中。定位节点发布 `map` 到 `odom` 的修正量，因为每个坐标系只能有一个父坐标系。
+
+### 旋转表示
+
+| 表示 | 数字个数 | 失效模式 | 适合的用途 |
+|---|---|---|---|
+| 欧拉角 | 3 | 万向节死锁、24 种约定、在 180 度处回绕 | 供人阅读 |
+| 旋转向量 | 3 | 接近 180 度时有歧义 | 小增量、滤波器误差状态 |
+| 单位四元数 | 4 | 双重覆盖：q 与 -q 表示同一旋转 | 存储、插值、消息 |
+| 6D（两列） | 6 | 需要 Gram-Schmidt | 网络输出 |
+| 矩阵加 SVD | 9 | 必须投影回旋转 | 网络输出、求平均 |
+
+[Zhou 等人（CVPR 2019）](https://arxiv.org/abs/1812.07035) 证明，三维旋转的任何四维及以下实数表示都不连续，而五维和六维中存在连续表示。回归欧拉角的网络在微小运动下必须从 179 度跳到 -179 度，并会把两者平均成零。6D 方法取两个原始向量并将其正交归一化：
+
+```math
+b_1=\frac{a_1}{\lVert a_1\rVert},\quad
+b_2=\frac{a_2-(b_1^{\top}a_2)b_1}{\lVert a_2-(b_1^{\top}a_2)b_1\rVert},\quad
+b_3=b_1\times b_2.
+```
+
+[Geist 等人（ICML 2024）](https://arxiv.org/abs/2404.11735) 综述了相关证据。他们建议在预测旋转时使用 9D 加 SVD 或 6D 加 Gram-Schmidt；当所有目标旋转都很小时，也接受限制在半空间内的四元数。如果旋转只是输入，不连续性的影响就小得多。
+
+四元数还有两个额外的陷阱。分量顺序不同：ROS 消息使用 (x, y, z, w)，而另一些库把 w 放在最前。乘法约定也不同：[Sommer 等人](https://arxiv.org/abs/1801.07478) 说明了 Hamilton 乘法与翻转（JPL）乘法，例如 OpenVINS 使用 JPL 形式。比较旋转时应使用测地角，它能处理符号歧义：
+
+```math
+\theta(q_1,q_2)=2\arccos\left(\lvert q_1^{\top}q_2\rvert\right).
+```
+
+### 扰动、速度与伴随
+
+估计器和策略需要表示小运动。用指数映射写成 $`T=\hat T\,\mathrm{Exp}(\xi)`$，其中 $`\xi=(\delta t,\delta\phi)`$ 在机体系中表示；或者写成参考系中的 $`T=\mathrm{Exp}(\xi)\hat T`$。两者相差一个伴随矩阵。按先线速度后角速度排列，
+
+```math
+V_a=\mathrm{Ad}_{T_{ab}}V_b,\qquad
+\mathrm{Ad}_{T_{ab}}=\begin{bmatrix}R_{ab} & [p_{ab}]_{\times}R_{ab}\\ 0 & R_{ab}\end{bmatrix}.
+```
+
+同一个矩阵也用来变换协方差：$`\Sigma_a=\mathrm{Ad}\,\Sigma_b\,\mathrm{Ad}^{\top}`$。非对角块会带来意外。一个移动底盘在距地图原点 10 m 处以 1 rad/s 原地旋转，其空间速度旋量的线速度部分为 10 m/s，因为这一部分是经过原点的那个点的速度。因此一定要说明速度旋量在哪个坐标系中表示、指的是哪个点。有些教材按先角速度后线速度排列，这会交换各块的位置。[Solà 等人](https://arxiv.org/abs/1812.01537) 给出了包含全部雅可比矩阵的简明参考。
+
+### 手眼误差如何变成抓取误差
+
+腕部相机在 $`p_c`$ 处看到一个物体。手眼估计在相机系中有一个小误差 $`(\delta t,\delta\phi)`$。在一阶近似下，物体被放错的位置偏差为
+
+```math
+e\approx R_{bc}\left(\delta t+\delta\phi\times p_c\right).
+```
+
+取旋转误差 0.5 度、平移误差 2 mm、物体距离 0.6 m。旋转部分贡献 $`0.6\ \mathrm{m}\times 0.0087=5.2\ \mathrm{mm}`$。合起来的误差按平方和开方为 5.6 mm，最坏情况为 7.2 mm。85 mm 开口的夹爪去夹 70 mm 的盒子，每侧间隙为 7.5 mm，所以在计入任何感知误差之前，余量就几乎用完了。在 0.2 m 处再看一次，可以把旋转部分降到 1.7 mm。
+
+误差的模式可以指示原因：
+
+- 在夹爪系中恒定的偏移指向手眼变换。
+- 在底座系中恒定的偏移指向固定相机的外参。
+- 沿视线方向的偏移指向深度或焦距。
+
+### 实用默认选择
+
+- 用四元数存储，用当前估计附近的旋转向量做优化，用网络预测 6D 或 9D。
+- 反复相乘后重新归一化；求旋转平均时，先把矩阵相加，再用 SVD 投影。
+- 用 slerp 对旋转插值，并按图像采集时刻查询变换，绝不要用“最新”。
+- 在真实机器人上让一个已知点走完整条变换链做单元测试：用工具尖端触碰它，并与相机估计比较。
 
 ## 核心技术思想
 
@@ -142,9 +220,16 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [A micro Lie theory for state estimation in robotics, 2018](https://arxiv.org/abs/1812.01537)
+- [On the Continuity of Rotation Representations in Neural Networks, CVPR 2019](https://arxiv.org/abs/1812.07035)
+- [Learning with 3D rotations, a hitchhiker's guide to SO(3), ICML 2024](https://arxiv.org/abs/2404.11735)
+- [An Analysis of SVD for Deep Rotation Estimation, 2020](https://arxiv.org/abs/2006.14616)
+- [Why and How to Avoid the Flipped Quaternion Multiplication, 2018](https://arxiv.org/abs/1801.07478)
+- [REP 103: Standard Units of Measure and Coordinate Conventions](https://reps.openrobotics.org/rep-0103/)
+- [REP 105: Coordinate Frames for Mobile Platforms](https://reps.openrobotics.org/rep-0105/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

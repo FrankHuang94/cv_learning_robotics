@@ -1,9 +1,9 @@
 # 相机模型与标定
 
-> **英文原文：** [Camera Models Calibration](../../robotics-cv-knowledge-base/02_robot_perception_foundations/02_camera_models_calibration.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估相机模型与标定，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Camera Models Calibration](../../robotics-cv-knowledge-base/02_robot_perception_foundations/02_camera_models_calibration.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“相机模型与标定”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [几何与坐标系](01_geometry_and_coordinate_frames.md)、[深度、立体视觉与 RGB-D](03_depth_stereo_rgbd.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,84 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就相机模型与标定而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 投影模型
+
+相机系中的点 $`(X,Y,Z)`$ 依次经过归一化、畸变和缩放：
+
+```math
+x=\frac{X}{Z},\quad y=\frac{Y}{Z},\qquad u=f_x x_d+c_x,\quad v=f_y y_d+c_y.
+```
+
+OpenCV 和 ROS 对普通镜头使用径向-切向（Brown-Conrady）模型，记 $`r^2=x^2+y^2`$，
+
+```math
+\begin{aligned}
+x_d&=x(1+k_1r^2+k_2r^4+k_3r^6)+2p_1xy+p_2(r^2+2x^2),\\
+y_d&=y(1+k_1r^2+k_2r^4+k_3r^6)+p_1(r^2+2y^2)+2p_2xy.
+\end{aligned}
+```
+
+广角镜头需要另一种模型，因为 $`X/Z`$ 在与光轴成 90 度时发散。OpenCV 在其鱼眼模块中实现的 Kannala-Brandt 鱼眼模型以入射角 $`\theta`$ 为变量：
+
+```math
+\theta_d=\theta\left(1+k_1\theta^2+k_2\theta^4+k_3\theta^6+k_4\theta^8\right).
+```
+
+经验做法是：视场角约 100 度以内使用径向-切向模型，超过则使用鱼眼模型。[Double Sphere 论文](https://arxiv.org/abs/1807.08957) 比较了多种鱼眼模型，并提出一种具有闭式逆的模型。切勿把鱼眼系数传给径向-切向去畸变函数；代码能运行，但图像边缘附近的结果是错的。
+
+### 内参标定实践
+
+[张正友方法](https://www.microsoft.com/en-us/research/publication/a-flexible-new-technique-for-camera-calibration/)（2000）使用一个平面的多个视图：先求闭式初值，再做非线性最小二乘。质量取决于数据：
+
+- 使用平整且刚性好的标定板。贴在泡沫板上的纸会弯曲，求解器会把弯曲吸收进镜头参数。
+- 让标定板铺满画面，包括四角。没有观测到角点的区域，畸变不受约束。
+- 倾斜标定板。正对的视图无法区分焦距与距离。
+- 锁定对焦、变焦和图像防抖。在实际使用的分辨率和对焦状态下标定。
+- 采集 20 到 50 张清晰视图。OpenCV 教程建议至少 10 张；[mrcal 指南](https://mrcal.secretsauce.net/how-to-calibrate.html) 解释了为什么倾斜的近景视图信息量最大。
+
+### 重投影误差能说明什么
+
+较低的均方根重投影误差说明模型拟合了所给的角点。它并不说明参数正确。删去困难图像或增加畸变项，这个数字都会下降。[mrcal 文档](https://mrcal.secretsauce.net/uncertainty.html) 指出了这一点，并提出把角点噪声传播为投影不确定性。一个有用的流程分三步：
+
+1. 在留出图像上评估。
+2. 在图像上画出残差向量并寻找系统性模式，这种模式表示模型有误。
+3. 用不同数据标定两次，比较两次结果把相同光线投影到哪里。
+
+模型选择仍有争论。[Schöps 等人（CVPR 2020）](https://arxiv.org/abs/1912.02908) 拟合了具有数千个参数的通用模型，发现常用参数化模型会留下最高约 0.2 px 的偏差。对约 2 m 处的 RealSense D435，这会造成约半厘米的深度误差，局部超过 1 cm。大多数机器人仍使用参数化模型，因为所有库都支持它们。
+
+### 手眼标定
+
+**眼在手上**（eye-in-hand）的相机随夹爪运动，未知量为 $`X=T_{gc}`$。**眼在手外**（eye-to-hand）的相机固定在工作单元中，观察夹爪上的标定靶，未知量为 $`X=T_{bc}`$。在第一种情形中，标定靶在底座系中固定，因此对两个机器人位姿 i 和 j 有
+
+```math
+T_{bg,i}\,X\,T_{ct,i}=T_{bg,j}\,X\,T_{ct,j}
+\;\Rightarrow\;
+\underbrace{T_{bg,j}^{-1}T_{bg,i}}_{A}X=X\underbrace{T_{ct,j}T_{ct,i}^{-1}}_{B}.
+```
+
+对机器人位姿取逆后，眼在手外的情形具有相同形式。至少需要两次旋转轴不平行的运动。实践中，15 到 30 个位姿、绕不同轴旋转 30 度或以上效果较好，而纯平移不提供任何关于旋转的信息。OpenCV 提供五种求解器，包括 Tsai-Lenz、Park-Martin 和 Daniilidis。可以用其中一种作为初值，再以像素误差联合优化所有位姿。变体 $`AX=ZB`$ 还会同时求解标定靶或底座的位姿，见 [Tabb 和 Ahmad](https://arxiv.org/abs/1907.12425)。
+
+无标记方法把机器人自身当作标定靶。[DREAM](https://arxiv.org/abs/1911.09231) 检测机械臂关键点并求解 PnP（perspective-n-point）问题。[EasyHeC](https://arxiv.org/abs/2305.01191) 把渲染的机械臂与图像对齐；在其仿真测试中，误差从一个视图时的 0.32 度和 0.5 cm 降到五个视图时的 0.08 度和 0.2 cm。
+
+要以毫米为单位验证：用留出位姿计算标定靶在底座系中的位置并报告离散程度，或用工具触碰一个标记点。
+
+### 相机-IMU、时间偏移与卷帘快门
+
+[Kalibr](https://github.com/ethz-asl/kalibr/wiki/camera-imu-calibration) 用一次录制同时估计相机-IMU 外参和时间偏移。其指南称，使用 20 Hz 图像、200 Hz IMU 数据、短曝光，并让运动激励所有旋转轴和平移轴，可以得到良好结果。
+
+时间偏移是一个伪装的外参。在每秒 60 度的转速下，5 ms 的偏移等于 0.3 度，在 600 px 焦距下为 3.1 px。[Qin 和 Shen（IROS 2018）](https://arxiv.org/abs/1808.00692) 在线估计这一偏移。他们在一个 EuRoC 序列上发现，未做校正的 VINS-Mono 只能容忍约 6 ms。
+
+卷帘快门相机逐行曝光。在相同转速下，若读出时间为 20 ms，首行与末行相差 1.2 度，即 12.6 px。要么用行时间 $`t(v)=t_0+v\,t_{\mathrm{row}}`$ 对其建模，要么为快速运动的腕部相机和无人机相机选用全局快门。
+
+### 监测漂移
+
+标定会随温度、碰撞和重新安装而变化。一些低成本检查就能发现它：
+
+- 每个班次开始时观察一个固定在底座上的基准标记，当其位姿移动超过设定阈值时报警。约 2 mm 是合理的起点；真正的取值应由任务公差推出。
+- 跟踪极线校正后双目匹配的垂直视差；其中位数应保持在零附近。
+- 对一面有纹理的平整墙做平面拟合。[RealSense 指南](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/) 建议在平面拟合误差超过约 0.2 px 时重新标定。
 
 ## 核心技术思想
 
@@ -112,6 +189,8 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 标定质量已成为需要报告和施加扰动的变量，而不是可以略去不提的准备步骤。
 
+**来源：** [VGGT](https://arxiv.org/abs/2503.11651) · [MapAnything](https://arxiv.org/abs/2509.13414) · [Depth Anything 3](https://arxiv.org/abs/2511.10647) · [Do You Know Where Your Camera Is?](https://arxiv.org/abs/2510.02268) · [Know Your Camera project page (ICRA 2026 award)](https://ripl.github.io/know_your_camera/)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -165,9 +244,17 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [A Flexible New Technique for Camera Calibration, IEEE TPAMI 2000](https://www.microsoft.com/en-us/research/publication/a-flexible-new-technique-for-camera-calibration/)
+- [Why Having 10,000 Parameters in Your Camera Model is Better Than Twelve, CVPR 2020](https://arxiv.org/abs/1912.02908)
+- [The Double Sphere Camera Model, 2018](https://arxiv.org/abs/1807.08957)
+- [mrcal: how to run a calibration](https://mrcal.secretsauce.net/how-to-calibrate.html)
+- [Kalibr: camera-IMU calibration guide](https://github.com/ethz-asl/kalibr/wiki/camera-imu-calibration)
+- [OpenCV calib3d reference (camera models and hand-eye solvers)](https://github.com/opencv/opencv/blob/4.x/modules/calib3d/include/opencv2/calib3d.hpp)
+- [EasyHeC: markerless hand-eye calibration, IEEE RA-L 2023](https://arxiv.org/abs/2305.01191)
+- [Online Temporal Calibration for Monocular Visual-Inertial Systems, IROS 2018](https://arxiv.org/abs/1808.00692)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

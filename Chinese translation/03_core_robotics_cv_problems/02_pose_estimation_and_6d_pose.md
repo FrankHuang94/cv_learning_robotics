@@ -1,9 +1,9 @@
 # 位姿估计与 6D 位姿
 
-> **英文原文：** [Pose Estimation and 6D Pose](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估位姿估计与 6D 位姿，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Pose Estimation and 6D Pose](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“位姿估计与 6D 位姿”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向机器人的目标检测](01_object_detection_for_robotics.md)、[可供性检测](03_affordance_detection.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,70 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就位姿估计与 6D 位姿而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+输出是从物体坐标系到相机坐标系的刚体变换。机器人把它与手眼变换和机械臂运动学相乘，因此三种误差都会传到指尖。
+
+### 容差计算
+
+位姿误差 $`(\Delta t,\Delta\theta)`$ 使距物体原点 $`r`$ 处的点最多移动
+
+```math
+e(r)\ \le\ \lVert\Delta t\rVert+2r\sin(\Delta\theta/2).
+```
+
+- 一件 200 mm 的工具被握住一端，2° 的误差会使另一端移动 7 mm。
+- 仅用 RGB 时，深度由表观尺寸得出。当 $`f=600`$ px 时，0.8 m 处的 100 mm 物体占 75 px，一个像素的尺寸误差会变成 11 mm 的深度误差。一个像素对应的横向误差是 1.3 mm。
+- 结论：粗略的抓取用一个 RGB-D 视角即可。间隙小于 1 mm 的插入需要近距离视角、柔顺性或触觉。
+
+### 指标
+
+| 指标 | 度量内容 | 适合 | 注意事项 |
+|---|---|---|---|
+| ADD | 对应模型点之间的平均距离 | 非对称物体 | 会惩罚对称物体的等价位姿 |
+| ADD-S | 到最近模型点的平均距离 | 对称物体 | 偏乐观：可能掩盖较大的旋转误差 |
+| VSD | 深度偏差超过容差的可见像素占比 | 遮挡使位姿无法区分的视角 | 需要渲染与可见性掩码 |
+| MSSD | 在对称变换上取最小后的最大顶点位移 | 抓取与装配 | 需要对称变换列表 |
+| MSPD | 在对称变换上取最小后的最大投影位移 | AR、仅用 RGB 的方法 | 忽略沿光轴方向的误差 |
+
+```math
+e_{\mathrm{MSSD}}=\min_{S\in\mathcal{S}_M}\ \max_{x\in V_M}\ \lVert \hat{P}x-\bar{P}Sx\rVert_2
+```
+
+常用的 ADD 阈值是物体直径的 10%，对 200 mm 的物体即 20 mm。BOP 在直径 5% 到 50% 的一组阈值上对 MSSD 召回率取平均。因此，较高的基准得分几乎不能说明 2 mm 级的精度。请同时在自己的零件上报告 2、5 和 10 mm 处的召回率。
+
+### BOP 协议
+
+- **6D 定位**会告诉方法哪些实例可见。得分是平均召回率（AR），即 VSD、MSSD 和 MSPD 三者的均值。
+- **6D 检测**不提供这样的列表，使用基于 MSSD 和 MSPD 的平均精度（AP）。它更接近机器人的实际使用。
+- **未见物体**必须在一块 GPU 上于 5 分钟内完成接入，来源可以是 CAD 模型（基于模型），也可以是参考视频（无模型）。
+- **BOP-Industrial** 于 2025 年加入，涵盖杂乱的工业零件，并允许使用多个相机视角。
+
+### 基准现状
+
+以下数值于 2026 年 12 月 29 日读自公开排行榜。成绩由参赛者自行提交，运行时间来自不同的计算机。
+
+- **未见物体，七个核心数据集上的定位：** 最好的条目在多视角下达到 0.89 AR，未标注多视角的约为 0.86。挑战赛优胜者的得分在 2023 年为 0.674，在 2024 年为 0.821。FoundationPose 在榜上为 0.734。
+- **已见物体，相同数据集：** 0.88。与未见物体之间的精度差距已经弥合，但领先的未见物体条目每张图像需要约 6 到 60 s。有一个条目在 0.9 s 内达到 0.83。
+- **工业零件，未见，检测：** 最好的多视角 RGB 方法为 0.92 AP，最好的单视角 RGB-D 方法为 0.71。同一方法（FRTPose-WAPR.v2）在可以使用多个视角时从 0.71 升至 0.83。
+- **BOP-H3 上的无模型检测：** 0.51 AP，有 CAD 模型时为 0.69。
+- 2024 年的报告把 2D 检测列为主要瓶颈：未见物体为 52 AP，已见物体为 80 AP。
+
+### 方法家族
+
+- **对应关系加 PnP**（PVNet、SurfEmb、GDRNPP）针对每个物体集合训练。目录固定时，它们既快又准。
+- **渲染比较**（DeepIM、CosyPose、MegaPose、FoundationPose）按某个假设渲染 CAD 模型，并预测修正量。它能泛化到新物体，代价随假设数量增长。FoundationPose 报告在 RTX 3090 上初始化一个物体约需 1.3 s，跟踪约 32 Hz。其公开代码的许可仅限非商业用途。
+- **无模型**方法（OnePose、BundleSDF、Any6D）先从参考图像或视频建立模型。
+- **类别级**方法（NOCS）在共享的规范空间中预测位姿与尺寸，用于“任意一个马克杯”这类任务。
+- **输出分布**的方法（Implicit-PDF、PoseRBPF）保留多个模态。当对称或遮挡使位姿存在歧义时使用它们。
+
+### 跟踪与失效案例
+
+跟踪在上一帧位姿的基础上细化，比初始化便宜得多，但会漂移，也可能锁定到错误的物体上。请每帧渲染被跟踪的模型，与观测深度比较，并在重叠度下降时重新初始化。典型失效包括：把手或标签被遮挡时发生 180° 翻转、只看到碗沿的视角、缺失深度的光亮金属、与真实零件不一致的 CAD 模型，以及机器人自身手指造成的遮挡。
+
+### 默认选择
+
+有 CAD 模型和 RGB-D 时，从渲染比较方法开始，初始化一次，然后跟踪。对于光亮的工业零件，先增加一个视角，再考虑更换网络。没有模型时，先问一问抓取检测器或学习到的策略是否能完全免去对位姿的需求。对一般操作而言，这个问题尚无定论；对装配而言已有定论，仍然需要位姿或等价的对准信号。
 
 ## 核心技术思想
 
@@ -93,13 +156,22 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-**截至 2026 年 10 月，FoundationPose 尚未出现被广泛采用的继任者。** 基于模型的新物体位姿估计与跟踪仍是参考方法。
+**FoundationPose 仍是 NVIDIA 机器人软件中自带的新物体跟踪器，但在精度上已不再领先。** 在 BOP 排行榜的“给定 CAD 模型的未见物体定位”任务上，它的平均召回率为 0.734，而 FRTPose-WAPR（2025 年 5 月）为 0.840，多视图方法 Auto-6DPose（2026 年 12 月）为 0.894。榜单结果由提交者自行上报，其中许多方法处理每张图像需要数十秒。
 
 **相关进展**
 
 - **SAM 3D Objects**（Meta，2025 年 11 月；CVPR 2026 荣誉提名）可从单张图像重建物体和场景。这使得无需预先网格的流水线成为可能：在位姿估计之前即时生成物体模型。
 - **前馈式多视图几何**（VGGT、MapAnything）提供相机位姿和点图（point map），可用于初始化物体位姿。
-- **事件相机 6D 位姿（MTevent，CVPR 2025 研讨会）：** 基于 RGB 的 FoundationPose 在其高速序列上得分极低。这揭示了基于帧的位姿方法在运动模糊和高动态范围方面尚未弥合的差距。
+- **事件相机 6D 位姿（MTevent，CVPR 2025 研讨会）：** 即使使用真值掩码，基于 RGB 图像的 FoundationPose 在该数据集上的平均召回率也只有 0.22。这揭示了基于帧的位姿方法在运动模糊和高动态范围方面尚未弥合的差距。
+
+**更新：2025 年下半年至 2026 年**
+
+- **[WAPR](https://arxiv.org/abs/2610.09535)**（ECCV 2026）可修正高达 90 度的旋转误差，因此只需 12 个候选位姿。它处理每帧的时间不到一秒。
+- **[Auto-6DPose](https://arxiv.org/abs/2612.43193)**（2026 年 12 月）用同一个模型处理一至八个视图的 RGB、灰度和 RGB-D 输入。它在 BOP 上领先，每张图像约需 62 秒。
+- **[XYZ-IBD](https://arxiv.org/abs/2506.00599)**（ECCV 2026）涵盖料箱中具有对称性的金属工业零件。为家用物体设计的方法在该数据集上性能急剧下降。
+- **[BOP-Active](https://arxiv.org/abs/2612.29769)**（2026 年 12 月）发现，增加相机视角比选用哪种位姿估计器更重要。
+
+**来源：** [FoundationPose](https://arxiv.org/abs/2312.08344) · [BOP leaderboards](https://bop.felk.cvut.cz/leaderboards/) · [BOP Challenge 2025](https://bop.felk.cvut.cz/challenges/bop-challenge-2025/) · [SAM 3D](https://arxiv.org/abs/2511.16624) · [MTevent](https://arxiv.org/abs/2505.11282) · [Isaac ROS 5.0](https://blogs.nvidia.com/blog/isaac-ros-5-0-agentic-open-source-robotics/)
 
 ## 关键系统/方法/论文
 
@@ -109,8 +181,9 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 | PoseCNN | 2018 | 6D 位姿 | 杂乱场景中的直接位姿估计 |
-| FoundationPose | 2024 | 6D 位姿跟踪 | 基于模型的新物体位姿估计与跟踪 |
+| FoundationPose | 2024 | 6D 位姿与跟踪 | 对新物体统一处理基于模型与无模型两种位姿估计 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -122,7 +195,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | GraspNet-1Billion | 6 自由度抓取 | 不同摩擦系数阈值下的 AP | 大规模杂乱场景抓取评测 |
 | BEHAVIOR-1K | 交互式家庭任务 | 任务成功率 | 评估状态变化与长时程感知 |
 | BOP Challenge | 6D 位姿 | 基于位姿误差的 AR | 统一物体位姿评测 |
-| HOPE | 家居场景位姿估计 | ADD-S | 照片级真实感的杂乱与新场景 |
+| HOPE | 家居场景位姿估计 | ADD-H | 玩具杂货物体的真实杂乱 RGB-D 场景 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -155,9 +228,17 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [BOP leaderboards](https://bop.felk.cvut.cz/leaderboards/)
+- [BOP Challenge 2024 on Model-Based and Model-Free 6D Object Pose Estimation, CVPR 2025 workshop](https://arxiv.org/abs/2504.02812)
+- [BOP Challenge 2020 on 6D Object Localization (metric definitions), ECCV 2020 workshop](https://arxiv.org/abs/2009.07378)
+- [FoundationPose, CVPR 2024](https://arxiv.org/abs/2312.08344)
+- [MegaPose, CoRL 2022](https://arxiv.org/abs/2212.06870)
+- [Normalized Object Coordinate Space (NOCS), CVPR 2019](https://arxiv.org/abs/1901.02970)
+- [BundleSDF, CVPR 2023](https://arxiv.org/abs/2303.14158)
+- [Implicit-PDF, 2021](https://arxiv.org/abs/2106.05965)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

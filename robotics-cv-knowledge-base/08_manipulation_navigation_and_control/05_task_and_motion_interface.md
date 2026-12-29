@@ -1,8 +1,8 @@
 # Task and Motion Interface
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Task and Motion Interface must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Task and Motion Interface must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Long Horizon Task Execution](04_long_horizon_task_execution.md), [Planning with Visual Representations](06_planning_with_visual_representations.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,80 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For task and motion interface, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Two coupled searches
+
+Task and motion planning (TAMP) chooses a sequence of actions and the continuous values that make it work: grasps, placements, joint paths. A plan skeleton fixes the actions and leaves the values open:
+
+```math
+\text{find } a_{1:n},\,\theta_{1:n} \quad \text{s.t.} \quad s_i = f(s_{i-1},a_i,\theta_i),\;\; C_{a_i}(s_{i-1},\theta_i) \le 0,\;\; s_n \in G
+```
+
+The two levels depend on each other. To put a mug on a crowded shelf, the robot may need to open a door first (a symbolic fact), and a grasp from above may fail because the shelf leaves no room for the hand (a geometric fact). A purely symbolic plan misses the second problem, and a motion planner alone never thinks of the door.
+
+[Garrett et al.](https://arxiv.org/abs/2010.01083) (2021 survey) order the methods by when the continuous values are solved:
+
+- **Sequence first:** find a skeleton, then solve its constraints. Efficient when most skeletons are feasible.
+- **Satisfaction first:** sample many grasps, placements and paths, then search over them.
+- **Interleaved:** add actions and values together, and prune partial plans early.
+
+### Solving the constraints
+
+**Sampling.** [PDDLStream](https://arxiv.org/abs/1802.08705) (ICAPS 2020) extends the planning language PDDL with streams. A stream is a sampler that declares its inputs, its outputs and the facts it certifies, for example "this configuration reaches this grasp". The planner first assumes optimistic outputs, finds a plan, and only then runs the samplers that plan needs. It is general and slows down when valid values are rare.
+
+**Optimization.** The skeleton becomes a trajectory problem with contact switches. Graphics processors have made this practical: [cuRobo](https://arxiv.org/abs/2310.17274) solves collision-free arm motions in 50 ms on average, and [cuTAMP](https://arxiv.org/abs/2411.11833) (RSS 2025) refines thousands of candidate solutions for one skeleton in parallel and handles highly constrained problems in seconds. It can stop in local minima and still needs a skeleton.
+
+### What perception has to deliver
+
+| Planner needs | Perception output | Typical failure |
+|---|---|---|
+| Objects and symbols such as On, In, Open | Instance masks, relation or state classifiers | A wrong relation makes a goal look finished |
+| Collision geometry | Completed meshes, signed distance field, unknown space marked | Hidden space treated as free |
+| Candidate grasps and placements | Scored poses, reachable from the current base | High score, but no arm solution |
+| Articulation | Joint axis, limits, current angle | Axis off by a few degrees jams the door |
+| Trust | Confidence, timestamp, last confirming view | Old facts used as current |
+
+[Curtis et al.](https://arxiv.org/abs/2108.04145) (2021) connected learned segmentation, shape completion and grasp prediction to PDDLStream. The robot handled unknown objects and reached the goal in 24 of 25 trials over five tasks. Each iteration took 30 to 48 s of perception and 18 to 42 s of planning in that implementation.
+
+### Learned interfaces
+
+| System | What passes between task and motion | Reported behavior | Main limit |
+|---|---|---|---|
+| [SayCan](https://arxiv.org/abs/2204.01691), 2022 | One score per skill | 84% correct plans, 74% executed | Chooses one skill at a time |
+| [Text2Motion](https://arxiv.org/abs/2303.12153), 2023 | Feasibility of a whole skill sequence | 82% against 13% for earlier language planners | Fixed skill library |
+| [VoxPoser](https://arxiv.org/abs/2307.05973), 2023 | 3D value maps written by a language model | 88% on real tasks, 70% with disturbances; replans at 5 Hz | Coarse 100-cube grid, misses fine object geometry |
+| [ReKep](https://arxiv.org/abs/2409.01652), 2024 | Cost functions over tracked 3D keypoints | 69% with annotated constraints, 44% fully automatic | Point tracking under occlusion |
+
+SayCan multiplies a language score by a value function that estimates whether the skill can succeed from the current state:
+
+```math
+\pi^\ast = \arg\max_{\pi}\; p(\ell_\pi \mid i)\; p(c_\pi \mid s,\ell_\pi)
+```
+
+Here $`i`$ is the instruction, $`\ell_\pi`$ the skill description and $`c_\pi`$ the event that it succeeds. The product is greedy. It cannot see that a grasp chosen now blocks a placement later, which is the gap Text2Motion addresses.
+
+VoxPoser and ReKep move the interface from symbols to geometry. A language model writes code that places attraction, avoidance or keypoint constraints in the observed scene, and an optimizer produces the motion. ReKep solves its problem at about 10 Hz after a first solution of about 1 s, so it can react when the object moves.
+
+### Stale state
+
+A plan is valid for the world at the time of the last observation. Three situations break it: a person moves an object, an earlier action has a side effect, or the first look was wrong. OK-Robot, for example, builds its map from one scan of the home and does not update it, which its authors list as a limitation.
+
+A fact expires when the object could have moved farther than the tolerance:
+
+```math
+T_{\max} \approx \delta / v
+```
+
+For $`\delta = 1`$ cm and a hand moving an object at 0.2 m/s this is 50 ms, so shared workspaces need continuous tracking. For a cup in a closed cabinet, checking on arrival is enough. Practical rules:
+
+- Store a timestamp and a confidence with every symbolic fact.
+- Check the preconditions just before each action, and the effects just after it.
+- Replan from the new state, and reuse the rest of the old plan if it is still valid. [Garrett et al.](https://arxiv.org/abs/1911.04577) (ICRA 2020) do this in belief space, where opening a drawer to look inside is itself a planned action.
+
+### Settled and contested
+
+It is settled that long tasks with tight geometry need reasoning about both levels, and that language models alone are unreliable feasibility checkers. It is contested whether the interface should stay explicit. End-to-end policies avoid it, at the cost of guarantees and easy goal changes. Use TAMP when geometry is tight and goals vary, a learned interface when objects are open-ended and tolerances loose, and a plain skill sequence when the order never changes.
 
 ## Core Technical Ideas
 
@@ -153,6 +226,7 @@ is not an analysis.
 | Mobile ALOHA | 2024 | mobile manipulation | Demonstrates whole-body imitation learning |
 | RAFT | 2020 | optical flow | Iterative dense motion estimation |
 | TAPIR | 2023 | tracking | Long-range point tracking through occlusion |
+| CoTracker3 | 2024 | point tracking | Tracks visible and occluded points after pseudo-label training on real video |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -195,9 +269,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Integrated Task and Motion Planning, Annual Review of Control, Robotics, and Autonomous Systems 2021](https://arxiv.org/abs/2010.01083)
+- [PDDLStream: Integrating Symbolic Planners and Blackbox Samplers via Optimistic Adaptive Planning, ICAPS 2020](https://arxiv.org/abs/1802.08705)
+- [Long-Horizon Manipulation of Unknown Objects via Task and Motion Planning with Estimated Affordances, 2021](https://arxiv.org/abs/2108.04145)
+- [Do As I Can, Not As I Say: Grounding Language in Robotic Affordances (SayCan), 2022](https://arxiv.org/abs/2204.01691)
+- [VoxPoser: Composable 3D Value Maps for Robotic Manipulation with Language Models, 2023](https://arxiv.org/abs/2307.05973)
+- [ReKep: Spatio-Temporal Reasoning of Relational Keypoint Constraints for Robotic Manipulation, 2024](https://arxiv.org/abs/2409.01652)
+- [Online Replanning in Belief Space for Partially Observable Task and Motion Problems, ICRA 2020](https://arxiv.org/abs/1911.04577)
+- [Differentiable GPU-Parallelized Task and Motion Planning (cuTAMP), RSS 2025](https://arxiv.org/abs/2411.11833)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

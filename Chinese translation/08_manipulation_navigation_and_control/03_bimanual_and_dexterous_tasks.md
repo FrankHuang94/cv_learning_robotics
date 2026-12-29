@@ -1,9 +1,9 @@
 # 双臂与灵巧任务
 
-> **英文原文：** [Bimanual and Dexterous Tasks](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/03_bimanual_and_dexterous_tasks.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估双臂与灵巧任务，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Bimanual and Dexterous Tasks](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/03_bimanual_and_dexterous_tasks.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“双臂与灵巧任务”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向移动导航的感知](02_perception_for_mobile_navigation.md)、[长时程任务执行](04_long_horizon_task_execution.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,62 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就双臂与灵巧任务而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 双手协调的类型
+
+[Krebs 与 Asfour 的分类法](https://h2t.iar.kit.edu/pdf/Krebs2022.pdf)（RA-L 2022）先区分非协调动作与协调动作，再按耦合程度和对称性划分协调动作。
+
+| 类型 | 例子 | 必须控制什么 |
+|---|---|---|
+| 非协调 | 两只手臂各自抓取自己的物体 | 手臂之间的碰撞 |
+| 松耦合 | 一只手扶门，另一只手放东西 | 时序和共享空间 |
+| 紧耦合、不对称 | 一只手握住罐子，另一只手拧盖子 | 一只手相对另一只手的位姿 |
+| 紧耦合、对称 | 双手抬托盘或使用擀面杖 | 相对位姿和内力 |
+
+对于紧耦合，有用的变量是两个夹爪的相对位姿：
+
+```math
+{}^{L}T_{R} = \left({}^{B}T_{L}\right)^{-1}\,{}^{B}T_{R}
+```
+
+当两只手抓住同一个刚性物体时，一部分作用力不做功，只是在挤压它。若组合刚度为 5,000 N/m，2 mm 的相对误差会增加 10 N 的挤压力。因此至少有一只手臂应当是柔顺的。感知还必须覆盖物体在每只手中的位姿，而手指恰好会遮住它。
+
+### 手部形态
+
+平行夹爪只有一个自由度，力量大，容易遥操作；要改变抓取方式，只能放下物体或借助另一只手。多指手可以在掌内重新定向物体。[Shadow 灵巧手](https://shadowrobot.com/dexterous-hand-series/)由腱驱动，有 20 个主动自由度和 4 个耦合自由度。Allegro 手和 LEAP 手在四根手指上有 16 个电机；[LEAP](https://arxiv.org/abs/2309.06440) 的制作成本约为 2,000 美元。关节越多，手指越弱，标定越多，自遮挡越严重，遥操作也越难，因此夹爪在已部署的系统中仍占主导。
+
+### 手内重定向简史
+
+| 系统 | 配置 | 报告的结果 |
+|---|---|---|
+| [OpenAI Dactyl](https://arxiv.org/abs/1808.00177)，2018 年 | Shadow 手，策略来自仿真 | 用动作捕捉时连续达成目标的中位数为 13，用视觉时为 11.5，每次试验上限 50；不做随机化时为 0 |
+| [OpenAI 魔方](https://arxiv.org/abs/1910.07113)，2019 年 | 同一只手，自动域随机化，魔方内置传感器 | 10 次试验中有 20% 完成困难打乱；约 13,000 年的仿真经验 |
+| [DeXtreme](https://arxiv.org/abs/2210.13702)，2022 年 | Allegro 手，三台 RGB 相机 | 最佳一次达成 112 个目标；各天的中位数为 12 到 20.5；策略训练 2.5 天 |
+| [Visual Dexterity](https://arxiv.org/abs/2211.11744)，2023 年 | 一台深度相机，手掌朝下 | 训练形状上 81% 的测试误差在 0.4 rad 以内，新形状上为 45%；一种困难形状在 56% 的试验中掉落 |
+
+这些工作表明，带随机化的强化学习能够迁移到真实的手，所需算力也大幅下降。它们也表明不同试验之间差异很大，掉落仍很常见。后来的系统加入了触觉，例如 [RotateIt](https://arxiv.org/abs/2309.09979)，因为手指恰恰在接触最重要的时候挡住相机。
+
+### 双臂模仿学习：ALOHA 系列
+
+[ACT](https://arxiv.org/abs/2304.13705)（RSS 2023）在精度为 5 到 8 mm 的机械臂上，以 50 Hz 从每个任务 50 条示范（其中一个任务为 100 条）中学习。它装入电池的成功率为 96%，穿鞋为 92%，而穿魔术贴扎带只有 20%。在消融实验中，把每次预测一个动作改为预测 100 个动作的分块，平均成功率从 1% 升至 44%，因为决策次数越少，误差累积的机会就越少。
+
+[Mobile ALOHA](https://arxiv.org/abs/2401.02117)（2024 年）发现，与静态双臂数据联合训练后，“呼叫电梯”任务从 0% 升至 95%。[ALOHA Unleashed](https://arxiv.org/abs/2410.13126)（2024 年）将规模扩大到五个任务共 26,000 条示范：挂衬衫为 70% 到 75%，系鞋带为 40% 到 70%，插入三个齿轮为 40%。困难任务的成功率随数据增加而上升，随后趋于平缓。对揉皱的衬衫，2,164 条示范的成功率为 0%，6,493 条为 70%，与 8,658 条相同。
+
+### 接触密集型装配
+
+- **[IndustReal](https://arxiv.org/abs/2305.17110)**（RSS 2023）把策略从仿真迁移到间隙为 0.5 到 0.6 mm 的零件上。在位置噪声最大 2 mm 的条件下，轴的完全插入成功率为 76.7%，齿轮为 92.5%。失败来自夹爪内打滑和楔住。
+- **[AutoMate](https://arxiv.org/abs/2407.08028)**（2024 年）覆盖 100 种装配体，报告其中 20 种的真实世界成功率为 84.5% 到 86.5%。
+- **[HIL-SERL](https://arxiv.org/abs/2410.21845)**（2024 年）在真实机器人上训练，并加入人工纠正。对内存条插入等任务，它报告 100 次试验成功率为 100%，多数任务训练 1 到 2.5 小时（同步带任务为 6 小时）。模仿学习基线的平均值为 49.7%。每个策略只覆盖一个任务和一套装置。
+
+### 为什么精度始终困难
+
+1. 标定、抓取和机械臂带来的数毫米误差超过亚毫米级间隙；参见[面向操作的感知](01_perception_for_manipulation.md)中的误差预算。
+2. 第一次抓取的误差会向后传递。ACT 的作者指出，第一次抓取时的几毫米误差在插入时变成了 10 mm 以上。
+3. 接触刚度大，而且时有时无，因此很小的位置误差会造成很大的力变化。
+4. 示范会对人的动作差异取平均，而紧配合只接受很窄的范围。
+
+最后一毫米采用柔顺性和力反馈，已是公认做法。究竟是更多示范、真实世界强化学习，还是更好的触觉感知能补上剩余差距，仍有争议。合理的起点是：两只带夹爪的柔顺手臂、腕部相机、用 50 到 200 条示范进行分块模仿学习，只在一两个精密步骤上使用强化学习。
 
 ## 核心技术思想
 
@@ -88,21 +143,29 @@
 
 **灵巧与双臂能力如今在更长、更真实的运行中得到报告。** 以下所有结果均为公司自报。
 
-- **Physical Intelligence π\*0.6：** 持续数小时的意式浓缩咖啡制作、衣物折叠和纸箱组装。
+- **Physical Intelligence π\*0.6：** 据该公司博客，全天制作意式浓缩咖啡、数小时折叠衣物，以及在工厂组装纸箱。
 - **Dyna Robotics：** 连续超过 24 小时折叠餐巾，成功率高于 99%。
 - **ByteDance GR-3**（2025 年 7 月）：长时程双臂移动任务。
 - **Gemini Robotics 2**（2026 年 7 月）报告了各任务的灵巧操作成功率：
   - 拧下灯泡为 92%；
-  - 打开 Ziploc 密封袋约为 40%；
-  - 处理垃圾袋为 44%。
+  - Ziplock 密封袋任务为 40%，DeepMind 将该任务描述为封上袋口；
+  - 扎紧垃圾袋为 44%。
 
 这些数字既说明了进展，也表明可靠性在多大程度上仍依赖于具体任务。
 
 **硬件与感知**
 
 - Figure 03 增加了手掌相机和触觉指尖。
-- Microsoft 的 Rho-alpha（2026 年 1 月）通过一个独立的动作专家输入触觉信号。
-- OmniRetarget 从人体运动生成保持交互关系的人形机器人移动操作数据。IEEE RAS 的报道称其获得了 ICRA 2026 最佳会议论文奖。
+- Microsoft 的 Rho-alpha（2026 年 1 月）加入了触觉感知。据一位 Microsoft 研究员介绍，这些信号绕过视觉语言模型，直接进入动作专家。
+- OmniRetarget 从人体运动生成保持交互关系的人形机器人行走操作（loco-manipulation）数据。它获得了 ICRA 2026 两项最佳会议论文奖之一。
+
+**更新：2026 年 10 月至 12 月**
+
+- **在机器人上进行强化学习**，使 GR00T 2 的三项接触密集型插入任务[成功率从 40-76% 提高到 88-96%](https://research.nvidia.com/labs/gear/gr00t-2/)。
+- **灵巧手从人类视频中获益多于夹爪。** [DexWLA](https://arxiv.org/abs/2612.35449) 报告灵巧手的增益是夹爪的 2.4 倍，并在十项真实任务上取得 65% 的零样本成功率。
+- **触觉预训练。** [LingBot-Touch](https://technology.robbyant.com/lingbot-touch)（2026 年 11 月）发布了触觉编码器，训练数据为来自三类传感器的 4,983 小时。
+
+**来源：** [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [GR-3 (ByteDance)](https://arxiv.org/abs/2507.15493) · [Gemini Robotics 2 (DeepMind)](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/) · [Figure 03 (Figure)](https://www.figure.ai/news/introducing-figure-03) · [Rho-alpha (Microsoft Research)](https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/) · [OmniRetarget](https://arxiv.org/abs/2509.26633) · [ICRA Best Conference Paper Award (IEEE RAS)](https://www.ieee-ras.org/awards-recognition/conference-awards/ieee-icra-best-conference-paper-award/)
 
 ## 关键系统/方法/论文
 
@@ -122,6 +185,7 @@
 | CALVIN | 长时程操作 | 完成的指令链数 | 考验记忆与时序编排 |
 | Habitat | 具身导航 | SPL、成功率 | 可扩展的导航评测 |
 | ManiSkill | 仿真操作 | 任务成功率 | 标准化的接触丰富任务 |
+| RoboTwin 2.0 | 仿真双臂操作 | 任务成功率 | 五种具身形态上的五十个双臂任务，带域随机化 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -154,9 +218,17 @@
 
 ## 延伸阅读
 
+- [A Bimanual Manipulation Taxonomy, RA-L 2022](https://h2t.iar.kit.edu/pdf/Krebs2022.pdf)
+- [Learning Dexterous In-Hand Manipulation, 2018](https://arxiv.org/abs/1808.00177)
+- [DeXtreme: Transfer of Agile In-hand Manipulation from Simulation to Reality, 2022](https://arxiv.org/abs/2210.13702)
+- [Visual Dexterity: In-Hand Reorientation of Novel and Complex Object Shapes, Science Robotics 2023](https://arxiv.org/abs/2211.11744)
+- [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ACT and ALOHA), 2023](https://arxiv.org/abs/2304.13705)
+- [ALOHA Unleashed: A Simple Recipe for Robot Dexterity, 2024](https://arxiv.org/abs/2410.13126)
+- [IndustReal: Transferring Contact-Rich Assembly Tasks from Simulation to Reality, RSS 2023](https://arxiv.org/abs/2305.17110)
+- [Precise and Dexterous Robotic Manipulation via Human-in-the-Loop Reinforcement Learning (HIL-SERL), 2024](https://arxiv.org/abs/2410.21845)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

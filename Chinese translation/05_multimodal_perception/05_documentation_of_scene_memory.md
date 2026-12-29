@@ -1,9 +1,9 @@
 # 场景记忆的记录与组织
 
-> **英文原文：** [Documentation of Scene Memory](../../robotics-cv-knowledge-base/05_multimodal_perception/05_documentation_of_scene_memory.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估场景记忆的记录与组织，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Documentation of Scene Memory](../../robotics-cv-knowledge-base/05_multimodal_perception/05_documentation_of_scene_memory.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估“场景记忆的记录与组织”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [开放词汇机器人感知](04_open_vocabulary_robot_perception.md)、[事件相机与高速视觉](06_event_cameras_and_high_speed_vision.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,93 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就场景记忆的记录与组织而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 机器人应当记录什么
+
+场景记忆是一份记录，它让机器人在物体离开相机视野后仍能回答“它在哪里，我怎么知道的，现在还成立吗？”有六类内容值得存储：
+
+- **物体**：身份、类别、嵌入、带协方差的位姿、尺寸范围、状态（打开、装满、弄脏）。
+- **关系**：在上面、在里面、连接于、属于。
+- **地点**：房间、台面、容器，以及它们之间如何连通。
+- **事件**：谁在何时做了什么，以及发生了什么变化。
+- **来源**：每条断言由哪个传感器、哪个模型版本和哪一帧产生，以及是否经人确认。
+- **不确定性**：物体仍在原处的概率，与其标签的置信度分开存放。
+
+后两类常常缺失，一旦缺失，错误就无从追溯。一条记录可以是这样：
+
+```json
+{
+  "id": "obj_0412",
+  "labels": [{"name": "blue mug", "p": 0.83, "source": "detector_v2"}],
+  "pose": {"frame": "map", "xyz_m": [2.31, 0.84, 0.92], "sigma_m": 0.03},
+  "relation": {"type": "on", "target": "counter_02"},
+  "state": {"contains": "unknown"},
+  "first_seen": "2026-12-01T08:12:04Z",
+  "last_seen": "2026-12-01T10:40:51Z",
+  "last_looked": "2026-12-01T12:41:10Z",
+  "p_present": 0.22,
+  "evidence": ["frame_88121.jpg", "frame_90377.jpg"],
+  "events": [{"t": "2026-12-01T08:15:30Z", "actor": "robot", "action": "placed"}]
+}
+```
+
+字段 `last_looked` 与 `last_seen` 不同。它记录的是机器人查看过该位置但没有找到物体。
+
+### 结构
+
+| 结构 | 擅长回答 | 缺点 | 示例 |
+|---|---|---|---|
+| 带语言特征的体素地图 | “类似 X 的东西在哪里？” | 体积大；没有身份或事件 | [DynaMem](https://arxiv.org/abs/2411.04999) |
+| 3D 场景图 | 关系、房间、符号规划 | 物体合并时的错误会一直保留 | [Hydra](https://arxiv.org/abs/2201.13360)、[ConceptGraphs](https://arxiv.org/abs/2309.16650) |
+| 带位姿的关键帧 | 事先未预料到的问题；VLM 可以再看一次 | 查询代价高 | [3D-Mem](https://arxiv.org/abs/2411.17735) |
+| 带时间和位置的文字描述 | “你上次看到 X 是什么时候？” | 只包含描述模型提到的内容 | [ReMEmbR](https://arxiv.org/abs/2409.13682) |
+
+3D 场景图由 [Armeni 等人（2019）](https://arxiv.org/abs/1910.02527)提出，包含建筑、房间、物体和相机各层。[Rosinol 等人（2020）](https://arxiv.org/abs/2002.06289)加入了运动的智能体和随时间变化的关系。Hydra 实时构建该图，并在回环检测后加以修正。
+
+### 情景记忆与语义记忆
+
+情景记忆保存带日期的观测：“08:15 机器人把杯子放在 2 号台面上”。语义记忆保存通常成立的事实：“杯子放在左边的柜子里”。后者由前者经过巩固形成。两者都应保留，理由有二：
+
+- 物体被移动之后，语义先验告诉机器人接下来去哪里找。
+- 只有当错误归纳背后的情景仍然存在时，才能修正这一归纳。
+
+原始情景会无限增长，因此较早的情景要做摘要，而其事件记录予以保留。
+
+### 面向 LLM 与 VLM 规划器的检索
+
+把整个住宅都放进提示并没有用处。
+
+- **按需展开**：[SayPlan](https://arxiv.org/abs/2307.06135) 向 LLM 展示一个折叠的图，并让它自行打开房间。办公室图从 6,731 个词元降至 878 个，住宅图从 6,598 个降至 1,817 个。
+- **按文本、时间和地点搜索**：ReMEmbR 为 LLM 提供三个面向向量数据库的检索函数，并允许它反复调用。对一段 21.5 分钟的录制，每个问题约需 25 秒。在最长的录制上，平均位置误差仍有 46 m，因此机器人出发之前需要核对其答案。
+- **让策略选择关键帧**：[MemER](https://arxiv.org/abs/2510.20328) 训练一个高层策略来选择需要记住的帧。作者指出，它目前还不能删除这些帧。
+
+返回每条检索到的事实时，都应附上时间戳和 $`p_{present}`$。如果旧信息看起来像是当前信息，规划器就无法对其打折扣。
+
+### 过时与遗忘
+
+对物体在场的信念应随时间下降，并在一次查找失败后急剧下降。设离开速率为 $`\lambda`$，漏检概率为 $`P_M`$，虚警概率为 $`P_F`$：
+
+```math
+b^- = b\,e^{-\lambda \Delta t}, \qquad b^{+} = \frac{P_M\, b^-}{P_M\, b^- + (1-P_F)(1-b^-)}
+```
+
+这是[持久性滤波器](https://research.google/pubs/towards-lifelong-feature-based-mapping-in-semi-static-environments/)（Rosen 等人，ICRA 2016）的一个简单特例。取 $`b=0.9`$，$`\lambda=0.1`$ 每小时，经过两小时，$`P_M=0.1`$，$`P_F=0.02`$。信念衰减到 0.74，而对空位置的一次清晰查看使其降至 0.22，也就是上面记录中的数值。
+
+- 按类别设定 $`\lambda`$：水槽接近零，杯子或手机则较高。
+- 只有当该位置可见时才更新。被遮挡的视角不能作为物体不在的证据。DynaMem 向其体素投射光线，以判断哪些内容本应被看到。
+- 降低信念，但保留记录。删除记录也会抹去历史。
+
+DynaMem 说明了这样做的价值。在两次查询之间移动物体时，使用静态地图有 53% 的试验因物体已不在地图所示位置而失败，做更新时为 6.7%。
+
+### 评估
+
+- **问答**：[OpenEQA](https://open-eqa.github.io/) 有超过 1,600 个问题，来自 180 多个真实环境。其论文报告 GPT-4V 为 48.5%，人类为 85.9%。ReMEmbR 提出的 NaVQA 对位置误差和时间误差打分。
+- **变化**：在两次访问之间移动、增加和移除物体，然后测量机器人前往过时位置的频率。
+- **不存在**：询问从未出现过的物体。
+- **增长**：绘制查询时间、存储量和准确率随运行小时数的变化。
+
+目前还没有公认的基准，能够覆盖数周使用并由真人改变场景。这是已发表系统与产品之间的主要差距。
 
 ## 核心技术思想
 
@@ -84,13 +170,19 @@
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **[MomaGraph](https://arxiv.org/abs/2512.16909)**（ICLR 2026）面向移动操作，把空间关系与功能关系、可交互部件和物体状态统一到一张场景图中。它包含一个数据集、一个涵盖六项技能的基准和一个 7B 模型。
+- **[FOUND-IT](https://arxiv.org/abs/2610.23622)**（2026 年 10 月）在移动操作机器人上跨多次会话维护同一张场景图，并检测变化。
+- **[CROSS](https://arxiv.org/abs/2605.02227)**（NeurIPS 2026）先对地点匹配做几何验证，之后才允许它覆盖记忆，从而避免错误匹配破坏地图。
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | CLIP | 2021 | 视觉语言模型 | 提供开放词汇语义先验 |
-| GelSight | 2017 | 触觉传感器 | 获取高分辨率接触几何 |
-| ViViDex | 2023 | 视触觉策略 | 利用人类视频与触觉传感实现灵巧操作 |
+| GelSight | 2009 | 触觉传感器 | 获取高分辨率接触几何 |
+| 3D-ViTac | 2024 | 视触觉策略 | 在统一的 3D 表示中融合密集触觉与视觉，用于双臂操作 |
 | Grounding DINO | 2023 | 开放集检测器 | 将自由文本定位到图像中 |
 | DINOv3 | 2025 | 自监督主干网络 | 冻结的稠密特征可与专用模型相媲美 |
 | SAM 3 | 2025 | 概念分割 | 分割并跟踪文本或示例所指概念的全部实例 |
@@ -101,9 +193,9 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| Touch and Go | 视触觉学习 | 检索与分类 | 配对真实场景中的视觉与触觉 |
+| Touch and Go | 视触觉学习 | 材质分类与触觉预测 | 配对真实场景中的视觉与触觉 |
 | Ego4D | 第一人称视频 | 任务特定指标 | 提供第一人称时序先验 |
-| ObjectFolder 2.0 | 多感官物体 | 识别与生成 | 对视觉、听觉与触觉建模 |
+| ObjectFolder 2.0 | 多感官物体 | 尺度、接触与形状误差 | 为 1,000 个虚拟物体建模视觉、听觉与触觉 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -136,9 +228,16 @@
 
 ## 延伸阅读
 
+- [3D Scene Graph: A Structure for Unified Semantics, 3D Space, and Camera, ICCV 2019](https://arxiv.org/abs/1910.02527)
+- [Hydra: A Real-time Spatial Perception System for 3D Scene Graph Construction, RSS 2022](https://arxiv.org/abs/2201.13360)
+- [SayPlan: Grounding Large Language Models using 3D Scene Graphs, CoRL 2023](https://arxiv.org/abs/2307.06135)
+- [ReMEmbR: Building and Reasoning Over Long-Horizon Spatio-Temporal Memory, 2024](https://arxiv.org/abs/2409.13682)
+- [Towards Lifelong Feature-Based Mapping in Semi-Static Environments, ICRA 2016](https://research.google/pubs/towards-lifelong-feature-based-mapping-in-semi-static-environments/)
+- [Khronos: Spatio-Temporal Metric-Semantic SLAM in Dynamic Environments, RSS 2024](https://arxiv.org/abs/2402.13817)
+- [OpenEQA: Embodied Question Answering in the Era of Foundation Models, CVPR 2024](https://open-eqa.github.io/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

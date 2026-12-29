@@ -1,8 +1,8 @@
 # Sim2real and Domain Randomization
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Sim2real and Domain Randomization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Sim2real and Domain Randomization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Simulation Platforms](04_simulation_platforms.md), [Synthetic Data and Video Data](06_synthetic_data_and_video_data.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -151,7 +151,7 @@ is not an analysis.
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
@@ -165,6 +165,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 
@@ -200,8 +201,8 @@ This topic sits between sensing and control. It depends on the foundations in `0
 ## Further Reading
 
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

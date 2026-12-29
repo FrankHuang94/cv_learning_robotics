@@ -1,9 +1,9 @@
 # 状态估计与不确定性
 
-> **英文原文：** [State Estimation and Uncertainty](../../robotics-cv-knowledge-base/02_robot_perception_foundations/05_state_estimation_and_uncertainty.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估状态估计与不确定性，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [State Estimation and Uncertainty](../../robotics-cv-knowledge-base/02_robot_perception_foundations/05_state_estimation_and_uncertainty.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“状态估计与不确定性”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [运动与时序感知](04_motion_and_temporal_perception.md)、[传感器融合](06_sensor_fusion.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,100 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就状态估计与不确定性而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 从贝叶斯递推到算法
+
+本笔记的形式化问题一节给出了贝叶斯滤波：先用运动模型预测，再用测量修正。实际的估计器在如何表示信念上有所不同。
+
+| 估计器 | 信念 | 优势 | 弱点 |
+|---|---|---|---|
+| 卡尔曼滤波（KF） | 高斯，线性模型 | 最优且廉价 | 真实传感器是非线性的 |
+| 扩展卡尔曼滤波（EKF） | 高斯，线性化一次 | 快速，飞控上的标准选择 | 线性化误差，过度自信 |
+| 无迹卡尔曼滤波（UKF） | 高斯，sigma 点 | 不需要雅可比矩阵，更能应对强曲率 | 代价更高，仍为单峰 |
+| 粒子滤波 | 加权样本 | 多峰，可处理全局定位 | 样本数随维度指数增长 |
+| 因子图平滑 | 多个状态上围绕最优解的高斯 | 可重新线性化，天然适合回环检测 | 需要更多计算和内存 |
+
+EKF 更新式给出了后文反复使用的量。记新息为 $`\nu`$、新息协方差为 $`S`$，
+
+```math
+\nu=z-h(\hat x^-),\quad S=HP^-H^{\top}+R,\quad K=P^-H^{\top}S^{-1},\quad \hat x=\hat x^-+K\nu,\quad P=(I-KH)P^-.
+```
+
+对于位姿，应把均值保持在 SE(3) 上，把协方差定义在一个小误差向量上（即误差状态滤波，推导见 [Solà](https://arxiv.org/abs/1711.02508)）。对四元数逐分量加增量会破坏单位范数和协方差。
+
+### 因子图与预积分
+
+因子图把最大后验问题写成若干局部项之和：
+
+```math
+X^{*}=\arg\min_X\sum_i\left\lVert h_i(X_i)-z_i\right\rVert^2_{\Sigma_i}.
+```
+
+每个相机匹配、IMU 片段、轮速读数或回环都是一个因子，只涉及少数变量，因此问题是稀疏的。增量求解器只更新受影响的部分。[Dellaert 和 Kaess](https://www.cs.cmu.edu/~kaess/pub/Dellaert17fnt.pdf) 是标准入门读物。滤波器把过去压缩成一个高斯分布；平滑器保留近期状态，可以修正旧的线性化点。这是支持基于优化的视觉惯性系统的主要理由，代价是更多计算。
+
+200 Hz 或更高频率的 IMU 会引入过多状态。**预积分**（[Forster 等人](https://arxiv.org/abs/1512.02363)）把关键帧 i 与 j 之间的所有读数汇总成一个与全局状态无关的相对约束：
+
+```math
+\Delta R_{ij}=\prod_{k=i}^{j-1}\mathrm{Exp}\left((\tilde\omega_k-b_g)\Delta t\right),\qquad
+\Delta v_{ij}=\sum_{k=i}^{j-1}\Delta R_{ik}(\tilde a_k-b_a)\Delta t.
+```
+
+位置项的形式与此类似。当零偏估计改变时，用一阶修正即可更新汇总量，不必重新积分。
+
+### 可观测性
+
+有些状态无法从现有测量中恢复，无论采用什么算法：
+
+- 视觉惯性里程计无法观测全局位置和偏航，共四个方向。横滚和俯仰可以由重力观测到。因此 VINS-Mono 在四个自由度上优化其位姿图。
+- 只有一台相机和一个 IMU 时，度量尺度需要加速度。在匀速运动下，尺度的约束很弱。
+- 相机-IMU 外参需要绕多于一个轴的旋转。
+- 若没有任何修正，0.05 m/s² 的加速度计零偏在 1 s 内积分为 2.5 cm 的位置误差，在 10 s 内积分为 2.5 m。
+
+朴素的 EKF 在不断变化的估计处线性化，会沿不可观测方向获得虚假信息，因此其偏航协方差会在不该缩小时缩小。[首次估计雅可比](https://docs.openvins.com/fej.html) 和 [不变滤波器](https://arxiv.org/abs/1410.1465) 是标准的补救办法。
+
+### 检验协方差是否诚实
+
+当误差与所报告的协方差相符时，滤波器就是一致的。有两个统计量可以检验这一点：
+
+```math
+\epsilon_{\mathrm{NEES}}=e^{\top}P^{-1}e,\qquad \epsilon_{\mathrm{NIS}}=\nu^{\top}S^{-1}\nu.
+```
+
+归一化估计误差平方（NEES）需要真值；其均值应等于状态维数。归一化新息平方（NIS）只需要测量值，可以在部署的机器人上运行；其均值应等于测量维数。对于在 50 次独立运行上取平均的 6 自由度位姿，95% 区间为 5.1 到 7.0。若数值为 20，说明误差约为所声称的 1.8 倍。数值偏低说明滤波器过于谨慎。NEES 偏高的典型原因有：把相关的测量当作独立测量、未建模的时间偏移，以及为了让曲线平滑而调整的过程噪声。
+
+### 神经网络的不确定性
+
+**偶然（aleatoric）** 不确定性来自数据（模糊、遮挡），增加训练也不会消失。**认知（epistemic）** 不确定性来自训练数据的缺失，会随训练数据增加而减小。[Kendall 和 Gal](https://arxiv.org/abs/1703.04977) 通过预测方差 $`\sigma^2=e^{s}`$ 来学习前者，损失为
+
+```math
+L=\tfrac12 e^{-s}\lVert y-\hat y\rVert^2+\tfrac12 s.
+```
+
+对于不熟悉的输入，这个方差不能提供可靠信息。[深度集成](https://arxiv.org/abs/1612.01474) 通过独立训练的模型之间的分歧来应对这一点。[Ovadia 等人](https://arxiv.org/abs/1906.02530) 比较了数据集偏移下的多种方法：在干净数据上调好的校准会退化，集成方法保持得最好，约五个成员就足够。五次前向推理在机器人上往往过于昂贵，因此常见的折中是共享主干加多个头，或特征空间中的距离。
+
+以 $`R`$ 的形式进入滤波器的网络方差，必须像其他传感器一样用 NIS 检查。
+
+### 共形预测及其假设
+
+分裂共形预测（split conformal prediction）可以包裹任何模型。在 $`n`$ 个留出样本上计算误差分数 $`s_i`$，并取分位数
+
+```math
+\hat q=s_{(k)},\quad k=\lceil(n+1)(1-\alpha)\rceil,\qquad
+P\left(s_{\mathrm{new}}\le\hat q\right)\ge 1-\alpha.
+```
+
+其中 $`s_{(k)}`$ 是第 k 小的分数。它不需要任何分布形式。[Angelopoulos 和 Bates 的教程](https://arxiv.org/abs/2107.07511) 介绍了各种变体。对机器人而言，它的局限很重要：
+
+- 该保证是对各种情况的平均。方法可以总体上 95% 正确，却在每个玻璃物体上都失败。
+- 它需要 **可交换** 的数据。同一条轨迹中的帧是相关的，因此来自 20 个回合的 10,000 帧所含信息可能只比 20 个样本略多。
+- 在闭环中，依据预测采取行动会改变接下来访问的状态，因此来自另一个策略的校准数据不再匹配。
+
+有一些部分性的补救办法。可以每个回合只用一个分数来校准，例如整个时域内的最大误差，思路与 [Lindemann 等人](https://arxiv.org/abs/2210.10254) 相近。[自适应共形推断](https://arxiv.org/abs/2106.00170) 在线调整水平 $`\alpha_{t+1}=\alpha_t+\gamma(\alpha-\mathrm{err}_t)`$，在任意偏移下保证长期的错误频率，但对某一给定时刻不作承诺。每当策略、相机或场地改变时，都应重新校准。
+
+### 默认选择
+
+自身运动使用误差状态 EKF 或小型滑动窗口平滑器，每次更新都用 NIS 做门控，并在生产环境中记录 NIS。对每一种学习得到的不确定性，都要在机器人自身闭环运行的数据上报告校准情况。
 
 ## 核心技术思想
 
@@ -101,7 +194,7 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 | AprilTag 3 | 2019 | 基准标记系统 | 高可靠性的标定与位姿参考 |
 | Factor graphs / GTSAM | 2012 | 优化 | 统一多传感器状态估计 |
 | Deep Ensembles | 2017 | 不确定性 | 实用的认知不确定性基线 |
-| Conformal prediction | 2021 | 标定 | 有限样本覆盖保证框架 |
+| Conformal prediction | 2005 | 标定 | 有限样本覆盖保证框架 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -144,9 +237,17 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [State Estimation for Robotics (Barfoot), 2nd edition draft PDF](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf)
+- [Factor Graphs for Robot Perception, 2017](https://www.cs.cmu.edu/~kaess/pub/Dellaert17fnt.pdf)
+- [On-Manifold Preintegration for Real-Time Visual-Inertial Odometry, IEEE T-RO 2016](https://arxiv.org/abs/1512.02363)
+- [OpenVINS evaluation metrics (ATE, RPE, NEES)](https://docs.openvins.com/eval-metrics.html)
+- [What Uncertainties Do We Need in Bayesian Deep Learning?, NIPS 2017](https://arxiv.org/abs/1703.04977)
+- [Can You Trust Your Model's Uncertainty?, NeurIPS 2019](https://arxiv.org/abs/1906.02530)
+- [A Gentle Introduction to Conformal Prediction, 2021](https://arxiv.org/abs/2107.07511)
+- [Conformal prediction beyond exchangeability, 2022](https://arxiv.org/abs/2202.13415)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

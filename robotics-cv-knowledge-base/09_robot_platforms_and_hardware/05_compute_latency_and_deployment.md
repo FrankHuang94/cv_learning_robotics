@@ -1,8 +1,8 @@
 # Compute Latency and Deployment
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Compute Latency and Deployment must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Compute Latency and Deployment must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Sensor Suites](04_sensor_suites.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,77 @@ Hardware is part of the learning problem. Camera placement trades field of view 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For compute latency and deployment, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Accelerators
+
+Vendor figures, checked 2026-12-29:
+
+| Module | Vendor AI figure | Memory and bandwidth | Power |
+|---|---|---|---|
+| Jetson Orin Nano 8GB (Super) | 67 TOPS | 8 GB, 102 GB/s | 7 to 25 W |
+| Jetson Orin NX 16GB | 157 TOPS | 16 GB, 102 GB/s | 10 to 40 W |
+| Jetson AGX Orin 64GB | 275 TOPS | 64 GB, 205 GB/s | 15 to 60 W |
+| Jetson T4000 (Thor) | 1,200 TFLOPS, sparse FP4 | 64 GB, 273 GB/s | 40 to 70 W |
+| Jetson T5000 (Thor) | 2,070 TFLOPS, sparse FP4 | 128 GB, 273 GB/s | 40 to 130 W |
+| Hailo-8 | 26 TOPS | On-chip only | about 2.5 W typical |
+| Hailo-10H | 40 TOPS INT4 | External LPDDR4 | about 2.5 W typical |
+
+Do not compare these numbers across rows. Orin's TOPS and Thor's sparse FP4 TFLOPS count different operations. Between AGX Orin and T5000 the headline grows 7.5 times and memory bandwidth 1.3 times. A transformer that reads all its weights for every token is often limited by bandwidth.
+
+NVIDIA's own benchmark shows the practical gap. For GR00T N1.7 (batch 1, two 256-pixel images, four denoising steps, 40-step horizon), the median time per policy call is:
+
+| Device | PyTorch eager | TensorRT | TensorRT with mixed FP4 |
+|---|---|---|---|
+| Jetson Orin | 357.9 ms | 149.0 ms | not reported |
+| AGX Thor | 106.8 ms | 76.8 ms | 35.6 ms |
+| L40 | 123.7 ms | 35.0 ms | not reported |
+| H100 | 101.5 ms | 22.9 ms | not reported |
+
+Software matters as much as silicon: compilation alone gains 1.4 to 4.4 times.
+
+Small vision networks such as detectors and segmenters fit on Orin NX or a Hailo chip. A 2 to 4 billion parameter VLA needs AGX Orin or Thor, or a workstation GPU.
+
+### Making a model fast
+
+1. **Compile.** Export to ONNX or TensorRT with fixed input shapes, then check outputs against the original.
+2. **Lower precision.** FP16 is close to free. INT8 needs calibration data that covers the deployment scenes. FP8 and FP4 need hardware support.
+3. **Do less work.** Reduce image tokens, denoising steps or cameras. Distill the policy.
+4. **Reuse.** Cache the vision-language prefix and run only the action head at each denoising step.
+
+Quantization can hurt through speed alone. In the OpenVLA paper, on eight BridgeData V2 tasks, bfloat16 reached 71.3% success with 16.8 GB, 4-bit reached 71.9% with 7.0 GB, and 8-bit fell to 58.1% with 10.2 GB. The authors trace the drop to 8-bit overhead: it ran at 1.2 Hz on their A5000, too slow for a 5 Hz controller. Always measure closed-loop success after quantizing.
+
+### Published VLA inference speeds
+
+| Model | Hardware | Reported speed |
+|---|---|---|
+| OpenVLA (7B) | RTX 4090 | about 6 Hz, one action per call |
+| OpenVLA-OFT, 8-step chunk | A100 | 73 ms per chunk, against 240 ms per action for the base model |
+| π0 (3B) | RTX 4090 | 73 ms on board, 86 ms over a network |
+| π0.5, 5 denoising steps | RTX 4090 | 76 ms; 97 ms with real-time chunking |
+| GR00T N1.7 | AGX Thor | about 28 Hz, optimized |
+
+Hertz can mean calls per second or actions per second. OpenVLA-OFT produces 110 actions per second from fewer than 14 calls per second. The first number sets smoothness and the second sets reaction time.
+
+### Latency accounting
+
+Measure from photon to motion, stage by stage: exposure midpoint, readout, transfer, decoding and preprocessing, inference, postprocessing, command transport, and actuator response. A cheap end-to-end test is to film an LED that the robot loop switches on when the camera sees a trigger.
+
+With control period $`\Delta t`$ and total delay $`\delta`$, an action chunk is already $`d = \lceil \delta / \Delta t \rceil`$ steps old on arrival. At 50 Hz and 100 ms that is five steps. The controller must have at least $`d`$ actions left in the previous chunk, and the new chunk must agree with them at the seam. An object moving at 0.5 m/s travels 50 mm in that time, so moving targets need prediction or a fast local loop.
+
+Report the 99th percentile. Common causes of a long tail are thermal throttling, garbage collection, dynamic shapes, shared GPU memory with a visualizer, and default DDS settings with large images. NVIDIA warns that the MAXN mode throttles when module power exceeds its limit, so benchmark in the power mode you will ship, after 20 minutes of load.
+
+### On board or off board
+
+- **On board:** joint control, balance, collision stop, state estimation. These must survive a lost network. Run them on a real-time kernel or a separate controller.
+- **Local server over wired or good Wi-Fi link:** VLA inference in the lab. π0 measured 13 ms of network time; the real-time chunking paper reports 10 to 20 ms on a LAN.
+- **Cloud:** task planning, logging, retraining. Round trips vary too much for reactive control.
+
+Whatever runs remotely needs a timeout and a safe behavior for silence, such as holding position under impedance control. See [real-time constraints](../02_robot_perception_foundations/07_real_time_constraints.md).
+
+### Default path
+
+Develop on a workstation GPU next to the robot. Fix the interface as timestamped observations in, action chunks out. Move to Thor or AGX Orin once the policy is stable, and compile only then.
 
 ## Core Technical Ideas
 
@@ -150,19 +220,21 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-**Onboard compute.** NVIDIA's Jetson AGX Thor, a Blackwell GPU with 128 GB of memory, became generally available on August 25, 2025, with a $3,499 developer kit. It is now the default onboard computer for many humanoids, including the GR00T reference design.
+**Onboard compute.** NVIDIA's Jetson AGX Thor, a Blackwell GPU with 128 GB of memory, became generally available on August 25, 2025. It is now a common onboard computer for humanoids. Smaller T3000 (32 GB) and T2000 modules were announced in July 2026, with modules due in the first quarter of 2027.
 
-**Cost.** In July 2026 NVIDIA raised Jetson prices without announcement by up to about 100%; the Thor developer kit went to $5,499, per trade press. Coverage attributed the rise to memory costs. Edge compute is therefore a material bill-of-materials and research-budget factor rather than a declining commodity.
+**Cost.** In July 2026 NVIDIA raised Jetson prices without an announcement. The Thor developer kit went from $3,499 to $5,499, and some items in the line rose by up to 101%. Trade press attributed the rise to memory costs. Edge compute is therefore a real line in a research budget.
 
 **Model-side responses to latency**
 
 - **On-device VLAs:** Gemini Robotics On-Device (June 2025) and On-Device 2 (July 2026).
 - **Compact models:** SmolVLA (450M) and X-VLA (0.9B).
 - **Asynchronous execution:** Real-Time Chunking.
-- **Explicit rate hierarchies:** Helix 02 at 1 kHz for S0, 200 Hz for S1 and a slower S2.
-- **Hosted inference for non-real-time layers:** Physical Intelligence's API beta (October 2026).
+- **Explicit rate hierarchies:** Helix 02 runs S0 at 1 kHz, S1 at 200 Hz and S2 more slowly.
+- **Off-robot inference for slow layers:** Boston Dynamics ran the reasoning layer of its Atlas pilot off the robot, and Physical Intelligence sells hosted inference through its API beta.
 
-**What to report.** Deployment papers should state which layers run onboard and which run offboard, and the tail latency of each.
+**What to report.** Deployment papers should state which layers run onboard and which run elsewhere, and the tail latency of each.
+
+**Sources:** [NVIDIA: Jetson Thor general availability](https://nvidianews.nvidia.com/news/nvidia-blackwell-powered-jetson-thor-now-available-accelerating-the-age-of-general-robotics) · [CNX Software: Jetson price increase](https://www.cnx-software.com/2026/07/22/nvidia-increases-the-price-of-jetson-modules-and-devkits-by-up-to-101/) · [NVIDIA: Jetson T3000 and T2000](https://blogs.nvidia.com/blog/jetson-thor-robotics-edge-ai-agent/) · [NVIDIA GEAR: GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/) · [Physical Intelligence API beta](https://www.unite.ai/physical-intelligence-opens-pi-api-beta-for-robot-foundation-models/) · [Boston Dynamics: Atlas control stack and off-robot reasoning](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/)
 
 ## Key Systems / Methods / Papers
 
@@ -214,9 +286,16 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [NVIDIA Jetson Thor specifications](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/)
+- [NVIDIA Jetson Orin specifications](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)
+- [Isaac GR00T deployment guide and benchmark](https://raw.githubusercontent.com/NVIDIA/Isaac-GR00T/main/scripts/deployment/README.md)
+- [OpenVLA: An Open-Source Vision-Language-Action Model, 2024](https://arxiv.org/abs/2406.09246)
+- [Fine-Tuning Vision-Language-Action Models: Optimizing Speed and Success, RSS 2025](https://arxiv.org/abs/2502.19645)
+- [Real-Time Execution of Action Chunking Flow Policies, NeurIPS 2025](https://arxiv.org/abs/2506.07339)
+- [TensorRT: working with quantized types](https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/work-with-quantized-types.html)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

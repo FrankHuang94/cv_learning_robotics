@@ -1,8 +1,8 @@
 # Mobile Robots and Navigation Stacks
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Mobile Robots and Navigation Stacks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Mobile Robots and Navigation Stacks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Humanoid Platforms](02_humanoid_platforms.md), [Sensor Suites](04_sensor_suites.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,72 @@ Hardware is part of the learning problem. Camera placement trades field of view 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Metric maps answer where free space exists, topological maps encode connectivity, and semantic maps support task queries. Open-vocabulary maps attach language-aligned features to 3D locations, but similarity does not imply navigability or current object presence. Long-term robots need change detection, forgetting policies, provenance, and separate episodic from semantic memory.
+
+## Topic Notes
+
+### Platform classes
+
+| Class | Motion model | Suited to | Typical trouble |
+|---|---|---|---|
+| Differential drive | Forward and turn; can rotate in place | Indoor research, warehouses | Cannot move sideways; caster and wheel slip |
+| Omnidirectional | Any planar velocity | Mobile manipulation in tight rooms | Small rollers, poor on thresholds, slip-prone odometry |
+| Ackermann | Car-like, minimum turning radius | Outdoor and road vehicles | Needs planners that respect curvature |
+| Skid steer or tracked | Turns by slipping | Field work, rubble | Wheel odometry is unreliable by design |
+| Legged | Discrete footholds | Stairs, rough terrain | Energy use, vibration, falls |
+
+### Example platforms
+
+Manufacturer documentation, checked 2026-12-29 ("n/p": not published there):
+
+| Robot | Mass, payload | Speed, runtime | Notes |
+|---|---|---|---|
+| TurtleBot 4 | 3.9 kg, 9 kg | 0.31 m/s in safe mode, n/p | 2D RPLIDAR A1, OAK-D-Pro, Raspberry Pi 4, ROS 2 |
+| Clearpath Jackal | 17 kg, 20 kg | 2.0 m/s, 4 h | Outdoor skid steer |
+| Clearpath Husky A300 | 80 kg, 100 kg | 2.0 m/s, 8 h | Outdoor, IP54 |
+| Hello Robot Stretch 4 | 46 kg, 2.5 kg at full reach | n/p, 8 h light load | Omnidirectional base with extending arm |
+| Boston Dynamics Spot | 32.5 kg, 14 kg | 1.6 m/s, 90 min | Five stereo pairs, 4 m sensing range |
+| Unitree Go2 | about 15 kg, about 8 kg | up to 3.7 m/s or more by version, 2 to 4 h | 360 by 96 degree LiDAR |
+
+### The ROS 2 stack
+
+**Frames first.** The convention is `map -> odom -> base_link`. Odometry (wheels, IMU, visual or LiDAR odometry) publishes `odom -> base_link`, which must be smooth and may drift. Localization publishes `map -> odom`, which is drift-free and may jump. Controllers work in `odom`, global goals live in `map`. Mixing the two is the most frequent integration bug.
+
+**Nav2** (the ROS 2 navigation framework) is a set of servers called by a behavior tree:
+
+- **Mapping and localization:** SLAM Toolbox builds a 2D pose-graph map; AMCL is a particle filter that localizes in a stored map.
+- **Costmaps:** layers for the static map, obstacles, 3D voxels and inflation. A separate denoise layer and a decaying voxel layer help against ghost obstacles.
+- **Global planner:** NavFn (A* or Dijkstra) treats the robot as a disc. Smac Hybrid-A* and the state-lattice planner respect turning radius and footprint shape.
+- **Controller:** Regulated Pure Pursuit follows the path simply and slows in tight spots. DWB scores sampled velocities. MPPI samples 1,000 to 2,000 rollouts per cycle against a set of cost critics; its documentation reports more than 50 Hz on a fourth-generation Core i5.
+- **Recovery behaviors:** clear the costmap, spin, back up, wait.
+- **Collision monitor:** a node outside the planner that slows or stops the robot from raw sensor data. Keep it on.
+
+As of December 2026 the supported long-term ROS 2 releases are Humble (until May 2027), Jazzy and Lyrical (until May 2031). Kilted ends this month.
+
+A useful check is the stopping distance
+
+```math
+d_{\mathrm{stop}} = v\,t_{\mathrm{lat}} + \frac{v^2}{2a}.
+```
+
+At 2 m/s with 0.3 s total latency and 1.5 m/s² braking, the robot needs 1.9 m. Sensor range minus that distance is the margin for detection. Speed limits come from here, not from the motors.
+
+### LiDAR or vision
+
+- **LiDAR** gives direct range in any light. A Livox Mid-360 covers 360 by 59 degrees at 200,000 points per second, reaches 40 m on 10% reflective targets, and weighs 265 g. FAST-LIO2 reports odometry and mapping at up to 100 Hz. Weak points are glass, mirrors, black surfaces, rain and featureless corridors. A 2D scanner sees one plane and misses table tops, forklift tines and open stairs.
+- **Cameras** give semantics, floor markings, door handles and signs at low cost. Depth from stereo degrades with the square of distance and on blank walls. GPU mapping such as nvblox turns depth images into distance fields for Nav2, and Nav2 documents a LiDAR-free setup.
+- **Default:** LiDAR for localization and safety, cameras for meaning and for the obstacles LiDAR misses. Camera-only is reasonable when cost, weight or appearance matter and speeds are low. Certified safety functions for people normally rely on a safety-rated laser scanner.
+
+### Legged platforms
+
+A trained locomotion policy usually accepts a velocity command, so Nav2 can drive a quadruped like an omnidirectional base. Three things change. The body pitches and shakes, so scans need motion compensation. Traversability depends on height, so a 2D costmap is replaced by an elevation map. The policy must cope with wrong maps: Miki et al. (Science Robotics, 2022) trained an ANYmal controller that falls back on touch when snow or grass deceives its depth sensors.
+
+### Learned navigation
+
+ViNT and NoMaD drive several robot types toward image goals from camera input alone, using a topological graph of images in place of a metric map. They handle appearance and social cues better than costmaps. They lack guarantees on clearance, so current practice keeps a geometric safety layer underneath. See [perception for mobile navigation](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md).
+
+### Failures to test on site
+
+Glass doors, overhanging edges, down-stairs, long repetitive corridors, crowds that hide the mapped walls, wet or dusty floors, elevators, and lighting changes between day and night. Record a bag for each before tuning anything.
 
 ## Core Technical Ideas
 
@@ -198,9 +264,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Nav2 documentation](https://docs.nav2.org/rolling/)
+- [Robot Operating System 2: Design, architecture, and uses in the wild, Science Robotics 2022](https://doi.org/10.1126/scirobotics.abm6074)
+- [FAST-LIO2: Fast Direct LiDAR-inertial Odometry, 2021](https://arxiv.org/abs/2107.06829)
+- [nvblox: GPU-Accelerated Incremental Signed Distance Field Mapping, ICRA 2024](https://arxiv.org/abs/2311.00626)
+- [Learning robust perceptive locomotion for quadrupedal robots in the wild, Science Robotics 2022](https://arxiv.org/abs/2201.08117)
+- [Elevation Mapping for Locomotion and Navigation using GPU, 2022](https://arxiv.org/abs/2204.12876)
+- [ViNT: A Foundation Model for Visual Navigation, CoRL 2023](https://arxiv.org/abs/2306.14846)
+- [NoMaD: Goal Masked Diffusion Policies for Navigation and Exploration, 2023](https://arxiv.org/abs/2310.07896)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

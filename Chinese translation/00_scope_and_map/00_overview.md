@@ -1,9 +1,9 @@
 # 概述
 
-> **英文原文：** [Overview](../../robotics-cv-knowledge-base/00_scope_and_map/00_overview.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。评估概述，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Overview](../../robotics-cv-knowledge-base/00_scope_and_map/00_overview.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。  
 > **相关章节：** [什么算作机器人计算机视觉](01_what_counts_as_robotics_cv.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,60 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就概述而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 本数据库所围绕的问题
+
+机器人带有传感器，并且必须改变世界中的某样东西。机器人计算机视觉（机器人 CV）研究的是：为了让控制器完成一项物理任务，需要从传感器数据中估计什么、估计到多准、多快。这 97 篇笔记都围绕这个问题组织。本页给出共同的框架：视觉与动作的连接方式、决定这种连接能否奏效的误差预算，以及阅读各目录的路线。
+
+### 视觉与动作之间的三种接口
+
+| 接口 | 视觉交付的内容 | 示例 | 典型失效 |
+|---|---|---|---|
+| 显式状态 | 物体位姿、抓取位姿、地图、自由空间 | [FoundationPose](https://arxiv.org/abs/2312.08344)、[AnyGrasp](https://arxiv.org/abs/2212.08333)、[ORB-SLAM3](https://arxiv.org/abs/2007.11898) | 错误或过时的估计在没有警告的情况下被传给下游 |
+| 学习得到的中间表示 | 关键点、价值图、拾取与放置热力图 | [CLIPort](https://arxiv.org/abs/2109.12098)、[VoxPoser](https://arxiv.org/abs/2307.05973) | 中间表示漏掉了任务所需的变量，例如力 |
+| 端到端策略 | 输入像素，输出动作块 | [ACT](https://arxiv.org/abs/2304.13705)、[Diffusion Policy](https://arxiv.org/abs/2303.04137)、[π0.5](https://arxiv.org/abs/2504.16054) | 策略漂移到训练数据之外，且难以定位原因 |
+
+显式状态适合可测量的几何、硬性安全限制，以及有 CAD 模型或地图的任务。端到端策略适合接触、布料以及其他无人能写出状态的情形。许多已部署的系统把两者结合起来：由学习模型选择目标，由规划器或柔顺控制器在限制之内执行。
+
+### 误差预算决定视觉必须达到的水平
+
+对于距相机 $`d`$ 的一个点，夹爪处位置误差的初步估计为
+
+```math
+\|\delta p\| \approx \sqrt{(d\,\delta\theta)^2 + \delta t^2 + \sigma_z^2 + (v\,\tau)^2},
+\qquad \sigma_z \approx \frac{z^2}{f B}\,\sigma_d .
+```
+
+其中 $`\delta\theta`$ 和 $`\delta t`$ 是相机到机器人标定的旋转误差与平移误差，$`\sigma_z`$ 是深度为 $`z`$ 时的立体深度噪声，对应焦距 $`f`$（像素）、基线 $`B`$ 和视差噪声 $`\sigma_d`$，$`v`$ 是物体速度，$`\tau`$ 是从曝光到运动的延迟。平方和开方的前提是各误差相互独立。延迟项是一种偏差，可以通过预测部分消除。
+
+以一台腕部尺寸的立体相机在 0.8 m 处工作为例：
+
+- 0.5 度的标定旋转误差带来 7 mm 误差。
+- 取 $`f = 640`$ 像素、$`B = 50`$ mm、$`\sigma_d = 0.1`$ 像素，深度噪声为 2 mm。再加上 2 mm 的平移误差。
+- 静止物体：总误差约 7.5 mm。开口 85 mm 的夹爪去夹 60 mm 的物体，每侧有 12.5 mm 的余量，因此抓取通常能成功。
+- 物体以 0.2 m/s 移动且延迟为 100 ms：仅延迟就带来 20 mm，总误差 21 mm。除非缩短延迟或对其进行预测，否则抓取会失败。
+- 间隙为 0.5 mm 的轴孔插入：在这一预算下，没有任何开环视觉系统足够好。[IndustReal](https://arxiv.org/abs/2305.17110) 报告，在 0.5-0.6 mm 的间隙下，使用普通的 RGB-D 相机和机械臂，600 次真实试验的成功率为 83-99%。视觉只负责找到零件，插入由在仿真中训练的接触策略完成。
+
+主导误差项随任务而变：静态拾取是标定，移动目标是延迟，装配是接触控制。对后两者而言，改进检测器毫无作用。
+
+### 目前证据支持的结论
+
+- **视觉基准对机器人性能的预测力较弱。** 在一项涉及 15 个预训练模型的研究中，[Burns 等人](https://arxiv.org/abs/2312.12444)发现，ImageNet 准确率对鲁棒操作的预测力不如自发涌现的分割能力。[VC-1](https://arxiv.org/abs/2303.18240) 发现，没有任何预训练表示能在其全部 17 项控制任务上胜出。
+- **多样性胜过数量。** 在超过 15,000 次真实执行中，[Lin 等人](https://arxiv.org/abs/2410.18647)发现泛化能力大致随环境数量和物体数量呈幂律增长。在同一环境中追加示范很快就不再有帮助。
+- **泛化很脆弱。** 在 [THE COLOSSEUM](https://arxiv.org/abs/2402.08191) 上，只改变光照或干扰物等单一因素就使成功率下降 30-50%，同时改变多个因素则至少下降 75%。
+- **可靠性是测量最少的量。** 按任务的细分见[领域现状](../10_frontier_2024_2026/00_state_of_the_field.md)。
+
+### 各目录如何组合在一起
+
+- **一切都在哪里？** [感知基础](../02_robot_perception_foundations/00_robot_perception_overview.md)与[三维理解](../04_3d_and_spatial_understanding/00_overview.md)。
+- **它是什么，能用它做什么？** [核心任务](../03_core_robotics_cv_problems/00_task_map.md)与[多模态感知](../05_multimodal_perception/00_overview.md)。
+- **机器人下一步该做什么？** [VLA 与基础模型](../06_vla_and_embodied_foundation_models/00_overview_roadmap.md)以及[操作、导航与控制](../08_manipulation_navigation_and_control/00_overview.md)。
+- **数据从哪里来，系统是否真的有效？** [数据、仿真与训练](../07_data_simulation_and_training/00_overview.md)。
+- **用哪种机器？** [平台与硬件](../09_robot_platforms_and_hardware/00_overview.md)。
+- **正在发生什么变化？** [历史](../01_history/00_timeline_overview.md)、各篇前沿笔记，以及给出整体学习顺序的[阅读路线](../12_meta/01_reading_path_for_phd_student.md)。
+
+接下来请阅读[什么算作机器人计算机视觉](01_what_counts_as_robotics_cv.md)了解领域边界，阅读[领域地图](02_field_map.md)了解其组成部分，阅读[主要争论](03_major_debates.md)了解仍有争议的问题。
 
 ## 核心技术思想
 
@@ -135,9 +188,14 @@
 
 ## 延伸阅读
 
+- [Robotic Manipulation: Perception, Planning, and Control (Tedrake, MIT course notes)](https://manipulation.csail.mit.edu/)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, 2024](https://arxiv.org/abs/2410.18647)
+- [What Makes Pre-Trained Visual Representations Successful for Robust Manipulation?, 2023](https://arxiv.org/abs/2312.12444)
+- [THE COLOSSEUM: A Benchmark for Evaluating Generalization for Robotic Manipulation, RSS 2024](https://arxiv.org/abs/2402.08191)
+- [IndustReal: Transferring Contact-Rich Assembly Tasks from Simulation to Reality, RSS 2023](https://arxiv.org/abs/2305.17110)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

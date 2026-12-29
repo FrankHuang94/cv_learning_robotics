@@ -1,9 +1,9 @@
 # 基于学习的机器人视觉
 
-> **英文原文：** [Learning Based Robot Vision](../../robotics-cv-knowledge-base/01_history/02_learning_based_robot_vision.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。评估基于学习的机器人视觉，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Learning Based Robot Vision](../../robotics-cv-knowledge-base/01_history/02_learning_based_robot_vision.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。  
 > **相关章节：** [经典机器人视觉](01_classical_robot_vision.md)、[RGB-D 与三维感知](03_rgbd_and_3d_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,62 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就基于学习的机器人视觉而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 范围
+
+本文覆盖 1988 年到 2012 年前后，学习方法在这一时期进入机器人视觉，当时模型小、特征靠人工设计、算力很少。深度网络见 [深度学习机器人感知](04_deep_robot_perception.md)。分布偏移、低成本监督和合成训练图像，都是在这一时期首次在机器人上得到研究的。
+
+### 道路跟随：ALVINN 及其替代者
+
+ALVINN（Pomerleau，NIPS 1988）是一个三层网络。它的 1217 个输入包括 30×32 的视频图像、8×32 的激光测距图像和一个道路亮度反馈单元。它有 29 个隐藏单元，另有 45 个输出单元分布在不同的转向曲率上，因此答案由激活的峰值读出，而不是单个数值。它用 1200 张模拟道路图像训练，驱动 CMU 的 Navlab 以 0.5 m/s 的速度沿 400 m 的林间小路行驶。
+
+1995 年，Navlab 5 从匹兹堡开到圣迭戈，2849 英里中有 2797 英里（98.2%）由系统转向。所用程序是 RALPH，它估计道路曲率，并把当前横跨道路的亮度剖面与存储的模板比较，从而得到车道偏移。神经网络先出现，而长距离演示时接手的是一种更专用的工程方法。
+
+### 为何克隆出的策略会漂移
+
+克隆出的策略在专家到访的状态上训练，却在它自己造成的状态上接受检验。设 $`\epsilon`$ 为它在专家状态上的错误率，$`T`$ 为时域长度，$`J`$ 为期望总代价，每步代价不超过 1。Ross 与 Bagnell 证明
+
+```math
+J(\hat\pi)\le J(\pi^{*})+T^{2}\epsilon ,
+```
+
+并且对某些问题该界是紧的：早期的一次错误可能毁掉之后的每一步。DAgger（2010 年公开）让学习者运行，请专家标注学习者到达的状态，把它们加入数据集并重新训练。当专家能以较低代价从学习者的错误中恢复时，它的保证随 $`T`$ 接近线性增长。代价是专家必须在不控制机器人的情况下标注状态，这对人来说很别扭。后来的系统让人直接接管并记录纠正动作。
+
+### 让一种传感器标注另一种
+
+越野驾驶贡献了这个时代关于数据的最佳想法：用短距离、可靠的传感器去标注远距离、含糊的传感器。
+
+- **Stanley（2005）。** 激光能可靠发现约 22 m 以内的障碍物，这只在 25 mph 以下才安全，而团队估计比赛需要 35 mph。激光确认可行驶区域内的像素用于训练颜色上的混合高斯模型，并在线更新。对图像其余部分分类后，道路地图扩展到 70 m 以外。
+- **LAGR（DARPA 的 Learning Applied to Ground Robots）。** 双目视觉只在 10 或 12 m 以内可靠，因此规划器像“在雾中”一样开进死路。Hadsell、LeCun 等人用双目标签在深度网络的特征之上在线训练分类器，能看到 5 m 到 100 m 以外的障碍物与通路。它以 1 到 2 Hz 运行，旁边是 8 到 10 Hz 的双目避障回路，这是早期的双速率设计。
+
+### 学习抓取与识别
+
+| 问题 | 特征与学习器 | 报告的结果 |
+|---|---|---|
+| 新物体的抓取点（Saxena，2006） | 459 个边缘、纹理与颜色特征；逻辑回归；渲染的训练图像 | 新物体抓取成功率 87.5%，熟悉类型 90% |
+| 行人检测（Dalal 与 Triggs，2005） | 梯度方向直方图；线性 SVM | 误检比所测试的最佳 Haar 小波检测器少十倍以上 |
+| 地点识别（FAB-MAP，2008） | 视觉单词，配合描述共现关系的树模型 | 在两个室外数据集上，精确率 100% 时召回率为 48% 和 37% |
+| 抓取矩形（Jiang 等人，2011） | RGB-D 图像中的有向矩形；学习排序 | 这一表示后来被 Cornell 数据集和早期深度检测器采用 |
+
+Saxena 的系统直接从图像块预测抓取位置，再用两个或更多视角三角化该点，既没有物体模型，也没有位姿估计。它跳过了重建，而重建正是经典系统失败的步骤。FAB-MAP 说明了另一件事。在建图中，一次错误的回环闭合就可能毁掉地图，所以有用的指标是精确率 100% 时的召回率，而且模型必须能够说“我没来过这里”。
+
+### 哪些失败了
+
+- **特征决定了上限。** 每个图像块只有 459 个数，更多数据很早就不再带来帮助。每种新传感器或新物体类别都需要重新设计特征。
+- **数据集小而且不公开。** 结果来自几十个物体和一个实验室，因此方法之间无法比较。
+- **外观捷径。** 当障碍物与道路颜色相同时，在线训练的颜色模型会失效。LAGR 的作者正是以这种脆弱性作为学习特征的理由。
+- **平面抓取。** 矩形表示假设自上而下接近物体，而点和矩形都没有考虑手与杂物的碰撞。
+
+### 哪些留存下来
+
+- **纠正数据。** 部署期间的人工接管如今用于大型策略的后训练，它就是交互方式更自然的 DAgger。
+- **离散化的动作输出。** 在分箱上预测分布的做法重新出现在 RT-1 和 RT-2 中，两者对每个动作维度都使用 256 个分箱。
+- **跨传感器标签。** 用激光雷达标注相机网络、用深度监督图像模型，都是在更大规模上应用 Stanley 的做法。
+- **双速率控制。** 上层是看得远的慢速模型，下层是快速的局部回路，这已是大模型用于机器人的常见布局。
+- **词袋检索。** ORB-SLAM（2015）用它做重定位和回环检测。
+
+这一时期有个有用的习惯，即画出闭环代价随时域长度变化的曲线。如果成功率下降得远比单步精度所预测的快，应当先从学习者自己的状态收集纠正数据，再去收集更多专家示范。
 
 ## 核心技术思想
 
@@ -101,7 +156,7 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| KITTI | 自动驾驶感知 | ATE、AP | 标准化了真实移动平台感知评测 |
+| KITTI | 自动驾驶感知 | 相对位姿误差、AP | 标准化了真实移动平台感知评测 |
 | NYU Depth V2 | 室内 RGB-D | 深度误差、mIoU | 支撑室内几何与语义研究 |
 | ImageNet | 视觉预训练 | top-1 | 提供了可迁移的视觉特征，但并非具身监督 |
 
@@ -136,9 +191,17 @@
 
 ## 延伸阅读
 
+- [Pomerleau, ALVINN: An Autonomous Land Vehicle in a Neural Network, NIPS 1988](https://papers.nips.cc/paper/1988/hash/812b4ba287f5ee0bc9d43bbf5bbe87fb-Abstract.html)
+- [Ross, Gordon and Bagnell, A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger), 2010](https://arxiv.org/abs/1011.0686)
+- [Saxena et al., Robotic Grasping of Novel Objects, NIPS 2006](https://papers.nips.cc/paper_files/paper/2006/hash/22722a343513ed45f14905eb07621686-Abstract.html)
+- [Thrun et al., Stanley: The Robot that Won the DARPA Grand Challenge, Journal of Field Robotics 2006](http://robots.stanford.edu/papers/thrun.stanley05.pdf)
+- [Hadsell et al., Learning Long-Range Vision for Autonomous Off-Road Driving, Journal of Field Robotics 2009](http://yann.lecun.com/exdb/publis/pdf/hadsell-jfr-09.pdf)
+- [Cummins and Newman, FAB-MAP: Probabilistic Localization and Mapping in the Space of Appearance, IJRR 2008](https://www.robots.ox.ac.uk/~mobile/Papers/IJRR_2008_FabMap.pdf)
+- [Dalal and Triggs, Histograms of Oriented Gradients for Human Detection, CVPR 2005](https://lear.inrialpes.fr/people/triggs/pubs/Dalal-cvpr05.pdf)
+- [No Hands Across America home page, Carnegie Mellon 1995](https://www.cs.cmu.edu/~tjochem/nhaa/nhaa_home_page.html)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

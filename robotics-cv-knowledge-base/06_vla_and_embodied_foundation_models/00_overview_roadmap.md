@@ -1,8 +1,8 @@
 # Overview Roadmap
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Overview Roadmap must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Overview Roadmap must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [VLA Model Architectures](01_vla_model_architectures.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -207,11 +207,11 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-Three structural shifts define the stack as of October 2026.
+Three structural shifts defined the stack through October 2026.
 
-1. **Reasoner-plus-actor hierarchy became the default.** Google DeepMind pairs Gemini Robotics-ER (embodied reasoning, planning, tool use, progress tracking) with a Gemini Robotics VLA (1.5 in September 2025, 2 in July 2026). NVIDIA's GR00T N1.6 uses Cosmos Reason as its "System 2". Figure's Helix 02 (February 2026) adds a third tier: S2 semantic reasoning, S1 visuomotor control at 200 Hz, and a new S0 learned whole-body controller at 1 kHz.
-2. **Control expanded from arms and upper bodies to the whole body.** Examples are Helix 02, Gemini Robotics 2 on Apptronik Apollo 2, the Boston Dynamics/TRI single Large Behavior Model on Atlas (August 2025), and GR00T N1.6 loco-manipulation on Unitree G1. Navigation, balance and manipulation are now learned jointly rather than composed from separate stacks.
-3. **"World action models" blur the VLA versus world-model boundary.** NVIDIA's DreamZero (February 2026, basis of the GR00T N2 preview) and Cosmos 3 (June 2026) jointly generate future video and actions. 1X's world model (January 2026) imagines a video rollout and recovers actions through inverse dynamics.
+1. **Reasoner-plus-actor hierarchy became the default.** Google DeepMind pairs Gemini Robotics-ER (embodied reasoning, planning, tool use, progress tracking) with a Gemini Robotics VLA (1.5 in September 2025, 2 in July 2026). NVIDIA's GR00T N1.6 uses an internal Cosmos-Reason-2B variant as its "System 2" vision-language backbone, and N1.7 uses the public Cosmos-Reason2-2B. Figure's Helix 02 (January 2026) adds a third tier: S2 semantic reasoning, S1 visuomotor control at 200 Hz, and a new S0 learned whole-body controller at 1 kHz.
+2. **Control expanded from arms and upper bodies to the whole body.** Examples are Helix 02, Gemini Robotics 2 on Apptronik Apollo 2, the Boston Dynamics/TRI single Large Behavior Model on Atlas (August 2025), and GR00T N1.6 loco-manipulation on Unitree G1. Navigation, balance and manipulation are increasingly handled by learned policies end to end, although some systems, such as Helix 02, still train the low-level balance controller separately.
+3. **"World action models" blur the VLA versus world-model boundary.** NVIDIA's DreamZero (February 2026, the precursor of GR00T 2) and Cosmos 3 (May 2026) jointly generate future video and actions. 1X's world model (January 2026) imagines a video rollout and recovers actions through inverse dynamics.
 
 Two further trends:
 
@@ -219,6 +219,14 @@ Two further trends:
 - **Evaluation is moving to distributed arenas and learned simulators.** Examples are RoboArena, RoboChallenge, and the Veo-based and Ctrl-World policy evaluators.
 
 The milestones in this roadmap are unchanged. Persistent memory, calibrated abstention and unattended multi-hour operation remain the weakest-evidenced stages.
+
+**Update: October to December 2026**
+
+- **General multimodal models now act as robot policies.** A frozen GPT-6 Astra, used without task training, [ranked first among 41 policies on the RoboDojo simulation benchmark](https://arxiv.org/abs/2609.24170) with 22.48% success. It was weak at precision, dynamics and two-arm coordination.
+- **Direct control by such models is slow and costly.** NVIDIA measured [18.56 s per direct call and about $36 per agentic episode](https://research.nvidia.com/labs/srl/projects/astranomy/) on another simulated benchmark. The working pattern is a general model that supervises a fast learned policy.
+- **World action models became a second default next to VLAs.** NVIDIA's [GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/) (November 2026) is one, and so were the second- and third-placed entries of the 2026 BEHAVIOR Challenge.
+
+**Sources:** [Gemini Robotics 2 (DeepMind)](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/) · [Gemini Robotics 1.5 (DeepMind)](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [GR00T N1.6 (NVIDIA GEAR)](https://research.nvidia.com/labs/gear/gr00t-n1_6/) · [Large Behavior Models on Atlas (Boston Dynamics)](https://bostondynamics.com/blog/large-behavior-models-atlas-find-new-footing/) · [DreamZero](https://arxiv.org/abs/2602.15922) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [1X world model](https://www.1x.tech/discover/world-model-self-learning) · [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [RoboArena](https://arxiv.org/abs/2506.18123)
 
 ## Key Systems / Methods / Papers
 
@@ -230,10 +238,12 @@ The milestones in this roadmap are unchanged. Persistent memory, calibrated abst
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -245,6 +255,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -285,10 +296,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

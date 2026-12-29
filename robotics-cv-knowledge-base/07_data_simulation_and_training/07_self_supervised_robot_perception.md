@@ -1,8 +1,8 @@
 # Self Supervised Robot Perception
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Self Supervised Robot Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Self Supervised Robot Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Evaluation and Benchmarks](08_evaluation_and_benchmarks.md), [Synthetic Data and Video Data](06_synthetic_data_and_video_data.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,68 @@ Robot data couples observations to actions, timing, embodiment, controller setti
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For self supervised robot perception, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Robot datasets are small compared with web image collections, so policies usually start from a visual encoder trained elsewhere. The question for this note is which pretraining objective gives features that help control, and how to use them.
+
+### What each objective keeps
+
+- **Time-contrastive learning** pulls nearby video frames together and pushes distant ones apart. It encodes task progress.
+- **Masked autoencoding** (MAE) hides about 75% of image patches and reconstructs them. It keeps fine spatial detail and little semantic grouping.
+- **Self-distillation** (DINO, DINOv2) matches a student's view of an image to a teacher's view. Object boundaries and part correspondences emerge without labels.
+- **Image-text contrast** (CLIP, SigLIP) aligns images with captions. It names objects well and localizes them less precisely.
+- **Value learning** (VIP) treats the distance between a frame and a goal image as a value function, so the same feature gives a reward signal.
+
+### The main encoders and their evidence
+
+| Encoder | Training | Result reported | Caveat |
+|---|---|---|---|
+| R3M (CoRL 2022) | Time contrast and language on Ego4D video, ResNet-50 | Over 20% better than training from scratch on 12 simulated tasks | Weak on navigation |
+| MVP (CoRL 2022) | MAE on 4.5 million images, ViT-L | Up to 75% better than CLIP over 981 real trials | Sensitive to distractors in later tests |
+| VIP (ICLR 2023) | Value objective on human video, ResNet-50 | Rewards without task-specific tuning | Weak on mobile tasks |
+| VC-1 (2023) | MAE on 5.6 million images, ViT-L | Best on average over 17 tasks, by 1.2% | Not best on every benchmark |
+| DINOv2 (2023) | Self-distillation on curated web images | Used in OpenVLA, DINO-WM and many policies | Features are not metric |
+
+### No single encoder dominates
+
+VC-1's authors built CortexBench, 17 tasks across manipulation, locomotion and navigation, to find a universal encoder. They did not find one. Frozen R3M led on dexterous Adroit tasks (73.3%) and on MetaWorld (96.0%) and scored 30.6% on image-goal navigation, where the larger MVP reached 68.1%. More pretraining data helped on average and not on every task.
+
+Later studies removed more assumptions:
+
+- Dasari et al. (CoRL 2023) found that MAE on ImageNet or Kinetics competes with MAE on egocentric video. The image distribution mattered more than dataset size, and simulated benchmarks predicted real results poorly.
+- [Hansen et al.](https://arxiv.org/abs/2212.05749) (ICML 2023) showed that a small network trained from scratch with strong augmentation competes with frozen encoders.
+- Burns et al. (CoRL 2024) tested 15 models under changes of lighting, texture and distractors. Models built for robotics were not more robust. The best predictor was how well a transformer's attention segments objects.
+- For model-based reinforcement learning, [a 2024 benchmark](https://arxiv.org/abs/2411.10175) found no gain in sample efficiency or generalization over learning from scratch.
+
+### Freeze or fine-tune?
+
+The answer depends on the amount of data, and published results conflict only until that is considered.
+
+| Setting | Frozen | Fully fine-tuned |
+|---|---|---|
+| VC-1, few-demonstration imitation, Adroit | 59.3% | 15.9% |
+| VC-1, large-scale RL, image-goal navigation | 70.3% | 81.6% |
+| DINOv2 ViT-L, about 1,800 real demonstrations, pouring | 0.00 | 0.90 |
+
+The last row is a normalized score from [Lin et al.](https://arxiv.org/abs/2410.18647) (ICLR 2025); LoRA adaptation reached 0.72 and a ViT-L from scratch 0.03. For small datasets VC-1's authors found a middle path: continue MAE training on images from the target task, then freeze. This raised Adroit from 59.3% to 72.0% and a real Franka setup from 70% to 85%.
+
+### Using DINO features well
+
+Keep the patch tokens. In DINO-WM, a world model on DINOv2 patch features solved 90% of a pushing task. The same model on the single global token solved 44%, and on R3M features 42%. Pooling discards position, which is the information a controller needs. OpenVLA concatenates DINOv2 with SigLIP features so that one supplies layout and the other names.
+
+Two limits remain. Patches of 14 pixels blur objects a few pixels wide, so use a wrist camera or higher resolution for small parts. The features carry no metric depth, so 3D tasks need depth input or calibrated views.
+
+### Pretraining on robot data
+
+Several methods add what images lack. [RPT](https://arxiv.org/abs/2306.10007) (CoRL 2023) masks and predicts tokens from cameras, joint states and actions together. [MCR](https://arxiv.org/abs/2410.22325) (2024) aligns DROID images with robot state and action. [SPA](https://arxiv.org/abs/2410.08208) (2024) trains a vision transformer with neural rendering from several views and evaluates it on 268 simulated tasks. [Theia](https://arxiv.org/abs/2407.20179) (CoRL 2024) distills several vision models into one small network. They report gains over the encoders above, mostly in simulation, and independent head-to-head comparisons on real robots are scarce.
+
+### What to use now
+
+1. **Fine-tuning a VLA:** keep its encoder and train it with the rest at a low learning rate.
+2. **A new policy with hundreds of demonstrations or more:** DINOv2 ViT-S or ViT-B, fully fine-tuned. Diffusion Policy used a tenth of the policy network's learning rate for the encoder.
+3. **Under about 50 demonstrations:** a frozen encoder with spatial features, or LoRA, plus random crops and color jitter.
+4. **Fast loops on small computers:** a ResNet-18 trained end to end. The original Diffusion Policy used this without pretraining.
+5. Test the choice under changed lighting and with distractors. In-domain success hides most of the difference between encoders.
 
 ## Core Technical Ideas
 
@@ -154,12 +215,19 @@ is not an analysis.
 
 **Shared lesson.** Self-supervised features transfer well to robot perception. Executable competence still requires action-labeled data or interaction.
 
+**Update: later 2025 and 2026**
+
+- **[V-JEPA 2.1](https://arxiv.org/abs/2603.14482)** (March 2026) adds a dense prediction loss and reports 20 points more real grasping success than V-JEPA 2-AC.
+- **[HIVE-Bench](https://arxiv.org/abs/2611.30813)** (November 2026) ran 20 encoders under one policy on 24 bimanual tasks. Averaging patch tokens into one vector removed most of the success, and scores on vision benchmarks did not reliably predict policy success.
+
+**Sources:** [DINOv3](https://arxiv.org/abs/2508.10104) · [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [RoboJEPA](https://arxiv.org/abs/2610.10515)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
@@ -173,6 +241,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 
@@ -207,9 +276,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Where are we in the search for an Artificial Visual Cortex for Embodied Intelligence? (VC-1), NeurIPS 2023](https://arxiv.org/abs/2303.18240)
+- [R3M: A Universal Visual Representation for Robot Manipulation, CoRL 2022](https://arxiv.org/abs/2203.12601)
+- [Real-World Robot Learning with Masked Visual Pre-training (MVP), CoRL 2022](https://arxiv.org/abs/2210.03109)
+- [VIP: Towards Universal Visual Reward and Representation via Value-Implicit Pre-Training, ICLR 2023](https://arxiv.org/abs/2210.00030)
+- [An Unbiased Look at Datasets for Visuo-Motor Pre-Training, CoRL 2023](https://arxiv.org/abs/2310.09289)
+- [What Makes Pre-Trained Visual Representations Successful for Robust Manipulation?, CoRL 2024](https://arxiv.org/abs/2312.12444)
+- [DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024](https://arxiv.org/abs/2304.07193)
+- [DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning, arXiv 2024](https://arxiv.org/abs/2411.04983)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

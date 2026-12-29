@@ -1,9 +1,9 @@
 # 具身形态扩展问题
 
-> **英文原文：** [Embodiment Scaling Questions](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/10_embodiment_scaling_questions.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估具身形态扩展问题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Embodiment Scaling Questions](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/10_embodiment_scaling_questions.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“具身形态扩展问题”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [语言条件控制](09_language_conditioned_control.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,52 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 VLA 并不只是加装了动作头的 VLM：训练必须把观测与时间上连贯的动作对齐，编码机器人状态，表征具身形态，并在闭环分布偏移下保持稳定。离散动作词元能够自然地融入自回归骨干网络，但会对控制量进行量化；连续动作头保留了精度；扩散头与流匹配头能够表示多模态轨迹，但需要付出额外的推理开销。动作分块（action chunking）摊薄了延迟，却降低了反应性。
+
+## 专题内容
+
+有两种声称常被混为一谈。第一种是更多机器人数据能改进策略。第二种是来自其他机器人的数据能改进本机器人上的策略。第一种的证据有力而具体。第二种的证据则取决于模型规模、目标数据规模以及动作空间的合并方式。
+
+### 已经测量到什么
+
+| 研究 | 设置 | 结果 | 局限 |
+|---|---|---|---|
+| Open X-Embodiment（ICRA 2024） | 9 种机械臂，3,600 次试验 | 在小数据集上，RT-1-X 平均比原有单机器人方法高 50% | 在大型 RT-1 数据集上从 92% 降到 73%；55B 的 RT-2-X 达到 91% |
+| HPT（NeurIPS 2024） | 52 个数据集，约 200,000 条轨迹 | 预训练使未见任务上的微调成功率提高超过 20% | 规模化曲线用的是验证损失，而非机器人成功率 |
+| CrossFormer（CoRL 2024） | 900,000 条轨迹，20 种具身形态 | 平均 73%，单机器人训练为 67% | 作者报告没有显著的正向迁移 |
+| Lin 等人（ICLR 2025） | 一种机器人，40,000 条示范，15,000 次执行 | 误差随环境数和物体数呈幂律变化 | 单一任务，使用手持夹爪 |
+| 具身形态规模化（CoRL 2025） | 约 1,000 个生成的腿式机器人 | 增加本体数量比在少数本体上增加数据更有帮助 | 只涉及基于本体感觉的运动 |
+| EgoScale（2026） | 20,854 小时人类视频 | 验证损失与小时数呈对数线性关系（$`R^2=0.998`$），并与机器人得分相符 | 单一团队（NVIDIA 牵头），单一方案 |
+
+这些结果中有三条一致的规律。
+
+**迁移在目标数据稀缺时有帮助。** RT-1-X 在五个小数据集中的四个上有提升，在两个大数据集上变差。更大的模型消除了这一代价，因此看似负迁移的现象有一部分是欠拟合。
+
+**多样性胜过重复。** Lin 等人拟合了 $`1-s=\beta N^{\alpha}`$，其中 $`\alpha\lt 0`$，$`s`$ 是归一化得分，$`N`$ 是训练环境数或物体数。每个环境的示范数在大约 50 条时饱和。他们的外推表明，在鼠标摆放任务上达到 99% 需要 1,191 个环境-物体对，可见最后几个百分点有多昂贵。腿式机器人研究在本体上发现了同样的规律：只用 5% 的本体时，增加轨迹在达到可用数据的约 20% 后就不再有帮助。
+
+**并不总是需要更多具身形态。** “Is Diversity All You Need?”（2025，AgiBot World 的作者）用同一模型分别在单一机器人的一致高质量数据上，以及在已经包含测试机器人的 Open X-Embodiment 上做预训练。每个任务有 125 个微调样本时，Open X-Embodiment 模型略微领先。250 个样本时两者持平，再往上则是单机器人模型领先。这与对 Open X-Embodiment 结果的简单解读相冲突。两项研究在数据质量、采集协议和模型上都不同，因此都没有单独分离出具身形态数量的影响。
+
+### 如何合并动作空间
+
+| 策略 | 示例 | 优点 | 代价 |
+|---|---|---|---|
+| 共享末端执行器动作 | RT-X：7 个数值，坐标系未对齐 | 简单；一个动作头 | 相同的数字在不同机器人上代表不同的动作 |
+| 零填充到最大的机器人 | π0：18 维 | 不需要额外模块 | 各槽位的含义只是一种约定 |
+| 具有物理名称的槽位 | RDT-1B：128 维，未使用的维度带标记 | 槽位保持各自的单位 | 有许多空维度 |
+| 每种具身形态各自的编码器和动作头 | HPT 的 stem、GR00T N1、CrossFormer 的 4 个动作头 | 适合任何传感器或频率 | 新机器人需要新的动作头和数据 |
+| 学习得到的离散动作 | UniAct 的码本、来自视频的隐动作 | 可以使用没有动作的数据 | 编码可能捕捉到相机运动 |
+
+填充或具名槽位适用于带夹爪的机械臂。当本体种类不同时，例如机械臂和四足机器人，使用独立的动作头更安全。手指数量不同的灵巧手是尚未解决的中间情形；常见的变通做法是重定向到指尖或关键点位置。
+
+### 如何解读规模化声称
+
+- **纵轴是哪个指标？** 验证损失平滑且容易拟合。它与成功率的联系必须在机器人上证明，EgoScale 就这样做了，而且这种联系只在同一套方案内成立。
+- **有多少个点支撑该指数？** Lin 等人每条曲线有六个点，并因此放弃拟合误差下限。
+- **哪些因素保持不变？** 如果小时数、任务数和机器人数同时增长，曲线描述的是一个采集项目，无法说明下一步该采集什么。
+- **基线是否经过调优？** CrossFormer 为单机器人基线训练了更小的模型以避免过拟合。只用少量数据训练一个大模型来作比较，会夸大迁移效果。
+
+### 实用建议
+
+如果预算是在一个平台上采集几百机器人小时，就把它用在新的房间和物体上，每处约 50 条示范，并从在多种机器人上预训练的检查点开始。当另一台机器人的数据能补充你缺少的任务或场景时再混入，并在加入之后单独检查目标机器人。相机视角和控制器类型相同的数据最适合加入。[Yang 等人（2024）](https://arxiv.org/abs/2402.19432)甚至用室内导航数据使腕部相机操作提高了 20%，而室外小径数据则毫无帮助。数据集格式和约定的比较见[跨具身数据集](../07_data_simulation_and_training/03_cross_embodiment_datasets.md)。
 
 ## 核心技术思想
 
@@ -106,7 +152,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 - **Generalist AI**
   - GEN-0（2025 年 11 月）报告了真实世界预训练数据（超过 270,000 小时）与下游性能之间的幂律关系。
-  - 它还报告了一个明显的容量阈值：较小的模型会“僵化”（ossify）。
+  - 它还报告了一个表观的容量阈值：较小的模型会“僵化”（ossify）。
   - GEN-1（2026 年 4 月）声称数据量超过 500,000 小时。
 - **RoboJEPA**（2026 年 10 月）报告了在 12 种具身形态上，隐空间世界模型误差随算力变化的幂律。
 - **Skild Brain**（2025 年 7 月）致力于打造一个“全具身”（omni-bodied）模型，在覆盖四足机器人、人形机器人和机械臂的仿真数据与人类视频上进行预训练。
@@ -118,7 +164,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 - Physical Intelligence 的人到机器人迁移（2025 年 12 月）；
 - Figure 的 Project Go-Big；
-- 来自 Tesla Optimus 团队的报道。
+- Tesla 的 Optimus 项目（据媒体报道）。
 
 这在一定程度上使数据增长与机器人工时脱钩。
 
@@ -127,6 +173,15 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - 机器人规模化定律的独立复现。
 - 对数据量、多样性与具身形态进行受控分离。
 - 测得的指数在更换评测协议后是否依然成立。
+
+**更新：2026 年 10 月至 12 月**
+
+- **进展速度。** 一项[涵盖 44 个策略、395,092 次试验的元分析](https://arxiv.org/abs/2611.37509)把它们放到同一标尺上，估计平均能力每 8.5 个月翻一番。
+- **以人类视频为主要来源。** 在 GR00T 2 中，把人类视频从零增加到全量，使真机任务进度[从 50% 提高到 70%，且未见平台期](https://research.nvidia.com/labs/gear/gr00t-2/)。数字来自 NVIDIA。
+- **什么让迁移奏效。** [ZETA](https://arxiv.org/abs/2609.02546)（CoRL 2026 spotlight）在 14 种留出的机器人本体上做了测试。末端执行器动作、更多样的本体和联合训练分别带来约 15、18 和 7 个百分点的提升。
+- **一点提醒。** 在一项小型仿真研究中，[同等规模的随机子集就复现了大部分增益](https://arxiv.org/abs/2611.22302)，而这些增益原本被归功于精心挑选的人类数据配方。
+
+**来源：** [GEN-0 (Generalist AI)](https://generalistai.com/blog/gen-0) · [GEN-1 (Generalist AI)](https://generalistai.com/blog/gen-1) · [RoboJEPA](https://arxiv.org/abs/2610.10515) · [Skild Brain (Skild AI)](https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain) · [X-VLA](https://arxiv.org/abs/2510.10274) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [Project Go-Big (Figure)](https://www.figure.ai/news/project-go-big)
 
 ## 关键系统/方法/论文
 
@@ -138,10 +193,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -153,6 +210,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -185,6 +243,14 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 ## 延伸阅读
 
+- [Open X-Embodiment: Robotic Learning Datasets and RT-X Models, ICRA 2024](https://arxiv.org/abs/2310.08864)
+- [Scaling Proprioceptive-Visual Learning with Heterogeneous Pre-trained Transformers (HPT), NeurIPS 2024](https://arxiv.org/abs/2409.20537)
+- [Scaling Cross-Embodied Learning: One Policy for Manipulation, Navigation, Locomotion and Aviation (CrossFormer), CoRL 2024](https://arxiv.org/abs/2408.11812)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, ICLR 2025](https://arxiv.org/abs/2410.18647)
+- [Is Diversity All You Need for Scalable Robotic Manipulation?, arXiv 2025](https://arxiv.org/abs/2507.06219)
+- [Towards Embodiment Scaling Laws in Robot Locomotion, CoRL 2025](https://arxiv.org/abs/2505.05753)
+- [RDT-1B: a Diffusion Foundation Model for Bimanual Manipulation, ICLR 2025](https://arxiv.org/abs/2410.07864)
+- [EgoScale: Scaling Dexterous Manipulation with Diverse Egocentric Human Data, arXiv 2026](https://arxiv.org/abs/2602.16710)
 - [Open X-Embodiment / RT-X 项目主页](https://robotics-transformer-x.github.io/)
 - [OpenVLA 项目主页](https://openvla.github.io/)
 - [Octo 项目主页](https://octo-models.github.io/)
@@ -193,10 +259,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

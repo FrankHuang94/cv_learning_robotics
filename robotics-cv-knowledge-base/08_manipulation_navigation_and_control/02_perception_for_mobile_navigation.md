@@ -1,8 +1,8 @@
 # Perception for Mobile Navigation
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Perception for Mobile Navigation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Perception for Mobile Navigation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Perception for Manipulation](01_perception_for_manipulation.md), [Bimanual and Dexterous Tasks](03_bimanual_and_dexterous_tasks.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,71 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Metric maps answer where free space exists, topological maps encode connectivity, and semantic maps support task queries. Open-vocabulary maps attach language-aligned features to 3D locations, but similarity does not imply navigability or current object presence. Long-term robots need change detection, forgetting policies, provenance, and separate episodic from semantic memory.
+
+## Topic Notes
+
+### Localization: two frames for two needs
+
+Navigation stacks keep two estimates. The odometry frame is smooth but drifts; the map frame is corrected by matching against a map or by loop closure, so it can jump. Controllers follow paths in the odometry frame, and goals are stored in the map frame. Drift of 1% of distance is harmless over 5 m and amounts to 1 m after 100 m, so long routes need a map or loop closure.
+
+[ORB-SLAM3](https://arxiv.org/abs/2007.11898) reports 3.5 cm average error for stereo-inertial SLAM on the EuRoC drone sequences and 9 mm on hand-held sequences in one room. Expect worse in blank corridors, in crowds and under changing light.
+
+### Costmaps and moving obstacles
+
+A costmap is a grid that adds an obstacle layer from live sensors to a static map, then inflates obstacles by a safety margin. The [Nav2 defaults](https://raw.githubusercontent.com/ros-navigation/navigation2/main/nav2_bringup/params/nav2_params.yaml) (read in December 2026) use 5 cm cells, a 3 m by 3 m local window at 5 Hz, a 0.7 m inflation radius, and a 20 Hz sampling controller that scores 2,000 trajectories of 2.8 s each. The default speed limit is 0.5 m/s.
+
+Stopping distance shows when these values must change:
+
+```math
+d_{\text{stop}} = v\,t_r + \frac{v^2}{2a}
+```
+
+At 1.5 m/s, with 0.3 s reaction time and 1 m/s² braking, the robot needs 1.6 m. The local window reaches only 1.5 m ahead. A person walking toward it at 1.4 m/s covers another 2.5 m in the 1.8 s until it stops. Faster robots therefore need a larger window and predicted motion of people.
+
+Common faults are cells that are never cleared because no ray passes through them again, glass and mirrors, table tops above a 2D lidar plane, and drop-offs below it.
+
+### Which representation for which task
+
+| Representation | Works well for | Breaks on | Typical rate |
+|---|---|---|---|
+| 2D costmap | Wheeled bases on flat floors | Overhangs, stairs, glass | 5 to 20 Hz |
+| Elevation map (2.5D) | Legged robots on rough ground | Vegetation, snow, drift, overhangs | 15 to 50 Hz |
+| Egocentric depth policy | Gaps, stairs, parkour | Terrain unlike the simulator, missing depth | Camera 10 Hz, policy 50 Hz |
+| Goal-image policy | Repeating a known route from RGB | Changed scenes; no metric guarantee | About 4 Hz |
+| Vision-language model | Following instructions | Latency, long routes, error correction | About 1 to 3 Hz |
+
+### Learned visual navigation
+
+- **[ViNT](https://arxiv.org/abs/2306.14846)** (CoRL 2023) is a 31M-parameter transformer trained on over 100 hours of data from 8 robot platforms. It takes a goal image, outputs waypoints at 4 Hz, and reaches distant goals through a topological graph of images.
+- **[NoMaD](https://arxiv.org/abs/2310.07896)** (2023) uses one diffusion policy for exploration and goal reaching. With 19M parameters it reported 98% exploration success and 0.2 collisions per run, against 77% and 1.7 for a 335M-parameter subgoal-diffusion baseline.
+- **[NaVILA](https://arxiv.org/abs/2412.04453)** (2024) lets a vision-language model output short commands such as "turn right 30 degrees", which a reinforcement-learned walking policy executes. It reached 54% success on the R2R-CE benchmark from a single RGB view and 88% on 25 real instructions. The model runs at roughly 1 frame per second on an RTX 4090.
+
+None of these gives a clearance guarantee, so a geometric collision check should remain underneath.
+
+### Perception for legged robots
+
+[Miki et al.](https://arxiv.org/abs/2201.08117) (Science Robotics 2022) sample terrain heights around each foot from a 20 Hz elevation map and feed a 50 Hz policy. The controller climbed steps of 30.5 cm reliably; a proprioception-only baseline degraded at 20 cm. It also finished a 2.2 km mountain hike without a fall. Training with corrupted heights taught the policy to fall back on proprioception when the map is wrong.
+
+[Agarwal et al.](https://arxiv.org/abs/2211.07638) (CoRL 2022) removed the map. A front depth camera feeds a recurrent policy that must remember terrain now under the hind feet. A robot 40 cm tall climbed 26 cm obstacles. Maps are easier to inspect and share with a planner; depth policies tolerate drift and react faster.
+
+### Metrics
+
+ObjectNav asks an agent to find an instance of a category. Success usually requires stopping within about 1 m of the object, with the object visible, and issuing an explicit stop. Efficiency is measured by
+
+```math
+\text{SPL} = \frac{1}{N}\sum_{i=1}^{N} S_i\,\frac{\ell_i}{\max(p_i,\ell_i)}
+```
+
+where $`S_i`$ is success, $`\ell_i`$ the shortest path and $`p_i`$ the path taken. An agent that always succeeds with paths twice too long scores 0.5. SPL ignores turning and time, and has [high variance over episodes](https://arxiv.org/abs/2006.13171). Vision-and-language navigation adds navigation error in metres and nDTW, which measures fidelity to the described route.
+
+### What transfers from simulation
+
+- [Gervet et al.](https://arxiv.org/abs/2212.00922) tested ObjectNav in six unseen homes. A modular system rose from 81% in simulation to 90%, while an end-to-end policy fell from 77% to 23%. Most remaining modular errors came from depth sensing.
+- [Kadian et al.](https://arxiv.org/abs/1912.06321) ran nine models in a room and in its simulated copy. Success in the two correlated at only 0.18, because agents exploited sliding along walls. Tuning the simulator raised this to 0.844.
+
+It is contested whether end-to-end navigation is inherently fragile. Later RGB policies such as [SPOC](https://arxiv.org/abs/2312.02976) and NaVILA do transfer, using far more diverse data and pretrained encoders.
+
+**Default choice:** lidar or stereo localization, a costmap with a sampling controller, and a semantic layer that only proposes goals.
 
 ## Core Technical Ideas
 
@@ -143,6 +208,16 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **Navigation foundation models**
+  - [NaVILA](https://arxiv.org/abs/2412.04453) and [Uni-NaVid](https://arxiv.org/abs/2412.06224) (both RSS 2025) apply VLAs to legged robots and to several navigation tasks at once.
+  - [NavFoM](https://arxiv.org/abs/2509.12129) (ICLR 2026) trains one model on 8 million samples from quadrupeds, drones, wheeled robots and cars.
+  - [DualVLN](https://arxiv.org/abs/2512.08186) (ICLR 2026) pairs a slow waypoint planner with a fast diffusion policy.
+  - [Alpamayo 2 Edge for Robotics](https://huggingface.co/nvidia/Alpamayo2-Edge-Robotics) (NVIDIA, December 2026) reports 73.1% success on R2R-CE in simulation with 2.6B parameters.
+- **An independent field test.** [A study of five navigation models](https://arxiv.org/abs/2603.25937) on two robots in five environments found frequent collisions, confusion between similar places, and failures under blur and sun glare.
+- **New benchmarks.** [SidewalkBench](https://arxiv.org/abs/2606.16953) (CoRL 2026) tests nine models in simulated outdoor scenes and names pedestrians and long routes as the main bottlenecks. [NavVerse](https://arxiv.org/abs/2607.19695) runs 10,000 episodes from indoors to outdoors.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -193,9 +268,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [The Marathon 2: A Navigation System (Nav2), IROS 2020](https://arxiv.org/abs/2003.00368)
+- [ViNT: A Foundation Model for Visual Navigation, CoRL 2023](https://arxiv.org/abs/2306.14846)
+- [NoMaD: Goal Masked Diffusion Policies for Navigation and Exploration, 2023](https://arxiv.org/abs/2310.07896)
+- [NaVILA: Legged Robot Vision-Language-Action Model for Navigation, 2024](https://arxiv.org/abs/2412.04453)
+- [Elevation Mapping for Locomotion and Navigation using GPU, 2022](https://arxiv.org/abs/2204.12876)
+- [Legged Locomotion in Challenging Terrains using Egocentric Vision, CoRL 2022](https://arxiv.org/abs/2211.07638)
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [ObjectNav Revisited: On Evaluation of Embodied Agents Navigating to Objects, 2020](https://arxiv.org/abs/2006.13171)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

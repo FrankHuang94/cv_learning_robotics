@@ -1,9 +1,9 @@
 # 泛化的层级
 
-> **英文原文：** [Levels of Generalization](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/08_levels_of_generalization.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估泛化的层级，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Levels of Generalization](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/08_levels_of_generalization.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“泛化的层级”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [语言条件控制](09_language_conditioned_control.md)、[通才模型与专才模型](07_generalist_vs_specialist.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,49 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就泛化的层级而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+“能泛化到未见环境”既可以指挪动了一个杯子，也可以指换了一栋房子。下面的阶梯是本笔记为教学而设的工具，依据 STAR-Gen、The Colosseum、LIBERO-Plus 以及 RT-2 和 π0.5 评测所用的各条轴构建。每一级增加一种新颖性，并各有对应的测试。其中的最低试验次数和 2026 年现状一列是本数据库自己的判断。
+
+### 六级阶梯
+
+| 级别 | 测试时有什么是新的 | 测试设计 | 2026 年的典型状况 |
+|---|---|---|---|
+| L0 | 除重置噪声外没有新内容 | 训练时的物体和位姿，至少 50 次试验 | 许多任务已解决 |
+| L1 | 位姿、光照、干扰物、相机 | 每次改变一个因素，然后同时改变两个 | 对相机和起始位姿很脆弱 |
+| L2 | 已知类别中的物体实例 | 至少 10 个留出实例，大小和形状各异 | 有 30 个或更多训练物体时表现良好 |
+| L3 | 整个场景或建筑 | 至少 5 个未见房间，且没有来自这些房间的数据 | 在部分拾取、放置和整理任务上已达到 |
+| L4 | 指令、物体与技能的组合 | 相同场景，多条可行指令 | 较弱；策略常常忽略指令 |
+| L5 | 从未示范过的动作，或新的本体 | 所有训练数据中都没有该动词或该机器人 | 罕见，大多只针对简单动作展示 |
+
+这些级别的难度并非严格递增。如果腕部相机被重新安装，一个策略可能通过 L3 却在 L1 失败。
+
+STAR-Gen（2025）给出了更细的词汇。它把扰动分为视觉、语义和行为三类，由三者的组合定义了 22 条轴，并对每条轴提出一个实际问题：这一变化只改变输入，还是也要求不同的动作？换一块桌布属于视觉变化。用“把胡萝卜放进水槽”代替“放到盘子上”则同时属于语义和行为变化。行为新颖性最难，因为预训练的视觉和语言特征无法提供新的运动指令。
+
+### 把已发表的声称放到阶梯上
+
+- **L1，仿真。** The Colosseum（RSS 2024）沿 14 个因素对 20 个任务施加扰动。五个模型的成功率在每个因素下降低 30–50%，多个因素叠加时至少降低 75%。
+- **L1，仿真。** LIBERO-Plus（2025 年 10 月）使 OpenVLA-OFT 的成功率从 97.1% 降到相机变化下的 59.7%，以及机器人初始状态变化下的 37.2%。π0 从 94.2% 降到 15.8% 和 6.6%。
+- **单一任务的 L2 和 L3。** Lin 等人（ICLR 2025）在 32 个环境中训练，每个环境配一个不同的物体和 50 条示范。所得策略在新环境中操作同类别新物体时达到约 90% 的成功率。
+- **多阶段任务的 L3。** π0.5（2025 年 4 月，作者来自公司）在三个训练中未出现的真实家庭中接受测试。在 104 个地点上训练的模型，其表现与一个拥有测试家庭数据的对照模型大致相同。其背后的移动操作数据约为 400 小时，占第一训练阶段的 2.4%。
+- **L2 到 L4 的语义。** RT-2（CoRL 2023）在未见物体、背景和环境上平均达到 62%，RT-1 为 32%。其作者说明它没有获得任何新动作，因此这不是 L5 结果。
+- **跨机器人的 L4。** RT-2-X（55B）在其机器人从未示范过、但混合数据中另一台机器人示范过的技能上得分 75.8%。RT-2 得分 27.3%。去掉那台机器人的数据后得分为 42.8%。
+
+### 为某一级别设计测试
+
+1. 写出基础任务，并用同一操作员、同一机器人在同一天记录其 L0 分数。
+2. 只扰动一个因素。其他因素保持不变，并为每个初始状态拍照，使所有策略面对相同的状态。
+3. 除原始分数外，还要报告扰动后成功率与基础成功率之比。从 95% 降到 60% 的策略与从 65% 降到 60% 的策略，问题并不相同。
+4. 对于 L4，使用在同一场景中全部可行的指令。如果只有一个动作可行，成功就说明不了任何语言方面的问题。
+5. 对于 L5，公布在训练数据中检索该动词和该物体对的结果。声称的 L5 结果实际上是 L2，最常见的原因就是与大型混合数据存在重叠。
+
+STAR-Gen 论文中的 BridgeV2-STAR 是一个完整示例，它在 WidowX 机械臂上用 55 种扰动条件覆盖了 13 条轴。由于每种条件的试验次数很少，单个单元格噪声较大，可以信任的是跨轴呈现的规律。
+
+### 哪些已有定论，哪些没有
+
+已有定论：场景和物体多样性换取 L2 和 L3 的效率，远高于在同一地点重复采集示范；训练场景中的分数不能预测 L1。
+
+存在争议：在没有能迫使策略听从指令的机器人数据时，网络预训练的语言能力能否迁移到 L4 的动作上；以及是否有任何 L5 结果能经受住对训练重叠的仔细审查。关于前者的证据收集在[语言条件控制](09_language_conditioned_control.md)中。
 
 ## 核心技术思想
 
@@ -104,8 +146,8 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 近期的一些声称让“沿哪条轴泛化”这一问题变得具体：
 
-- **π0.7：** 在没有目标平台数据的情况下，将任务组合式迁移到该机器人上（公司报告）。
-- **GR00T N2 / DreamZero：** 仅凭 10–20 分钟纯视频的跨具身数据，就在未见任务上取得提升（论文）。
+- **π0.7：** 把叠衬衫的能力零样本迁移到双臂 UR5e 上，而该平台此前没有采集过任何叠衣数据（arXiv 2604.15483）。成功率为 80%；专家遥操作员初次在这台机器人上做该任务时为 80.6%。
+- **DreamZero：** 仅凭另一台机器人或人类的 10–20 分钟纯视频示范，就在未见任务上取得超过 42% 的相对提升。作者称绝对成功率处于中等水平（arXiv 2602.15922）。
 - **Physical Intelligence 的人到机器人迁移工作：** 迁移到仅在人类视频中出现过的任务（2025 年 12 月）。
 
 这些结果分别对应上文分类体系中的不同行：具身形态、任务组合与数据模态。不应将它们合并为单一的“泛化”分数。
@@ -113,7 +155,16 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 基准的发展未能跟上：
 
 - **趋于饱和的基准：** LIBERO 已接近饱和，报告的平均成功率达到 98% 及以上。
-- **分布式真实世界评测：** RoboArena（CoRL 2025）在评测者自行选择的 DROID 平台上，通过盲测成对比较对策略进行排名。这能检验开放式泛化，但除非对任务进行记录和分层，否则会混淆各条泛化轴。
+- **分布式真实世界评测：** RoboArena（CoRL 2025）在评测者自行选择的 DROID 场景中，通过盲测成对比较对策略进行排名。这能检验开放式泛化，但除非对任务进行记录和分层，否则会混淆各条泛化轴。
+
+**更新：2026 年 10 月至 12 月**
+
+- **技能重组仍会失败。** 即使用多步计划训练过，VLA 也[几乎完全无法把已学技能重新组合成未见过的任务](https://arxiv.org/abs/2612.30380)，尽管每项技能单独执行时都有效。
+- **基准高分可能来自记忆。** 在 LIBERO 上超过 90% 的模型，[在物体、位置、指令或环境改变后会跌至 0%](https://arxiv.org/abs/2510.03827)。
+- **从单个示例中学习。** [Skild S1](https://www.skild.ai/blogs/s1)（2026 年 8 月，公司自报）以一段视频作提示时，在未见过的长任务上达到 66%，以语言作提示时为 9%。[GEN-1.5](https://generalistai.com/blog/gen-1.5) 报告，凭几秒钟的示范，在十项任务上达到 59%。
+- **接触是通用模型的边界。** 随着接触难度逐级上升（共三级），多模态模型的真机成功率[从 80.0% 降至 47.6%，再降至 0.0%](https://arxiv.org/abs/2610.34527)，每项任务只做三次试验。
+
+**来源：** [π0.7](https://arxiv.org/abs/2604.15483) · [DreamZero](https://arxiv.org/abs/2602.15922) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [RoboArena](https://arxiv.org/abs/2506.18123) · [RLinf-VLA (LIBERO results)](https://arxiv.org/abs/2510.06710)
 
 ## 关键系统/方法/论文
 
@@ -125,10 +176,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -140,6 +193,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -172,6 +226,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 ## 延伸阅读
 
+- [A Taxonomy for Evaluating Generalist Robot Manipulation Policies (STAR-Gen), RA-L 2025](https://arxiv.org/abs/2503.01238)
+- [THE COLOSSEUM: A Benchmark for Evaluating Generalization for Robotic Manipulation, RSS 2024](https://arxiv.org/abs/2402.08191)
+- [LIBERO-Plus: In-depth Robustness Analysis of Vision-Language-Action Models, arXiv 2025](https://arxiv.org/abs/2510.13626)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, ICLR 2025](https://arxiv.org/abs/2410.18647)
+- [π0.5: a Vision-Language-Action Model with Open-World Generalization, arXiv 2025](https://arxiv.org/abs/2504.16054)
+- [RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control, CoRL 2023](https://arxiv.org/abs/2307.15818)
 - [Open X-Embodiment / RT-X 项目主页](https://robotics-transformer-x.github.io/)
 - [OpenVLA 项目主页](https://openvla.github.io/)
 - [Octo 项目主页](https://octo-models.github.io/)
@@ -180,10 +240,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

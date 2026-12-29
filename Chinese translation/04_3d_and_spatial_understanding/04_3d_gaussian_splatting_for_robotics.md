@@ -1,9 +1,9 @@
 # 面向机器人的 3D 高斯泼溅
 
-> **英文原文：** [3D Gaussian Splatting for Robotics](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估面向机器人的 3D 高斯泼溅，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [3D Gaussian Splatting for Robotics](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“面向机器人的 3D 高斯泼溅”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [神经场景表示](03_neural_scene_representations.md)、[动态 4D 场景理解](05_dynamic_4d_scene_understanding.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,64 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 3D 高斯泼溅（3DGS）借助各向异性基元与光栅化实现快速的可微渲染，在可视化与地图更新方面往往比 NeRF 更实用。但机器人学仍然需要几何提取、自由空间保证、语义特征、内存上限以及动态物体处理。一张光度质量极佳的泼溅地图，若不与深度、占据或网格相结合，用于碰撞检测时可能并不安全。
+
+## 专题内容
+
+### 基元与成像
+
+场景是一组各向异性高斯。每个高斯有均值 $`\mu`$、旋转 $`R`$（四元数）、尺度 $`S`$、不透明度 $`\alpha`$ 和球谐颜色系数：
+
+```math
+G(x)=\exp\!\left(-\tfrac{1}{2}(x-\mu)^\top\Sigma^{-1}(x-\mu)\right),\qquad \Sigma=RSS^\top R^\top
+```
+
+给定世界到相机的旋转 $`W`$ 和投影的雅可比 $`J`$，每个高斯变为一个 2D 椭圆。椭圆按深度排序，并由前向后混合：
+
+```math
+\Sigma'=JW\Sigma W^\top J^\top,\qquad C(p)=\sum_i c_i\,\alpha_i'(p)\prod_{j=1}^{i-1}\left(1-\alpha_j'(p)\right)
+```
+
+其中 $`\alpha_i'(p)`$ 是不透明度乘以该 2D 高斯在像素 $`p`$ 处的值。这与 NeRF 的合成规则相同，只是通过光栅化计算。采用三阶球谐时，每个基元有 59 个参数（位置 3、旋转 4、尺度 3、不透明度 1、颜色 48），即 236 字节，因此一百万个高斯未压缩时占 236 MB。
+
+### 致密化
+
+优化从 SfM 点开始，最小化 L1 加 D-SSIM 图像损失。每 100 次迭代，视图空间位置梯度超过 0.0002 的高斯，若较小则克隆，若较大则一分为二并把尺度除以 1.6。近乎透明的高斯会被剪除，不透明度每 3,000 次迭代重置一次，以清除漂浮物。
+
+有两点后果对机器人很重要。基元出现在图像梯度所在之处，因此一面空白墙可能只由少数几个大而位置不准的高斯覆盖。地图大小也没有上限。3DGS-MCMC 把致密化改写为固定基元预算下的采样，更适合机载内存限制。
+
+### 在 Mip-NeRF 360 场景上的成本
+
+| 方法 | PSNR | 训练时间 | 渲染速率与模型大小 |
+|---|---|---|---|
+| Mip-NeRF 360 | 27.69 dB | 48 h | 0.06 帧/s，8.6 MB |
+| Instant-NGP（Big） | 25.59 dB | 7.5 min | 9.4 帧/s，48 MB |
+| 3DGS，30,000 次迭代 | 27.21 dB | 42 min | 134 帧/s，734 MB |
+
+作者还报告，大场景训练时的峰值显存超过 20 GB。LightGaussian 通过剪枝、降低球谐阶数和量化，把模型压缩约 15 倍。
+
+### 高斯 SLAM
+
+SplaTAM（CVPR 2024）使用各向同性高斯，并渲染轮廓图来判断哪些像素已被地图解释。它在合成的 Replica 上达到 0.36 cm ATE，但在五个 TUM RGB-D 序列上为 5.48 cm，而 ORB-SLAM2 为 1.98 cm。在 RTX 3080 Ti 上，跟踪加建图每帧约需 2.4 s，其快速版本约需 0.5 s。MonoGS（CVPR 2024）可实时处理单目输入，约 3 帧/s，在三个 TUM 序列上无回环检测时为 3.96 cm，有深度时为 1.47 cm。
+
+对机器人而言，应从视觉-惯性或 LiDAR 系统获取位姿，并在后台进程中对关键帧拟合高斯。光度跟踪在模糊、曝光变化和行人走动时会退化，而这正是机器人最常遇到的情况。
+
+### 提取几何
+
+高斯中心不是好的表面采样点。在 DTU 上，3DGS 的平均 Chamfer 距离为 1.96 mm。2DGS（SIGGRAPH 2024）把每个基元压扁成有朝向的圆盘，加入深度畸变与法向一致性损失，在 11 分钟内达到 0.80 mm。其网格由渲染深度图再融合为 TSDF 得到。在更大的 Tanks and Temples 场景上，2DGS 的 F1 为 0.32，而训练超过 24 小时的 Neuralangelo 为 0.50。
+
+### 语言与物理
+
+- **语言。** LangSplat 存储由 SAM 掩码监督的压缩 CLIP 特征，在 1440 × 1080 下回答查询的速度是 LERF 的 199 倍。GraspSplats 借助深度监督在 60 s 内构建特征泼溅，并直接从基元采样抓取。
+- **物理。** PhysGaussian 用物质点法求解器移动高斯。Physically Embodied Gaussians 把高斯绑定到基于位置的仿真器中的粒子上，并用由图像误差导出的力修正粒子，以三个相机达到 30 Hz。质量、摩擦和刚度仍须来自先验或交互。
+- **仿真。** SplatSim 在泼溅渲染的场景中训练 RGB 策略并零样本迁移，成功率为 86.25%，而用真实数据训练的策略为 97.5%。
+
+### 碰撞安全问题
+
+- **不透明度是渲染权重。** 漂浮物会堵住自由空间，而很淡的基元可能代表实心玻璃。
+- **范围是人为选择。** 高斯没有边界。Splat-Nav 使用一倍标准差椭球，因为 99% 椭球过于保守，并把该截断值的标定留作未来工作。
+- **未见空间中没有高斯，** 因此简单的检测器会把它判为自由。Splat-Nav 的作者明确说明，其保证依赖于地图的完整性。
+
+Splat-Nav（重规划频率高于 2 Hz）和 SAFER-Splat 控制障碍函数滤波器（15 Hz）等规划器相对于地图是安全的。要在真实世界中安全，还需要第二个信息来源。合理的设计是由同一深度流维护一张 TSDF 或[占据地图](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md)，作为碰撞判定的权威，并把泼溅用于外观、重定位、语义和仿真资产。
 
 ## 核心技术思想
 
@@ -90,11 +148,13 @@
 **高斯泼溅正朝着前馈式构建和仿真用途发展。**
 
 - **AnySplat**（2025 年年中）可一次性从无位姿、未标定的视图预测 3D 高斯场景。
-- 据 Isaac Sim 6.0 的相关报道，**NVIDIA** 已将基于高斯的神经重建集成到 Isaac Sim 中，用于构建仿真场景。
-- **EmbodiedSplat**（ICCV 2025）利用手机拍摄的泼溅表示实现“现实到仿真再到现实”的导航。
-- **基于泼溅构建的软体数字孪生**（arXiv 2511.04665）得到的仿真策略成功率与真实成功率的相关系数达到 0.897 或更高。
+- **NVIDIA** 于 2025 年 8 月在 Isaac Sim 5.0 中加入了基于 3D 高斯泼溅的 NuRec 神经渲染。由真实图像重建的场景可以加载进来用于仿真。
+- **EmbodiedSplat**（ICCV 2025，arXiv 2509.17430）利用手机拍摄的泼溅表示实现“现实到仿真再到现实”的导航。
+- **基于泼溅构建的软体数字孪生**（arXiv 2511.04665）在玩具装箱、绳索布线和 T 形块推动任务上，其仿真策略成功率与真实成功率的皮尔逊相关系数高于 0.9。
 
 **上文的警示依然成立。** 光度保真并不意味着几何上可安全用于碰撞检测，也不意味着接触动力学正确。
+
+**来源：** [AnySplat](https://arxiv.org/abs/2505.23716) · [EmbodiedSplat (ICCV 2025)](https://arxiv.org/abs/2509.17430) · [Real-to-sim soft-body evaluation](https://arxiv.org/abs/2511.04665) · [Isaac Sim 5.0 with NuRec](https://developer.nvidia.com/blog/isaac-sim-and-isaac-lab-are-now-available-for-early-developer-preview/) · [Habitat-GS](https://arxiv.org/abs/2604.12626)
 
 ## 关键系统/方法/论文
 
@@ -108,7 +168,7 @@
 | VGGT | 2025 | 前馈式三维重建 | 单次前向即可从多视图推断相机、深度与点图 |
 | D4RT | 2025 | 前馈式四维重建 | 可在任意时刻查询任意点的动态几何与运动 |
 | SplaTAM | 2024 | 高斯 SLAM | 基于高斯泼溅的在线跟踪与建图 |
-| LERF | 2023 | 语言场 | 神经三维场景中的开放词汇查询 |
+| LangSplat | 2024 | 语言场 | 在 3D 高斯场景中进行开放词汇查询 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -118,7 +178,7 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
 | Replica | 室内新视角建图 | PSNR 与跟踪误差 | 高质量受控场景 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
@@ -152,9 +212,17 @@
 
 ## 延伸阅读
 
+- [3D Gaussian Splatting for Real-Time Radiance Field Rendering, ACM TOG 2023](https://arxiv.org/abs/2308.04079)
+- [3D Gaussian Splatting as Markov Chain Monte Carlo, NeurIPS 2024](https://arxiv.org/abs/2404.09591)
+- [SplaTAM, CVPR 2024](https://arxiv.org/abs/2312.02126)
+- [Gaussian Splatting SLAM (MonoGS), CVPR 2024](https://arxiv.org/abs/2312.06741)
+- [2D Gaussian Splatting for Geometrically Accurate Radiance Fields, SIGGRAPH 2024](https://arxiv.org/abs/2403.17888)
+- [Physically Embodied Gaussian Splatting, CoRL 2024](https://arxiv.org/abs/2406.10788)
+- [Splat-Nav: Safe Real-Time Robot Navigation in Gaussian Splatting Maps, IEEE T-RO 2025](https://arxiv.org/abs/2403.02751)
+- [SplatSim: Zero-Shot Sim2Real Transfer of RGB Manipulation Policies, ICRA 2025](https://arxiv.org/abs/2409.10161)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

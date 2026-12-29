@@ -1,9 +1,9 @@
 # 经典机器人视觉
 
-> **英文原文：** [Classical Robot Vision](../../robotics-cv-knowledge-base/01_history/01_classical_robot_vision.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。评估经典机器人视觉，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Classical Robot Vision](../../robotics-cv-knowledge-base/01_history/01_classical_robot_vision.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。  
 > **相关章节：** [时间线概览](00_timeline_overview.md)、[基于学习的机器人视觉](02_learning_based_robot_vision.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,70 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就经典机器人视觉而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 范围
+
+经典机器人视觉大致覆盖 1963 至 2000 年，特点是显式几何模型、手工设计的特征和人工设计的控制器。它给出了今天的机器人仍在使用的标定理论与伺服理论。建图与 SLAM 见 [SfM、SLAM 与视觉里程计](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md)。
+
+### 从积木世界到传送带
+
+早期实验室系统假设物体是多面体、背景干净、光照受控。Roberts（1963）从图像中恢复三维实体。Shakey（1966 至 1972 年）在布置好的房间里绕着大积木移动。Freddy II（1973 至 1976 年）用摄像机定位木制零件，装配玩具汽车和玩具船。离开布置好的房间要付出多大代价，从 Stanford Cart 上可以看到：Moravec 1980 年的论文报告，小车每 10 到 15 分钟前进约一米，走完 20 米的室内路线约需五小时。在室外它撞上了障碍物，论文把原因归于强烈的光照，以及两次停车之间移动的阴影。
+
+工业界走了相反的路，转而改造场景。CONSIGHT-I（1979）通过控制光照从传送带上拾取零件。Horn 与 Ikeuchi（1984）描述了如何从料箱中拾取任意朝向的零件。留存下来的经验很实际：在光照和工装上花一小时，往往比换一个更好的算法更能提高可靠性。
+
+### 视觉伺服
+
+视觉伺服用图像测量闭合控制回路。Hill 与 Park 在 1979 年提出这个术语，以便把它与拍照和运动交替进行的系统区分开。设 $`\mathbf s`$ 为特征向量，$`\mathbf s^{*}`$ 为其目标值，$`\mathbf v_c`$ 为相机的六维速度。对于静止目标，
+
+```math
+\mathbf e=\mathbf s-\mathbf s^{*},\qquad \dot{\mathbf s}=L_s\,\mathbf v_c,\qquad \mathbf v_c=-\lambda\,\widehat{L_s}^{+}\,\mathbf e .
+```
+
+$`L_s`$ 是交互矩阵，也称图像雅可比矩阵，$`\widehat{L_s}^{+}`$ 是其估计值的伪逆。对于归一化图像坐标为 $`(x,y)`$、深度为 $`Z`$ 的点，
+
+```math
+L_{x}=\begin{bmatrix}-\frac{1}{Z}&0&\frac{x}{Z}&xy&-(1+x^{2})&y\\0&-\frac{1}{Z}&\frac{y}{Z}&1+y^{2}&-xy&-x\end{bmatrix}.
+```
+
+由这个矩阵可以得到三个事实。
+
+- 深度只出现在平移对应的列中。深度估计的尺度不准会改变速度和路径，但只要误差适中，回路仍会收敛。
+- 每个点提供两行，因此六个自由度至少需要三个点。三个点存在奇异构型，而且有四个不同的相机位姿都使误差为零，所以应使用四个或更多的点。
+- 特征行数超过六时，伪逆存在零空间。此时基于图像的控制只有局部稳定性，可能停在局部极小值。
+
+两种典型方案的区别在于 $`\mathbf s`$ 的选择。
+
+| | 基于图像（IBVS） | 基于位置（PBVS） |
+|---|---|---|
+| 特征 | 点或线的像素坐标 | 相机相对于物体的位姿 |
+| 所需条件 | 粗略的深度与内参 | 标定过的相机和物体模型 |
+| 行为 | 图像轨迹接近直线；相机路径可能怪异 | 三维路径直接；特征可能离开视野 |
+| 典型失效 | 绕光轴的大幅旋转会使相机后退 | 位姿误差变成最终定位误差 |
+| 稳定性 | 局部 | 若位姿估计精确，则为全局 |
+
+Weiss、Sanderson 与 Neuman 从 1985 年起发表基于图像的方案，Espiau、Chaumette 与 Rives 在 1992 年给出交互矩阵的一般形式，Hutchinson、Hager 与 Corke 在 1996 年写下标准教程。混合式的 2-1/2D 伺服（Malis 等人，1999）在图像中控制一部分运动，在三维中控制其余部分，以避开两种失效。如果用示教的方式给出目标，IBVS 会抵消恒定的标定误差，因此在插入或对接的最后几厘米，它仍是默认选择。
+
+### 作为使能技术的标定
+
+PBVS 以及所有“看、规划、运动”的开环系统都依赖两种标定。Tsai（1987）为度量用途标定了现成相机，Zhang（2000）把要求降低为拍摄一个平面的几个视角。Tsai 与 Lenz（1989）解决了手眼问题：给定机器人运动 $`A_i`$ 和对应的相机运动 $`B_i`$，求固定变换 $`X`$，使得
+
+```math
+A_iX=XB_i .
+```
+
+至少需要两次运动，且旋转轴不平行。实践中，采集 15 到 30 个旋转幅度大、方向多样的位姿是合理的起点。$`X`$ 中 0.5 度的姿态误差会使一米外的目标偏移约 9 mm，因此旋转误差通常占主导。
+
+### 哪些失败了
+
+- **自底向上的重建。** 先分割边缘、再恢复表面、最后识别物体的计划，在纹理、阴影和杂乱场景面前失效。早期的错误在后面无法撤销。
+- **对应关系。** 视觉伺服假设每一帧都能找到并辨认每个特征。实验室用圆点和标记来保证这一点。
+- **依赖模型。** PBVS 需要每个物体的几何模型，这排除了非结构化的家庭环境。
+- **开环使用视觉。** 看一眼然后盲目运动，会把所有标定误差和执行误差都传到夹爪上。Brooks 的 "Intelligence without representation"（1991）与 Bajcsy 的 "Active perception"（1988）都批评了这种被动的一次性感知。
+
+### 哪些留存下来
+
+当前的学习型系统保留的经典成分比它们宣称的要多。几乎每个基于深度的流水线都要先用棋盘格或标记板做标定。标记跟踪仍在提供真值。学习型策略采用的眼在手上相机重新获得了 IBVS 的主要好处，因为夹爪接近目标时，图像中的误差随之缩小。根据腕部图像输出末端执行器速度的策略，就是特征和增益矩阵由学习得到的视觉伺服控制器。这个时代留下的两个问题仍可用来审查它们：策略把哪一种图像误差驱动到零？当该特征离开视野时会发生什么？
 
 ## 核心技术思想
 
@@ -101,7 +164,7 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| KITTI | 自动驾驶感知 | ATE、AP | 标准化了真实移动平台感知评测 |
+| KITTI | 自动驾驶感知 | 相对位姿误差、AP | 标准化了真实移动平台感知评测 |
 | NYU Depth V2 | 室内 RGB-D | 深度误差、mIoU | 支撑室内几何与语义研究 |
 | ImageNet | 视觉预训练 | top-1 | 提供了可迁移的视觉特征，但并非具身监督 |
 
@@ -136,9 +199,15 @@
 
 ## 延伸阅读
 
+- [Chaumette and Hutchinson, Visual Servo Control Part I: Basic Approaches, IEEE Robotics and Automation Magazine 2006](https://rainbow-doc.irisa.fr/pdf/2006_ieee_ram_chaumette.pdf)
+- [Hutchinson, Hager and Corke, A Tutorial on Visual Servo Control, IEEE Transactions on Robotics and Automation 1996](https://faculty.cc.gatech.edu/~seth/ResPages/pdfs/HutHagCor96.pdf)
+- [Zhang, A Flexible New Technique for Camera Calibration, IEEE TPAMI 2000](https://www.microsoft.com/en-us/research/publication/a-flexible-new-technique-for-camera-calibration/)
+- [Moravec, Obstacle Avoidance and Navigation in the Real World by a Seeing Robot Rover, Stanford 1980](https://frc.ri.cmu.edu/~hpm/project.archive/robot.papers/1975.cart/1980.html.thesis/)
+- [Lowe, Object Recognition from Local Scale-Invariant Features, ICCV 1999](https://www.cs.ubc.ca/~lowe/papers/iccv99.pdf)
+- [Roberts, Machine Perception of Three-Dimensional Solids, MIT PhD thesis 1963](https://dspace.mit.edu/handle/1721.1/11589)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

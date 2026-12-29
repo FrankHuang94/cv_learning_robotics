@@ -1,8 +1,8 @@
 # Object Detection for Robotics
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Object Detection for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Object Detection for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Task Map](00_task_map.md), [Pose Estimation and 6D Pose](02_pose_estimation_and_6d_pose.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,63 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For object detection for robotics, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### What the robot needs from a detector
+
+A detector returns a set of instances, each with a region, a label or phrase, and a score. The robot uses the region to crop depth, so a mask is worth more than a box: a box around a mug also contains the table behind it. A common recipe erodes the mask by a few pixels and takes the median depth, which removes mixed pixels at the silhouette.
+
+Image size limits everything else. An object of width $`X`$ at distance $`Z`$ covers $`fX/Z`$ pixels. With $`f=600`$ px, a 10 mm screw covers 6 px at 1 m and 20 px at 0.3 m. COCO counts anything below 32 × 32 px as small, so the usual remedy is a wrist camera or a tiled high-resolution crop.
+
+### Method families
+
+| Family | Examples | Use it when | Weak point |
+|---|---|---|---|
+| Closed-set, real time | Faster R-CNN, RT-DETR, RF-DETR | The item list is fixed and you can label images | Unknown items are missed or forced into a known class |
+| Open-vocabulary | OWLv2, Grounding DINO, YOLO-World, SAM 3 | The item list changes or commands arrive as language | Scores shift with the prompt; absent objects are "found" |
+| Class-agnostic instances | UOIS-Net, SAM 2 with prompts | Bins and clutter where identity does not matter | Touching items merge, printed patterns split |
+| CAD or exemplar matching | CNOS | A catalog changes weekly and retraining is too slow | Similar or textureless items |
+
+Reported speeds: RT-DETR-R50 reaches 53.1 AP on COCO at 108 FPS on a T4 GPU. YOLO-World reaches 35.4 AP on LVIS at 52 FPS on a V100 without training on LVIS. Meta reports 30 ms per image for SAM 3 on an H200 with more than 100 objects. An embedded robot computer is several times slower, so measure on the target.
+
+### What average precision hides
+
+```math
+\mathrm{AP}=\frac{1}{10}\sum_{\tau\in\{0.50,0.55,\dots,0.95\}}\int_0^1 p_\tau(r)\,dr
+```
+
+- **Threshold.** AP integrates over all confidence levels, but the robot runs at one. Report precision and recall at that operating point. SAM 3's authors changed their metric for this reason and score only predictions above 0.5.
+- **Absent objects.** An image without the target contributes little to AP, while a robot sent to fetch a missing object acts on every false positive. Described Object Detection includes such negative cases. In a SAM 3 ablation, adding hard negative phrases raised the image-level presence correlation from 0.44 to 0.68.
+- **Localization.** Two equal boxes of width $`w`$, shifted sideways by $`d`$, have $`\mathrm{IoU}=(w-d)/(w+d)`$. An IoU of 0.5 means $`d=w/3`$, and 0.75 means $`d=w/7`$. For a 60 mm object that is 20 mm and 8.6 mm. A gripper with an 85 mm opening tolerates 12.5 mm, so a "correct" detection at IoU 0.5 can still cause a collision.
+- **Identity.** To pick "the same cup" later you need tracking quality. HOTA combines detection and association accuracy as a geometric mean at each localization threshold.
+
+### Confidence as a decision variable
+
+Act when the expected cost of acting is lower than the cost of looking again:
+
+```math
+p \;>\; \frac{C_{\mathrm{FP}}}{C_{\mathrm{FP}}+C_{\mathrm{FN}}}
+```
+
+If a wrong pick costs 30 s of recovery and an unnecessary second view costs 3 s, the threshold is 0.91. The rule only works if $`p`$ is calibrated. Modern networks tend to be overconfident, and temperature scaling on a few held-out images from the robot is the simplest correction. Open-vocabulary models need this check for each prompt.
+
+Consecutive frames share the same errors, so averaging ten frames from one viewpoint adds little evidence. Move the camera before you count a second vote. Keep low-score boxes for tracking: ByteTrack showed that many of them are occluded objects that belong to an existing track.
+
+### Failure cases specific to detection
+
+- Two identical boxes placed side by side become one mask, and the grasp lands on the seam.
+- A photo of the product on packaging is detected as the product. Checking the depth relief inside the mask catches this.
+- The gripper is detected as an object or hides the target. Mask it out with forward kinematics.
+- Modal boxes cover the visible part only, so their center shifts under occlusion.
+- Novel objects in open-set scenes receive confident known labels.
+
+### Default choices
+
+- **Fixed catalog:** fine-tune a real-time detector on your own images, including empty scenes, and tune the threshold on logged runs.
+- **Open item list:** run an open-vocabulary segmenter at a low rate to initialize, and a mask tracker at frame rate.
+- **Always:** compare the metric size from mask and depth with the expected object size before moving.
+
+It is settled that common object categories are detectable at robot speed. It is contested whether a separate detector is needed once a policy consumes images directly. Detectors persist where a system must count items, log decisions or refuse a request.
 
 ## Core Technical Ideas
 
@@ -155,7 +211,7 @@ is not an analysis.
 
 - **SAM 3 "Segment Anything with Concepts"** (Meta, November 2025, ICLR 2026)
   - Returns every instance matching a noun phrase or an image exemplar, in images and video.
-  - Introduces the SA-Co benchmark with about 270,000 concepts.
+  - Introduces the SA-Co benchmark, with 207,000 unique concepts according to the paper (the code repository says 270,000).
   - Largely subsumes Grounded-SAM-style detector-plus-segmenter pipelines.
 - **DINOv3** (Meta, August 2025): a 7B self-supervised backbone, with distilled variants, whose frozen features rival specialized models on dense tasks.
 - **SigLIP 2** (February 2025).
@@ -169,6 +225,13 @@ is not an analysis.
   - calibrated rejection of absent objects.
 - Concept prompts make it easy to "find" an object that is not present. Evaluation should include negative queries.
 
+**Update: later 2025 and 2026**
+
+- **[SAM 3.1](https://ai.meta.com/blog/segment-anything-model-3/)** (March 2026) replaces SAM 3 directly. It tracks up to 16 objects per pass and doubles video throughput from 16 to 32 FPS on one H100, according to Meta.
+- **[LocateAnything](https://arxiv.org/abs/2605.27365)** (NVIDIA, May 2026) decodes a whole box or point in one step and was trained on 138 million samples.
+
+**Sources:** [SAM 3](https://arxiv.org/abs/2511.16719) · [DINOv3](https://arxiv.org/abs/2508.10104) · [SigLIP 2](https://arxiv.org/abs/2502.14786) · [Perception Encoder](https://arxiv.org/abs/2504.13181)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -177,6 +240,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 | DETR | 2020 | detector | Set prediction without hand-designed anchors |
 | OWL-ViT | 2022 | open-vocabulary detector | Text-conditioned long-tail detection |
 
@@ -221,9 +285,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [SAM 3: Segment Anything with Concepts, 2025](https://arxiv.org/abs/2511.16719)
+- [DETRs Beat YOLOs on Real-time Object Detection (RT-DETR), 2023](https://arxiv.org/abs/2304.08069)
+- [Grounding DINO, 2023](https://arxiv.org/abs/2303.05499)
+- [Described Object Detection, NeurIPS 2023](https://arxiv.org/abs/2307.12813)
+- [CNOS: CAD-based Novel Object Segmentation, ICCV 2023 workshop](https://arxiv.org/abs/2307.11067)
+- [On Calibration of Modern Neural Networks, ICML 2017](https://arxiv.org/abs/1706.04599)
+- [TIDE: A General Toolbox for Identifying Object Detection Errors, 2020](https://arxiv.org/abs/2008.08115)
+- [ByteTrack, 2021](https://arxiv.org/abs/2110.06864)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

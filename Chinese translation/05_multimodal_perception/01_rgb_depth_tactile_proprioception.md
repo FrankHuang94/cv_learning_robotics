@@ -1,9 +1,9 @@
 # RGB、深度、触觉与本体感觉
 
-> **英文原文：** [RGB Depth Tactile Proprioception](../../robotics-cv-knowledge-base/05_multimodal_perception/01_rgb_depth_tactile_proprioception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估RGB、深度、触觉与本体感觉，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [RGB Depth Tactile Proprioception](../../robotics-cv-knowledge-base/05_multimodal_perception/01_rgb_depth_tactile_proprioception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估“RGB、深度、触觉与本体感觉”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [概述](00_overview.md)、[视触觉学习](02_visuotactile_learning.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,80 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 融合应当感知各模态的可靠性，而不是简单拼接。RGB 提供纹理与语义；深度或 LiDAR 补充距离信息；触觉与力觉揭示局部接触；本体感觉提供运动学上下文；IMU 稳定运动估计。标定、时间戳误差、不一致的采样率以及模态缺失，其影响可能超过网络架构本身。因此，采用模态丢弃（modality dropout）进行训练并显式建模不确定性至关重要。
+
+## 专题内容
+
+### 感知力的三种方式
+
+RGB 和深度在[深度、立体视觉与 RGB-D](../02_robot_perception_foundations/03_depth_stereo_rgbd.md) 中讨论。接触信号不太为人熟悉，而且常被相互混淆。
+
+| 来源 | 测量内容 | 优点 | 盲区 |
+|---|---|---|---|
+| 关节力矩 | 每个关节的负载；减去动力学模型后得到外力 | 覆盖整条手臂；部分机械臂已内置 | 摩擦和模型误差；在奇异位形附近效果差 |
+| 腕部力/力矩传感器 | 法兰与工具之间的六轴合力旋量 | 直接且快速 | 手指之间的夹持力会相互抵消；接触位置未知 |
+| 指尖触觉 | 指垫上的接触分布 | 形状、剪切、滑移、内部抓取力 | 指垫以外的接触 |
+
+采用关节力矩感知时，外部力旋量由残差估计得到：
+
+```math
+\hat F_{ext} = (J^\top)^{+}\left(\tau_{meas} - M(q)\ddot q - C(q,\dot q)\dot q - g(q) - \tau_{fric}\right)
+```
+
+腕部传感器也需要类似的修正，以扣除安装在其外侧的所有部件的重量和加速度。
+
+质量差异很大。[UR5e 数据手册](https://www.universal-robots.com/media/1807465/ur5e_e-series_datasheets_web.pdf)列出的内置法兰传感器量程为 ±50 N，精密度为 ±3.5 N，准确度为 ±4 N。专用的 [ATI Nano17](https://www.ati-ia.com/products/ft/ft_models.aspx?id=Nano17) 在 12 N 标定下的分辨率为 1/320 N。前者可以检测碰撞，但无法调节 1 N 的轻触。
+
+### 时间对齐
+
+典型频率为：[Franka 关节数据](https://frankarobotics.github.io/docs/overview.html) 1 kHz，磁性皮肤 100-400 Hz，光学触觉传感器 25-60 Hz，相机 30 Hz，策略 5-20 Hz。两个计算可以说明其重要性：
+
+- 当手部速度为 0.5 m/s 时，图像与位姿之间 40 ms 的偏移就是 20 mm 的位置误差。
+- 当接触刚度为 10 N/mm、接近速度为 20 mm/s 时，在一个 100 ms 的策略步内，力会增加 20 N。
+
+[UMI](https://arxiv.org/abs/2402.10329) 直接测量了这一影响。同一个训练好的抛投策略，在做延迟匹配时 120 次试验成功 105 次（87.5%），不做时成功 69 次（57.5%）。由此可以得出以下良好做法：
+
+- 在传感器端打时间戳，不要在订阅端打；
+- 测量每一路数据流的延迟，并对齐到最慢的一路；
+- 传入一个高频力样本窗口，因为单个样本会产生混叠；
+- 在部署时复现相同的对齐方式。
+
+### 把非视觉信号转换为词元
+
+| 信号 | 常见编码方式 | 示例 |
+|---|---|---|
+| 关节或末端执行器状态 | 线性投影为一个词元 | [pi0](https://arxiv.org/abs/2410.24164) |
+| 关节或末端执行器状态 | 离散化并写成文本词元 | [pi0.5](https://arxiv.org/abs/2504.16054) |
+| 关节或末端执行器状态 | 用 MLP 和交叉注意力得到 16 个词元，数量与图像相同 | [HPT](https://arxiv.org/abs/2409.20537) |
+| 外部关节力矩 | 独立的力编码器，之后做交叉注意力 | [FACTR](https://arxiv.org/abs/2502.17432) |
+| 光学触觉图像 | 预训练视觉 Transformer，或标记点运动的 PCA | [Sparsh](https://arxiv.org/abs/2410.24090)、[RDP](https://arxiv.org/abs/2503.02881) |
+| 触觉单元阵列 | 利用正运动学转换为相机坐标系中的 3D 点 | [3D-ViTac](https://arxiv.org/abs/2410.24091) |
+| 接触音频 | 把梅尔频谱图当作图像处理 | [See, Hear, and Feel](https://arxiv.org/abs/2212.03858) |
+
+只变成一个词元的状态向量，要与数百个图像词元竞争。词元数量、输入尺度和学习率都会影响网络是否使用它。
+
+### 忽略触觉的策略
+
+*模态惰性*（modality laziness，[Du 等人，2023](https://arxiv.org/abs/2305.01233)）是指，一旦较容易的模态降低了损失，联合训练就不再从较难的模态中学习特征。*模态竞争*（modality competition，[Huang 等人，2022](https://arxiv.org/abs/2203.12221)）则是一项证明：联合训练的后期融合网络可能只学到部分模态。机器人数据会使问题加剧，因为在一次任务的大部分时间里力都接近零。
+
+- **FACTR，双臂搬箱任务中的恢复，未见过的物体**：仅视觉 4/30，视觉加关节力矩 16/30，输入相同但采用在训练早期模糊图像的课程学习 27/30。
+- **[Policy Consensus](https://arxiv.org/abs/2509.23468)，取出藏在袋中的记号笔**：仅 RGB 为 35%，RGB 与触觉拼接为 5%，用学习得到的权重组合独立策略为 65%。以简单方式加入触觉，效果还不如不加。
+
+### 依赖本体感觉的策略
+
+相反的捷径同样常见。关节状态与下一个动作高度相关，因此策略可以不看图像就重放一条轨迹。这是[因果混淆](https://arxiv.org/abs/1905.11979)的一个例子。
+
+- [Octo](https://arxiv.org/abs/2405.12213) 报告称，使用本体感觉训练的策略“总体上似乎更差”（seemed generally worse）。
+- [robomimic](https://arxiv.org/abs/2108.03298) 发现，加入末端执行器速度和关节信息使低维智能体的性能相对下降 49-88%。基于图像的智能体对此更为宽容。
+- [无状态策略](https://arxiv.org/abs/2509.18644)在桌面高度变化时从 0% 提高到 85%，在水平偏移时从 6% 提高到 64%。它们依赖相对末端执行器动作和两台广角腕部相机，因此该结果不适用于相机看不到目标的配置。
+
+### 默认选择与开放问题
+
+- 从夹爪开度和末端执行器位姿开始，使用相对动作，不使用关节速度。
+- 在训练中对图像做模糊、掩码或丢弃，使接触信号承担一部分损失。
+- 为接触信号提供独立的编码器和高于 20 Hz 的修正回路。
+- 在测试时跨任务交换该信号，以检查策略是否使用了它。
+
+大规模、多样化的数据集能否免除这些措施，目前尚无定论。多数证据来自单个实验室，每种条件只有 20-120 次试验。
 
 ## 核心技术思想
 
@@ -89,13 +163,14 @@
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | CLIP | 2021 | 视觉语言模型 | 提供开放词汇语义先验 |
-| GelSight | 2017 | 触觉传感器 | 获取高分辨率接触几何 |
-| ViViDex | 2023 | 视触觉策略 | 利用人类视频与触觉传感实现灵巧操作 |
+| GelSight | 2009 | 触觉传感器 | 获取高分辨率接触几何 |
+| 3D-ViTac | 2024 | 视触觉策略 | 在统一的 3D 表示中融合密集触觉与视觉，用于双臂操作 |
 | Grounding DINO | 2023 | 开放集检测器 | 将自由文本定位到图像中 |
 | DINOv3 | 2025 | 自监督主干网络 | 冻结的稠密特征可与专用模型相媲美 |
 | SAM 3 | 2025 | 概念分割 | 分割并跟踪文本或示例所指概念的全部实例 |
 | Semi-Global Matching | 2008 | 立体匹配 | 强大的经典稠密对应方法 |
 | RAFT-Stereo | 2021 | 学习式立体匹配 | 迭代式高精度视差估计 |
+| FoundationStereo | 2025 | 立体视觉基础模型 | 无需逐领域微调的零样本立体深度 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -103,9 +178,9 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| Touch and Go | 视触觉学习 | 检索与分类 | 配对真实场景中的视觉与触觉 |
+| Touch and Go | 视触觉学习 | 材质分类与触觉预测 | 配对真实场景中的视觉与触觉 |
 | Ego4D | 第一人称视频 | 任务特定指标 | 提供第一人称时序先验 |
-| ObjectFolder 2.0 | 多感官物体 | 识别与生成 | 对视觉、听觉与触觉建模 |
+| ObjectFolder 2.0 | 多感官物体 | 尺度、接触与形状误差 | 为 1,000 个虚拟物体建模视觉、听觉与触觉 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -138,9 +213,16 @@
 
 ## 延伸阅读
 
+- [FACTR: Force-Attending Curriculum Training for Contact-Rich Policy Learning, 2025](https://arxiv.org/abs/2502.17432)
+- [Multi-Modal Manipulation via Multi-Modal Policy Consensus, 2025](https://arxiv.org/abs/2509.23468)
+- [Do You Need Proprioceptive States in Visuomotor Policies?, 2025](https://arxiv.org/abs/2509.18644)
+- [Causal Confusion in Imitation Learning, NeurIPS 2019](https://arxiv.org/abs/1905.11979)
+- [On Uni-Modal Feature Learning in Supervised Multi-Modal Learning, ICML 2023](https://arxiv.org/abs/2305.01233)
+- [Universal Manipulation Interface, RSS 2024](https://arxiv.org/abs/2402.10329)
+- [Scaling Proprioceptive-Visual Learning with Heterogeneous Pre-trained Transformers, NeurIPS 2024](https://arxiv.org/abs/2409.20537)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

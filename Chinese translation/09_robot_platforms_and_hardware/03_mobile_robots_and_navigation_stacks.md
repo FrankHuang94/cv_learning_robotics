@@ -1,9 +1,9 @@
 # 移动机器人与导航栈
 
-> **英文原文：** [Mobile Robots and Navigation Stacks](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/03_mobile_robots_and_navigation_stacks.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估移动机器人与导航栈，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Mobile Robots and Navigation Stacks](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/03_mobile_robots_and_navigation_stacks.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估“移动机器人与导航栈”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [人形机器人平台](02_humanoid_platforms.md)、[传感器套件](04_sensor_suites.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,72 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 度量地图回答自由空间在哪里，拓扑地图编码连通性，语义地图支持任务查询。开放词汇地图将与语言对齐的特征附着到 3D 位置上，但相似度既不意味着可通行，也不意味着物体当前仍然存在。长期运行的机器人需要变化检测、遗忘策略、来源追溯（provenance），并需要将情景记忆与语义记忆区分开来。
+
+## 专题内容
+
+### 平台类别
+
+| 类别 | 运动模型 | 适用场合 | 常见问题 |
+|---|---|---|---|
+| 差速驱动 | 前进与转向；可原地旋转 | 室内研究、仓库 | 不能横移；脚轮和车轮打滑 |
+| 全向 | 任意平面速度 | 狭窄房间内的移动操作 | 滚子小，过门槛能力差，里程计易受打滑影响 |
+| 阿克曼 | 类似汽车，有最小转弯半径 | 户外和道路车辆 | 需要考虑曲率的规划器 |
+| 滑移转向或履带 | 靠打滑转弯 | 野外作业、废墟 | 轮式里程计从原理上就不可靠 |
+| 足式 | 离散落脚点 | 楼梯、崎岖地形 | 能耗、振动、跌倒 |
+
+### 示例平台
+
+厂商文档，核对日期 2026-12-29（“n/p”：该处未公布）：
+
+| 机器人 | 质量、负载 | 速度、续航 | 备注 |
+|---|---|---|---|
+| TurtleBot 4 | 3.9 kg，9 kg | 安全模式下 0.31 m/s，n/p | 2D RPLIDAR A1、OAK-D-Pro、Raspberry Pi 4、ROS 2 |
+| Clearpath Jackal | 17 kg，20 kg | 2.0 m/s，4 h | 户外滑移转向 |
+| Clearpath Husky A300 | 80 kg，100 kg | 2.0 m/s，8 h | 户外，IP54 |
+| Hello Robot Stretch 4 | 46 kg，全伸展时 2.5 kg | n/p，轻负荷 8 h | 全向底盘加可伸缩机械臂 |
+| Boston Dynamics Spot | 32.5 kg，14 kg | 1.6 m/s，90 min | 五对立体相机，4 m 感知距离 |
+| Unitree Go2 | 约 15 kg，约 8 kg | 视版本最高 3.7 m/s 或更高，2 到 4 h | 360 × 96 度 LiDAR |
+
+### ROS 2 软件栈
+
+**先理清坐标系。** 约定为 `map -> odom -> base_link`。里程计（车轮、IMU、视觉或 LiDAR 里程计）发布 `odom -> base_link`，它必须平滑，但可以漂移。定位发布 `map -> odom`，它没有漂移，但可以跳变。控制器在 `odom` 中工作，全局目标位于 `map` 中。混淆两者是最常见的集成错误。
+
+**Nav2**（ROS 2 导航框架）是由行为树调用的一组服务器：
+
+- **建图与定位：** SLAM Toolbox 构建 2D 位姿图地图；AMCL 是在已存地图中定位的粒子滤波器。
+- **代价地图：** 包含静态地图层、障碍物层、3D 体素层和膨胀层。另有去噪层和带衰减的体素层，可减轻虚假障碍。
+- **全局规划器：** NavFn（A* 或 Dijkstra）把机器人视为圆盘。Smac Hybrid-A* 和状态格规划器考虑转弯半径和外形轮廓。
+- **控制器：** Regulated Pure Pursuit 以简单方式跟随路径，并在狭窄处减速。DWB 对采样速度打分。MPPI 每周期采样 1000 到 2000 条轨迹，并用一组代价函数评估；其文档称在第四代 Core i5 上超过 50 Hz。
+- **恢复行为：** 清除代价地图、原地旋转、后退、等待。
+- **碰撞监视器：** 独立于规划器的节点，直接根据原始传感器数据让机器人减速或停止。应始终开启。
+
+截至 2026 年 12 月，受支持的 ROS 2 长期版本为 Humble（至 2027 年 5 月）、Jazzy 和 Lyrical（至 2031 年 5 月）。Kilted 于本月终止支持。
+
+一项有用的检查是制动距离
+
+```math
+d_{\mathrm{stop}} = v\,t_{\mathrm{lat}} + \frac{v^2}{2a}.
+```
+
+在 2 m/s、总延迟 0.3 s、制动减速度 1.5 m/s² 的条件下，机器人需要 1.9 m。传感器量程减去这一距离就是留给检测的余量。速度上限由此决定，而不取决于电机。
+
+### LiDAR 还是视觉
+
+- **LiDAR** 在任何光照下都能直接测距。Livox Mid-360 覆盖 360 × 59 度，每秒 200000 点，对 10% 反射率目标可达 40 m，重 265 g。FAST-LIO2 报告的里程计与建图频率最高 100 Hz。弱点是玻璃、镜面、黑色表面、雨和缺乏特征的走廊。2D 扫描仪只能看到一个平面，会漏掉桌面、叉车货叉和敞开的楼梯。
+- **相机**以低成本提供语义、地面标线、门把手和标识。立体深度随距离平方退化，在空白墙面上也会失效。nvblox 等 GPU 建图方法把深度图转换为供 Nav2 使用的距离场，Nav2 文档也给出了无 LiDAR 的配置。
+- **默认选择：** LiDAR 用于定位和安全，相机用于语义以及 LiDAR 漏检的障碍。当成本、重量或外观很重要且速度较低时，纯相机方案是合理的。面向人员的认证安全功能通常依赖安全等级的激光扫描仪。
+
+### 足式平台
+
+训练好的行走策略通常接受速度指令，因此 Nav2 可以像驱动全向底盘一样驱动四足机器人。有三点不同。机身会俯仰和抖动，因此扫描需要运动补偿。可通行性取决于高度，因此用高程图取代 2D 代价地图。策略必须能应对错误的地图：Miki 等（Science Robotics，2022）训练的 ANYmal 控制器在雪或草欺骗深度传感器时退回依靠触觉。
+
+### 学习式导航
+
+ViNT 和 NoMaD 仅凭相机输入就能驱动多种机器人前往图像目标，并用图像拓扑图代替度量地图。它们处理外观和社交线索的能力优于代价地图，但缺乏间距保证，因此目前的做法是在下层保留几何安全层。参见[面向移动导航的感知](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md)。
+
+### 需要在现场测试的失效情形
+
+玻璃门、悬空边缘、下行楼梯、重复的长走廊、遮挡已建图墙面的人群、潮湿或多尘的地面、电梯，以及昼夜光照变化。在调参之前，先为每种情形录制一个数据包。
 
 ## 核心技术思想
 
@@ -141,9 +207,17 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 延伸阅读
 
+- [Nav2 documentation](https://docs.nav2.org/rolling/)
+- [Robot Operating System 2: Design, architecture, and uses in the wild, Science Robotics 2022](https://doi.org/10.1126/scirobotics.abm6074)
+- [FAST-LIO2: Fast Direct LiDAR-inertial Odometry, 2021](https://arxiv.org/abs/2107.06829)
+- [nvblox: GPU-Accelerated Incremental Signed Distance Field Mapping, ICRA 2024](https://arxiv.org/abs/2311.00626)
+- [Learning robust perceptive locomotion for quadrupedal robots in the wild, Science Robotics 2022](https://arxiv.org/abs/2201.08117)
+- [Elevation Mapping for Locomotion and Navigation using GPU, 2022](https://arxiv.org/abs/2204.12876)
+- [ViNT: A Foundation Model for Visual Navigation, CoRL 2023](https://arxiv.org/abs/2306.14846)
+- [NoMaD: Goal Masked Diffusion Policies for Navigation and Exploration, 2023](https://arxiv.org/abs/2310.07896)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

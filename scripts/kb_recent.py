@@ -1215,7 +1215,7 @@ The historical significance of 2024–2026 is the shift from single demonstratio
   - [DualVLN](https://arxiv.org/abs/2512.08186) (ICLR 2026) pairs a slow waypoint planner with a fast diffusion policy.
   - [Alpamayo 2 Edge for Robotics](https://huggingface.co/nvidia/Alpamayo2-Edge-Robotics) (NVIDIA, December 2026) reports 73.1% success on R2R-CE in simulation with 2.6B parameters.
 - **An independent field test.** [A study of five navigation models](https://arxiv.org/abs/2603.25937) on two robots in five environments found frequent collisions, confusion between similar places, and failures under blur and sun glare.
-- **New benchmarks.** [SidewalkBench](https://arxiv.org/abs/2606.16953) (CoRL 2026) tests nine models outdoors and names pedestrians and long routes as the main bottlenecks. [NavVerse](https://arxiv.org/abs/2607.19695) runs 10,000 episodes from indoors to outdoors.
+- **New benchmarks.** [SidewalkBench](https://arxiv.org/abs/2606.16953) (CoRL 2026) tests nine models in simulated outdoor scenes and names pedestrians and long routes as the main bottlenecks. [NavVerse](https://arxiv.org/abs/2607.19695) runs 10,000 episodes from indoors to outdoors.
 """,
     "03_core_robotics_cv_problems/10_failure_modes_in_robot_perception": """
 - **Navigation models in the field.** [Five published navigation models](https://arxiv.org/abs/2603.25937) collided often on real robots, confused similar places, and degraded under motion blur and sun glare.

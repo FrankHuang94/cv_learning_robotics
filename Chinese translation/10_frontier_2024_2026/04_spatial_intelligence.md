@@ -1,9 +1,9 @@
 # 空间智能
 
-> **英文原文：** [Spatial Intelligence](../../robotics-cv-knowledge-base/10_frontier_2024_2026/04_spatial_intelligence.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 前沿
-> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估空间智能，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Spatial Intelligence](../../robotics-cv-knowledge-base/10_frontier_2024_2026/04_spatial_intelligence.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 前沿  
+> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估“空间智能”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [2026 年当前前沿](03_2026_current_frontier.md)、[世界模型与 VLA 之争](05_world_model_vs_vla.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -102,6 +102,14 @@
 
 **意义所在。** 这些进展共同使上文所述“在机器人坐标系中给出空间答案”这一要求得以大规模检验。然而，基准仍很少通过实际执行的动作来验证空间答案。
 
+**更新：2026 年 10 月至 12 月**
+
+- **[Molmo 3](https://allenai.org/blog/molmo3)**（Ai2，2026 年 12 月）是一个开放的视觉语言模型，在指点能力之外新增了度量深度、表面法线、多视图对应和 3D 边界框。
+- **[World Labs 的 Atlas](https://arxiv.org/abs/2612.12474)**（2026 年 12 月）把重建与生成视为同一个视图合成问题。World Labs 现已并入 AMD。
+- **干扰物仍会破坏空间接地。** 在 [MolmoSpaces-CommonSense](https://arxiv.org/abs/2610.41377) 中，随着干扰物增多，成功率下降一半以上；在杂乱场景中，策略有 30% 的时候会拿错物体。
+
+**来源：** [Gemini Robotics 1.5 technical report](https://arxiv.org/abs/2510.03342) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/) · [Cosmos Reason 2 (NVIDIA)](https://huggingface.co/blog/nvidia/nvidia-cosmos-reason-2-brings-advanced-reasoning) · [MolmoAct](https://arxiv.org/abs/2508.07917) · [VGGT](https://arxiv.org/abs/2503.11651) · [D4RT](https://arxiv.org/abs/2512.08924)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -111,11 +119,12 @@
 | Gemini Robotics | 2025 | VLA | 将多模态模型扩展到灵巧的物理动作 |
 | Helix | 2025 | 人形机器人 VLA | 展示了异步的语义推理与 200 Hz 控制 |
 | pi0.5 | 2025 | VLA | 借助异构联合训练面向未见家庭环境的泛化 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
 | V-JEPA 2 | 2025 | 隐空间世界模型 | 支持动作条件规划的自监督视频模型 |
 | Helix 02 | 2026 | 人形机器人 VLA | 在 200 Hz 策略之下新增 1 kHz 的学习型全身控制器 |
 | Cosmos 3 | 2026 | 世界基础模型 | 统一物理推理、视频生成与动作生成的开放模型 |
+| GR00T 2 | 2026 | 世界动作模型 | 在夹爪、灵巧手与人形机器人上联合预测未来视频与动作 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -128,6 +137,7 @@
 | BEHAVIOR-1K | 家庭活动 | 任务与谓词成功率 | 推动评测转向长时程物理状态变化 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
+| VSI-Bench | 视频空间推理 | 问答准确率 | 基于视频的 5,000 多个关于布局、距离与尺寸的问题 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -168,10 +178,12 @@
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

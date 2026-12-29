@@ -1,8 +1,8 @@
 # Multimodal and Foundation Models
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. Multimodal and Foundation Models must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning.  
 > **Related Sections:** [Deep Robot Perception](04_deep_robot_perception.md), [Embodied AI 2024-2026](06_embodied_ai_2024_2026.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,66 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For multimodal and foundation models, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Three imports, 2021 to 2023
+
+Robotics imported three things from outside: visual encoders pretrained without robot labels, image-text alignment, and language models. They arrived as separate modules and by mid-2023 had merged into one network.
+
+CLIP (February 2021) supplied the alignment. An image encoder and a text encoder are trained on 400 million pairs so that matching embeddings $`u_i,v_i`$ score higher than mismatched ones:
+
+```math
+\mathcal L=-\frac{1}{2N}\sum_{i=1}^{N}\left[\log\frac{e^{u_i^{\top}v_i/\tau}}{\sum_{j}e^{u_i^{\top}v_j/\tau}}+\log\frac{e^{u_i^{\top}v_i/\tau}}{\sum_{j}e^{u_j^{\top}v_i/\tau}}\right].
+```
+
+It reached 76.2% zero-shot accuracy on ImageNet, equal to the original supervised ResNet-50. For a robot, the class list became a text string. The loss compares whole images with whole captions, so nothing in it asks for position, count or spatial relation. That gap explains most of the later design.
+
+### How CLIP features entered robot policies
+
+| Route | Example | What the robot gains | Limit |
+|---|---|---|---|
+| Frozen visual backbone | EmbCLIP (2021) | A frozen CLIP ResNet-50 and a small recurrent policy topped the RoboTHOR object-navigation board by 20 points | Tested in simulation |
+| Semantic stream beside a spatial stream | CLIPort (2021) | CLIP says what, a Transporter network says where; nine real tasks from 179 image-action pairs | Planar pick and place |
+| Text encoder only | PerAct (2022) | Language goal for a voxel policy; seven real tasks from 53 demonstrations | Vision still learned from scratch |
+| Open-vocabulary detector as interface | MOO (2023) | OWL-ViT marks the named object, and the policy sees a mask | Limited to a few skill templates |
+| Features stored in a map | VLMaps, CLIP-Fields (2022) | Search a building by text query | Static map; similarity gives no grasp |
+| Trainable encoder inside a VLA | OpenVLA (2024) | SigLIP for semantics, DINOv2 for spatial detail | Trained on 970,000 robot demonstrations |
+
+The two-encoder choice in OpenVLA is CLIPort's what-and-where split again. OK-Robot (January 2024) shows how far the modular route goes without training: 58.5% success at pick-and-drop in ten real homes, rising to 82.4% when clutter was removed. Its authors conclude that details of integration dominated the result.
+
+### Does visual pretraining help control?
+
+This was argued hard, and the evidence is mixed.
+
+- **For.** R3M (2022), pretrained on Ego4D human video and frozen, improved success over training from scratch by more than 20% across 12 simulated tasks and beat CLIP features by more than 10%.
+- **Against.** Hansen and colleagues (2022) found a small convolutional network with data augmentation competitive with frozen R3M and its peers. VC-1 (2023) tested 17 tasks and found no representation universally best.
+- **Why.** Dasari and colleagues (2023) found on real robots that ImageNet, Kinetics and human-hand video beat Ego4D and RoboNet, about 40% against 30% success, and that the image distribution of the pretraining set matters more than its size. Burns and colleagues (2023) found that a vision transformer's segmentation ability predicts robustness better than ImageNet accuracy.
+
+One result now looks settled for large policies: do not freeze. In OpenVLA's fine-tuning study, freezing the vision encoder gave 47.0% success against 69.7% for full fine-tuning.
+
+### Language models as planners
+
+SayCan (April 2022) combined two scores for each skill $`\pi`$ with text label $`\ell_\pi`$, given instruction $`i`$ and state $`s`$:
+
+```math
+\pi^{*}=\arg\max_{\pi}\;p(c_\pi\mid s,\ell_\pi)\;p(\ell_\pi\mid i).
+```
+
+The language model rates usefulness and a learned value function rates feasibility. It planned correctly on 84% of 101 instructions and executed 74%. Code as Policies (2022) let the model write programs that call perception and control functions. VoxPoser (2023) had it compose 3D value maps for a motion planner. All three depended on a fixed skill library or perception API, and the planner learned of a physical failure only if someone built that feedback. Inner Monologue (2022) was the attempt to add it.
+
+### Convergence on one network
+
+RT-1 (December 2022) kept the parts separate inside one model: an ImageNet-pretrained EfficientNet, modulated by a sentence embedding, feeding a transformer. It had 35 million parameters, ran at 3 Hz, and learned from about 130,000 episodes gathered by 13 robots over 17 months. RT-2 (July 2023) wrote actions as text tokens, 256 bins per dimension, and co-trained a vision-language model on web data and robot data. It roughly doubled generalization over RT-1 and MOO. Its largest version, 55 billion parameters, ran at 1 to 3 Hz from the cloud. That rate set the agenda for the next phase, described in [Embodied AI 2024-2026](06_embodied_ai_2024_2026.md).
+
+### What failed
+
+- **Similarity as understanding.** Yuksekgonul and colleagues (2022) showed that contrastive models often ignore word order and relations, behaving like bags of words. "The cup left of the plate" and its reverse can score alike.
+- **Frozen maps of features.** They go stale when objects move, and thresholds on similarity need tuning per building.
+- **Text as the only interface.** Force, timing and exact contact location do not pass well through a sentence.
+
+### What survives
+
+CLIP-family encoders remain the vision front end of many VLAs; OpenVLA and π0 both use SigLIP. Open-vocabulary detection and promptable segmentation (Segment Anything, 2023) are the default way to name an object for a classical planner. High-level planning by a language model over a learned low-level policy is standard in long tasks, with the skill library replaced by a language-conditioned policy.
 
 ## Core Technical Ideas
 
@@ -160,7 +219,7 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| KITTI | autonomous driving perception | ATE, AP | Standardized real mobile perception |
+| KITTI | autonomous driving perception | relative pose error, AP | Standardized real mobile perception |
 | NYU Depth V2 | indoor RGB-D | depth error, mIoU | Supported indoor geometry and semantics |
 | ImageNet | visual pretraining | top-1 | Supplied transferable visual features, though not embodied supervision |
 
@@ -195,9 +254,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Radford et al., Learning Transferable Visual Models From Natural Language Supervision (CLIP), 2021](https://arxiv.org/abs/2103.00020)
+- [Shridhar et al., CLIPort: What and Where Pathways for Robotic Manipulation, CoRL 2021](https://arxiv.org/abs/2109.12098)
+- [Khandelwal et al., Simple but Effective: CLIP Embeddings for Embodied AI, CVPR 2022](https://arxiv.org/abs/2111.09888)
+- [Ahn et al., Do As I Can, Not As I Say: Grounding Language in Robotic Affordances (SayCan), 2022](https://arxiv.org/abs/2204.01691)
+- [Majumdar et al., Where Are We in the Search for an Artificial Visual Cortex for Embodied Intelligence? (VC-1), 2023](https://arxiv.org/abs/2303.18240)
+- [Dasari et al., An Unbiased Look at Datasets for Visuo-Motor Pre-Training, CoRL 2023](https://arxiv.org/abs/2310.09289)
+- [RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control, 2023](https://arxiv.org/abs/2307.15818)
+- [Liu et al., OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

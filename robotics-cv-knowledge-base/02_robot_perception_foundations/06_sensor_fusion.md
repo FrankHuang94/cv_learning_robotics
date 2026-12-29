@@ -1,8 +1,8 @@
 # Sensor Fusion
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Sensor Fusion must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Sensor Fusion must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [State Estimation and Uncertainty](05_state_estimation_and_uncertainty.md), [Real Time Constraints](07_real_time_constraints.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,87 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Fusion should be reliability-aware rather than simple concatenation. RGB contributes texture and semantics; depth or LiDAR adds range; tactile and force reveal local contact; proprioception supplies kinematic context; IMU stabilizes motion estimation. Calibration, timestamp error, unequal sampling rates, and missing modalities can dominate network architecture. Training with modality dropout and explicit uncertainty is therefore essential.
+
+## Topic Notes
+
+### Loose and tight coupling
+
+**Loosely coupled** fusion lets each sensor produce its own estimate, for example a pose from visual odometry and a pose from wheel odometry, and combines the results. It is modular, easy to debug and can absorb a closed vendor module. It throws away information: a camera that sees only three features cannot compute a pose and contributes nothing.
+
+**Tightly coupled** fusion puts raw measurements (feature pixels, LiDAR points, IMU rates) into one estimator with a shared state. Three features then still constrain the state. Biases are estimated from all sensors together, and robustness in weak scenes improves. The price is calibration, timing and code complexity. Tight coupling is the standard for visual-inertial and LiDAR-inertial odometry; loose coupling remains sensible for adding GNSS, wheel odometry or a second complete system.
+
+Loose coupling has one classic mistake: treating two estimates as independent when both used the same IMU. The fused covariance becomes too small. If the correlation is unknown, covariance intersection gives a safe result for a weight $`0\le w\le 1`$:
+
+```math
+P^{-1}=wP_a^{-1}+(1-w)P_b^{-1},\qquad
+\hat x=P\left(wP_a^{-1}\hat x_a+(1-w)P_b^{-1}\hat x_b\right).
+```
+
+### Time synchronisation
+
+At 60 degrees per second, a 5 ms error rotates a point 3 m away by 16 mm. Timing is often a larger error than sensor noise.
+
+| Method | Typical accuracy | Notes |
+|---|---|---|
+| Arrival time on the host | Milliseconds, with jitter from USB and scheduling | Avoid for fusion |
+| NTP on a local network | A few hundred microseconds | Aligns computer clocks only |
+| PTP (IEEE 1588) | Sub-microsecond with hardware timestamps | Standard for LiDAR and Ethernet cameras |
+| Hardware trigger line | Microseconds | Best for cameras with an IMU |
+| Estimated offset | About a millisecond or better | Needs motion, assumes a stable offset |
+
+Three rules avoid most trouble:
+
+- **Timestamp the middle of the exposure.** Auto-exposure changes the capture time from frame to frame. [VersaVIS](https://arxiv.org/abs/1912.02469) is an open design that triggers cameras, compensates for exposure and reaches sub-millisecond accuracy.
+- **Synchronised clocks do not mean simultaneous capture.** Two PTP cameras can still expose 15 ms apart. Trigger them together or interpolate.
+- **Undistort LiDAR scans.** A 10 Hz scan spreads points over 100 ms. At 1 m/s the scan is smeared by 10 cm unless each point is moved to a common time with IMU motion.
+
+[Qin and Shen](https://arxiv.org/abs/1808.00692) show the cost of neglect. With a 30 ms offset on EuRoC sequence MH_03, the error of OKVIS, which does not estimate the offset, rose from 0.28 m (at 5 ms) to 2.8 m, while online estimation kept it at 0.19 m.
+
+### Extrinsics
+
+Each sensor pair needs a transform with its own uncertainty. Calibrate offline, then keep small extrinsic corrections in the state when motion makes them observable. Freeze them on a robot that drives on flat ground at constant speed, because the data cannot separate extrinsic error from motion, and the estimate wanders. Methods are in [Camera Models Calibration](02_camera_models_calibration.md).
+
+### Visual-inertial fusion
+
+Camera and IMU fail differently. The IMU survives blur, darkness and textureless walls for a second or so and gives gravity and scale. The camera removes IMU drift. Reference designs:
+
+- [OpenVINS](https://docs.openvins.com/): a filter (MSCKF) that marginalises features and keeps computation low.
+- [VINS-Mono](https://arxiv.org/abs/1708.03852): sliding-window optimisation with one camera, plus loop closure in four degrees of freedom.
+- [ORB-SLAM3](https://arxiv.org/abs/2007.11898): full map reuse; its authors report 3.6 cm average error for stereo-inertial on EuRoC drone sequences.
+
+Expect trouble at start-up without motion, on elevators and vehicles (the IMU feels motion the camera does not see), and when a moving object fills the view.
+
+### LiDAR-inertial fusion
+
+The IMU predicts motion within a scan, and scan points then correct the state. [LIO-SAM](https://arxiv.org/abs/2007.00258) uses a factor graph, which makes GPS and loop closures easy to add. [FAST-LIO2](https://arxiv.org/abs/2107.06829) registers raw points to the map in an iterated Kalman filter and reports up to 100 Hz and rotation rates up to 1000 degrees per second. Long corridors and tunnels leave motion along the axis unconstrained. The fix is to detect small eigenvalues of the registration Hessian and to rely on other sensors in those directions. [FAST-LIVO2](https://arxiv.org/abs/2408.14035) adds a camera to the same filter, which helps where geometry is flat but textured.
+
+### Learned fusion
+
+Networks fuse features in a shared space. [BEVFusion](https://arxiv.org/abs/2205.13542) lifts camera features into the bird's-eye view of the LiDAR. In manipulation, [See, Hear, and Feel](https://arxiv.org/abs/2212.03858) fuses vision, audio and touch with attention for packing and pouring. A third pattern keeps the filter and learns one measurement: [TLIO](https://arxiv.org/abs/2007.01867) regresses displacement and its covariance from IMU data and feeds both to an EKF.
+
+More inputs do not guarantee better results:
+
+- [Wang et al. (CVPR 2020)](https://arxiv.org/abs/1905.12681) found the best single-modality network beating the jointly trained multimodal one, because modalities overfit at different speeds.
+- [Yu et al.](https://arxiv.org/abs/2205.14951) found that most camera-LiDAR detectors fail when the LiDAR input is disrupted, since they lean on it.
+- [Zhao et al. (2025)](https://arxiv.org/abs/2509.18644) removed proprioceptive state from visuomotor policies and reported success under changed table height rising from 0% to 85%. The state input had let policies memorise trajectories. Their setup used relative actions and wide-angle wrist cameras, so the result should not be read as a general rule.
+
+Test for this directly: drop, freeze and delay each modality in turn and record task success.
+
+### Gating by reliability
+
+Before using a measurement, compare its innovation with what the filter expects:
+
+```math
+\nu^{\top}S^{-1}\nu\le\chi^2_{m,0.95}.
+```
+
+The threshold is 5.99 for a 2D pixel measurement and 7.81 for a 3D point. A robust loss such as Huber or Cauchy softens the cut. Add physical checks the filter cannot see: image blur, exposure saturation, number of valid depth pixels, LiDAR point count and time since the last message.
+
+One hazard deserves a rule. If the filter is wrong and overconfident, it rejects every correct measurement and drifts away. Count consecutive rejections, inflate the covariance after a set number, and re-initialise if that fails.
+
+### Defaults
+
+Start with a hardware-triggered stereo camera and IMU for indoor or flying robots, and LiDAR with IMU and wheel odometry for ground robots. Use PTP on Ethernet, a published open-source tightly coupled estimator, and a watchdog that reports which sensor the current estimate depends on.
 
 ## Core Technical Ideas
 
@@ -199,9 +280,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [VINS-Mono, 2017](https://arxiv.org/abs/1708.03852)
+- [OpenVINS documentation](https://docs.openvins.com/)
+- [FAST-LIO2: Fast Direct LiDAR-inertial Odometry, 2021](https://arxiv.org/abs/2107.06829)
+- [LIO-SAM, IROS 2020](https://arxiv.org/abs/2007.00258)
+- [VersaVIS: synchronised multi-camera visual-inertial sensor suite, Sensors 2020](https://arxiv.org/abs/1912.02469)
+- [IEEE 1588-2019 Precision Clock Synchronization Protocol](https://standards.ieee.org/ieee/1588/6825/)
+- [What Makes Training Multi-Modal Classification Networks Hard?, CVPR 2020](https://arxiv.org/abs/1905.12681)
+- [See, Hear, and Feel: Smart Sensory Fusion for Robotic Manipulation, CoRL 2022](https://arxiv.org/abs/2212.03858)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

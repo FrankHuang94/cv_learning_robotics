@@ -1,9 +1,9 @@
 # 语言条件控制
 
-> **英文原文：** [Language Conditioned Control](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/09_language_conditioned_control.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估语言条件控制，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Language Conditioned Control](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/09_language_conditioned_control.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“语言条件控制”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [泛化的层级](08_levels_of_generalization.md)、[具身形态扩展问题](10_embodiment_scaling_questions.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,63 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就语言条件控制而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+语言条件策略 $`\pi(a\mid o,\ell)`$ 在指令改变时，必须对同一张图像作出不同反应。许多训练好的策略做不到这一点。本节说明语言如何进入网络、为什么会被忽略、如何检测这种情况，以及哪些接口能让语言真正有用。
+
+### 语言如何进入网络
+
+| 机制 | 工作方式 | 使用者 | 主要特性 |
+|---|---|---|---|
+| FiLM | 指令嵌入对视觉特征通道做缩放和平移 | BC-Z、RT-1、OpenVLA-OFT+ | 成本低；策略看到视觉特征之前，特征已依赖于指令 |
+| 交叉注意力 | 动作词元查询文本词元 | RDT-1B、GR00T N1 | 能处理长文本；图像词元可能将其挤占 |
+| 联合词元序列 | 文本和图像词元共用一个 Transformer | RT-2、Octo、OpenVLA、π0 | 继承 VLM 的知识；不保证会关注文本 |
+| 目标图像或指定像素 | 先由另一个模型完成语言接地 | Octo 的目标图像、Steerable Policies | 精确；需要一个接地阶段 |
+
+FiLM 对特征图 $`F`$ 计算 $`\gamma(\ell)\odot F+\beta(\ell)`$。RDT-1B 在各层之间交替使用图像和文本交叉注意力，因为在每一层同时注入两者会让数量多得多的图像词元盖过文本。
+
+### 策略忽略语言的证据
+
+- **空白指令。** 在 [LIBERO-Plus](https://arxiv.org/abs/2510.13626)（2025）中，去掉指令后，OpenVLA-OFT 在物体任务套件上的表现几乎不变。
+- **无意义指令。** 在 [LIBERO-PRO](https://arxiv.org/abs/2510.03827)（2025）中，把指令替换为随机字符后，轨迹几乎没有变化。
+- **反事实指令。** LIBERO-CF（CoRL 2026）保持场景不变，要求执行另一个可行的任务。OpenVLA-OFT 接近所要求物体的比例为 4.7%，执行原训练任务的比例为 78.6%。π0.5 在各基线中最好，接地率 30.8%，成功率 13.2%。
+- **真实机器人。** 没有 FiLM 的 [OpenVLA-OFT](https://arxiv.org/abs/2502.19645) 在两个 ALOHA 任务中遵循指令的比例为 33%，与在选项中随机选择的结果相同。加入 FiLM 后，它在所有被测系统中接地能力最好。
+
+原因在于数据。如果每一张抽屉关闭的训练图像都与“打开抽屉”配对，仅凭图像就能预测动作，梯度下降也就没有理由使用 $`\ell`$。CAST 称之为后验坍塌。标准的 LIBERO 分数很少能暴露这一问题，因为在大多数套件中，每种场景布局只对应一个任务。LIBERO-Goal 是例外，它在一个场景中安排了十个目标，仅用视觉的得分在那里也更低。
+
+### 如何测试
+
+固定场景，运行 $`M`$ 条全部可行的指令。分别记录两个数字：
+
+- **接地率**，即机器人接近指令中所指物体或位置的试验比例；
+- **成功率**，即它还完成了任务的试验比例。
+
+把接地率与随机水平 $`1/M`$ 比较，并加入空白指令对照。接地率高而成功率低的策略存在运动方面的问题。在训练指令上成功率高、而接地率处于随机水平的策略存在语言方面的问题。四条指令各做十次试验，已足以区分 25% 和 80%。
+
+### 改进方法，从最便宜到最昂贵
+
+1. **重新标注已有数据。** CAST 询问 VLM 在给定状态下还可以适用什么指令，并附上匹配的原子动作。与未重新标注的同一 VLA 相比，它使成功率翻倍，且不需要新的机器人数据。
+2. **在推理时加强条件作用。** Counterfactual Action Guidance 运行一个不含语言的分支，并放大两个动作预测之间的差异。在 LIBERO-CF 上，它在不训练的情况下使 π0.5 的接地率提高 9.7 个百分点，配合单独的视觉-动作模型则提高 15.5 个百分点。
+3. **改变架构。** 如上文所述，加入 FiLM 或交替注入条件。
+4. **在每个场景中采集多个任务。** BridgeData V2 有意这样做。这是最可靠的方法，因为它从源头消除了捷径。
+
+### 分层接口
+
+长指令通常会被拆分。高层模型读取用户请求和图像，输出一条短指令；低层策略执行它。设计上的选择在于指令的粒度：
+
+- **技能**（“拿起海绵”）。[SayCan](https://arxiv.org/abs/2204.01691)（2022）从固定的技能列表中选择。Hi Robot（2025）用 VLM 生成这些指令，并对“别动它”之类的插话作出反应。
+- **语言动作**（“把手臂向前移动”）。RT-H 把它们作为中间步骤来预测。它在多样任务上比 RT-2 高 15%，因为不相似的任务共享同样的小动作。
+- **混合层级。** Steerable Policies（2026）接受子任务、动作和像素坐标，因此高层模型可以选择低层策略最擅长处理的层级。
+
+更细的指令泛化更好，也更容易纠正，但需要更频繁地调用高层模型。
+
+### 纠正
+
+口头纠正的成本远低于遥操作纠正。YAY Robot 报告，在长时程双臂任务上，由人给出实时口头纠正时成功率从 15% 提高到 50%；用这些纠正微调高层策略后，无需人参与也能达到 45%。用语言动作纠正微调的 RT-H，比用遥操作干预微调的 RT-2 高 50%。这只有在低层策略已经服从细小指令时才有效，因此要先通过接地测试。
+
+### 默认选择
+
+从预训练的 VLA 开始，在每个场景中至少采集两个可行任务，把接地率与成功率分开记录，并在单条指令能被可靠遵循之后再加入 VLM 规划器。如何划分测试条件见[泛化的层级](08_levels_of_generalization.md)。
 
 ## 核心技术思想
 
@@ -111,13 +167,21 @@ p(a\mid o,\ell)=\sum_g p(a\mid o,g)\,p(g\mid o,\ell),
 语言越来越多地被用作中间控制通道，而不仅仅是任务规格说明。
 
 - **Gemini Robotics-ER 1.5、1.6 和 2**
-  - 它们能分解指令、调用工具、跟踪进度并协调多台机器人。
+  - 它们能分解指令、调用工具并跟踪进度；ER 2（2026 年 7 月）新增了多机器人协作。
   - 它们将自然语言步骤交给 VLA 执行。
   - ER 1.6（2026 年 4 月）新增了与 Boston Dynamics 合作开发的仪表与仪器读数能力。
 - **π0.7（2026 年 4 月）** 接受混合提示：子任务文本、关于期望速度与质量的元数据，以及子目标图像。“如何去做”由此可以在测试时调控。
 - **Physical Intelligence 的 MEM** 将过去事件写成文本摘要，作为长时程记忆。
 
 这些设计使语言成为推理与控制之间可记录、可审计的接口。然而，它们也继承了语言模型的失效模式，例如自信但错误的进度报告，以及看似合理却无法执行的计划。因此，验证应包括基于实际观测的成功检测，而不能只依赖模型自身的叙述。
+
+**更新：2026 年 10 月至 12 月**
+
+- **语言模型直接充当控制器。** [GPT-6 Astra](https://arxiv.org/abs/2609.24170) 直接输出末端执行器目标。由于出现不安全动作，作者中止了真机测试。
+- **场景几何比提示方式更重要。** 一项受控研究发现，一个提供场景几何的小型接口就把这类智能体的 RoboDojo 得分[从 29.7 提高到 50.3](https://arxiv.org/abs/2611.16009)。
+- **经过训练的策略仍会忽略指令。** [反事实指令测试](https://arxiv.org/abs/2602.17659)（CoRL 2026 spotlight）表明 VLA 会走视觉捷径。另一项研究发现，六个 VLA [仍伸向训练时的位置，尽管其注意力跟踪到了被移动的物体](https://arxiv.org/abs/2611.32206)。
+
+**来源：** [Gemini Robotics 1.5 technical report](https://arxiv.org/abs/2510.03342) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/) · [Gemini Robotics ER 2](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-robotics-er-2/) · [π0.7](https://arxiv.org/abs/2604.15483) · [MEM](https://arxiv.org/abs/2603.03596)
 
 ## 关键系统/方法/论文
 
@@ -129,10 +193,12 @@ p(a\mid o,\ell)=\sum_g p(a\mid o,g)\,p(g\mid o,\ell),
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -144,6 +210,7 @@ p(a\mid o,\ell)=\sum_g p(a\mid o,g)\,p(g\mid o,\ell),
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -176,6 +243,13 @@ p(a\mid o,\ell)=\sum_g p(a\mid o,g)\,p(g\mid o,\ell),
 
 ## 延伸阅读
 
+- [FiLM: Visual Reasoning with a General Conditioning Layer, AAAI 2018](https://arxiv.org/abs/1709.07871)
+- [When Vision Overrides Language: Evaluating and Mitigating Counterfactual Failures in VLAs, CoRL 2026](https://arxiv.org/abs/2602.17659)
+- [CAST: Counterfactual Labels Improve Instruction Following in Vision-Language-Action Models, arXiv 2025](https://arxiv.org/abs/2508.13446)
+- [RT-H: Action Hierarchies Using Language, arXiv 2024](https://arxiv.org/abs/2403.01823)
+- [Hi Robot: Open-Ended Instruction Following with Hierarchical Vision-Language-Action Models, ICML 2025](https://arxiv.org/abs/2502.19417)
+- [Yell At Your Robot: Improving On-the-Fly from Language Corrections, RSS 2024](https://arxiv.org/abs/2403.12910)
+- [Steerable Vision-Language-Action Policies for Embodied Reasoning and Hierarchical Control, arXiv 2026](https://arxiv.org/abs/2602.13193)
 - [Open X-Embodiment / RT-X 项目主页](https://robotics-transformer-x.github.io/)
 - [OpenVLA 项目主页](https://openvla.github.io/)
 - [Octo 项目主页](https://octo-models.github.io/)
@@ -184,10 +258,12 @@ p(a\mid o,\ell)=\sum_g p(a\mid o,g)\,p(g\mid o,\ell),
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

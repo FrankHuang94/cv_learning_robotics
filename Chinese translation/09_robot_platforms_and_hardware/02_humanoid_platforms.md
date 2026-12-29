@@ -1,9 +1,9 @@
 # 人形机器人平台
 
-> **英文原文：** [Humanoid Platforms](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/02_humanoid_platforms.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估人形机器人平台，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Humanoid Platforms](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/02_humanoid_platforms.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估“人形机器人平台”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [机械臂与操作器](01_robot_arms_and_manipulators.md)、[移动机器人与导航栈](03_mobile_robots_and_navigation_stacks.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,65 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就人形机器人平台而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 设计维度
+
+**驱动方式**决定机器人如何承受冲击、有多大力量以及噪声大小。
+
+| 执行器 | 优点 | 代价 |
+|---|---|---|
+| 准直驱：大力矩电机加约 6:1 到 10:1 的行星减速器 | 对冲击透明，可由电流估计力矩，易于仿真 | 相对其力矩而言较重；保持姿态时发热大 |
+| 谐波（strain-wave）减速器，50:1 到 160:1 | 紧凑，几乎无背隙，力矩密度高 | 摩擦大，反向驱动性差，冲击载荷会造成损伤；需要力矩传感器 |
+| 滚柱丝杠直线执行器加连杆 | 为膝、踝提供大推力和高刚度，静态保持能力好 | 制造昂贵，力臂随关节角变化，反射惯量大 |
+| 腱绳驱动 | 使电机远离运动肢体，接触柔和 | 伸长、磨损和走线摩擦 |
+
+采用低减速比的论据来自足式机器人：MIT Cheetah 的执行器工作（Wensing 等，2017）把冲击缓解形式化为一项设计指标。人形机器人会混用多种类型，例如腿部用低减速比，腕部用紧凑的高减速比减速器。
+
+**手**的范围从简单夹具到 20 多个主动关节，许多醒目的自由度数字主要来自手部关节。**头部相机**通常是一对广角立体相机，有时加上 LiDAR。**能量**十分紧张，公开数据可以说明这一点。
+
+### 公开规格
+
+厂商页面，核对日期 2026-12-29：
+
+| 机器人 | 关节数、质量、身高 | 电池与续航 | 列出的外部感知 |
+|---|---|---|---|
+| Unitree G1 | 23 到 43，约 35 kg，1.32 m | 9 Ah 电池组，约 2 h | 深度相机、3D LiDAR |
+| Unitree H2 | 31（不含手），约 70 kg，1.82 m | 0.972 kWh，约 3 h | 广角双目相机 |
+| Boston Dynamics Atlas | 56，90 kg，1.9 m | 4 h，可自行更换电池 | 360 度相机、触觉 |
+| 1X NEO | 75（每只手 22），30 kg，1.68 m | 842 Wh，4 h | 双 8.85 MP、90 Hz 立体鱼眼相机 |
+
+用电量除以续航时间，得到平均功耗：NEO 约 210 W，H2 约 320 W。一块 Jetson Thor 模组最高可消耗 130 W，因此机载推理在能量预算中占有实实在在的份额。这也意味着标称续航对应的是轻负荷工作。
+
+### 感知必须应对什么
+
+- **步态引起的相机运动。** 设焦距为 $`f`$ 像素，角速度为 $`\omega`$，曝光时间为 $`t_e`$，模糊约为 $`f\,\omega\,t_e`$。在 600 像素、1 rad/s 和 10 ms 下为 6 像素。脚跟着地还会带来冲击，卷帘快门会把它变成图像剪切。应使用全局快门、短曝光，并把 IMU 与相机刚性固定。
+- **很长的运动链。** 从头部相机到手的变换要经过颈、腰和臂。颈部俯仰若有一度未建模误差，会使 0.7 m 处的目标偏移 12 mm。应对全身进行标定，或以视觉方式跟踪手。
+- **自遮挡。** 手臂和手恰好在接触开始时遮住工作空间，因此手掌相机或腕部相机如今很常见。
+- **平衡。** 落脚点选择需要提前一两步获得地形高度。PIM（Long 等，2024）把以机器人为中心的高程图输入策略，并认为人形机器人与四足机器人不同，在困难地形上不能依赖盲策略。
+- **基座状态。** 骨盆没有直接的位置测量。滤波器融合 IMU、带接触估计的腿部运动学、LiDAR 和视觉。脚底打滑和错误的接触标志是典型失效。KILVO（2026）是一个紧耦合的例子。
+- **跌倒。** 跌倒过程中视角、光照和接触完全改变，因此恢复需要专门的训练分布。
+
+### 分层的全身控制
+
+1. **关节环**，约 1 kHz：在电机驱动器上进行力矩控制或 PD 控制。
+2. **全身控制器或学习得到的跟踪策略**，约 50 到 500 Hz。经典方法在摩擦锥和力矩限制下，对关节加速度和接触力求解二次规划，其上层通常是规划反作用力的模型预测控制器。学习方法输出关节目标：Radosavovic 等（2023）以 50 Hz 运行 Transformer 策略，下层为 1 kHz PD 环。
+3. **指令接口**：根部速度、手部位姿或完整的参考运动。HOVER（ICRA 2025）把其中多种模式蒸馏到一个策略中。
+4. **任务层**，几赫兹到几十赫兹：VLA、规划器或遥操作者。
+
+第 3 步的接口是主要的未决设计问题。手部位姿容易学习，但把姿态交给下层决定。全身参考携带更多信息，但难以大规模获取。
+
+### 如何阅读规格表或演示
+
+- **自由度：** 数字是否包含手？关节是独立的还是耦合的？
+- **负载：** 是峰值还是额定值，对应多大伸展距离？宇树给出的 H2 手臂负载为峰值约 15 kg、额定约 7 kg。
+- **力矩：** 通常是单个最大关节的峰值，而非连续值。
+- **续航：** 站立、行走还是工作？
+- **权限：** 是否有底层 API？基础版 G1 未列出二次开发。
+- **自主性：** 寻找“没有人在遥操作”的明确说明。1X 公开表示，对于 NEO 不会做的家务，可由远程专家进行监督。
+- **证据：** 原速连续镜头、可见的重置、尝试次数、未见过的物体以及两次人工干预之间的时间。一次成功证明硬件能完成该动作，但对可靠性说明很少。
+
+带日期的公司动态见本笔记的格局部分以及[2026 年产业现状](../10_frontier_2024_2026/08_industry_status_2026.md)。
 
 ## 核心技术思想
 
@@ -93,37 +151,41 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-截至 2026 年 10 月的人形机器人平台格局。除非另有标注，所列数字均为公司声明或媒体报道。
+截至 2026 年 12 月 29 日的人形机器人平台格局。除非另有标注，所列数字均为公司声明。
 
 **美国与欧洲**
 
-- **Figure 03**（2025 年 10 月）面向量产制造和 Helix 而设计。BMW 于 2026 年 6 月宣布在 Spartanburg 部署。
-- **Boston Dynamics 量产版电动 Atlas**（CES，2026 年 1 月）
-  - 约 56 个自由度（DoF）。
-  - 2026 年的全部产量已承诺供应给 Hyundai 的 Robot Metaplant Application Center 和 Google DeepMind。
-  - Hyundai 计划到 2028 年形成每年 30,000 台机器人的产能，Atlas 将于 2028 年进入其 Georgia 工厂。
-- **Apptronik Apollo 2** 是 Gemini Robotics 2 的参考平台。Apptronik 于 2026 年 2 月将其 A 轮融资追加 5.2 亿美元（$520M）。
-- **Agility Digit** 正在多个站点从事物流工作。Agility 于 2026 年 6 月同意通过 SPAC 上市，声称已获得超过 3 亿美元（$300M）的多年期 Digit 订单。
-- **1X NEO** 于 2025 年 10 月开放消费者预订（售价 $20,000 或每月 $499）。其 Hayward 工厂于 2026 年 4 月启用。截至 2026 年 10 月初，尚无经独立证实的消费者交付报道。
-- **Tesla Optimus**
-  - Tesla 正在将 Fremont 的 Model S/X 产线改造为 Optimus 生产线。
-  - 首批产品用于内部数据采集。
-  - 截至 2026 年 10 月中旬，Optimus V3 尚未公开亮相。
-- **NVIDIA 的 Isaac GR00T Reference Humanoid**（2026 年 6 月）将 Unitree H2、Sharpa 灵巧手和 Jetson Thor 打包，供研究使用。
+- **Figure 03**（2025 年 10 月）面向量产制造而设计。
+  - Figure 称，截至 2026 年 4 月下旬已制造超过 350 台。Forbes 给出的数字是截至 10 月总计约 1,000 台，其中已部署的数量不明。
+  - 2025 年，较早的 Figure 02 在 BMW 的 Spartanburg 工厂参与试点，为生产提供支持。BMW 于 2026 年 10 月告诉 Forbes，后来在该厂开展的 Figure 03 项目是一项使用两三台机器人的非生产性测试，已经结束，厂内没有 Figure 机器人在运行。
+  - 12 月，Figure 展示了“The Loop”：400 台机器人通过真实世界强化学习练习装载洗碗机。该公司没有公布成功率。
+- **Boston Dynamics 量产版电动 Atlas**（2026 年 1 月）
+  - 56 个自由度（DoF）。2026 年的全部产量都供给了 Hyundai 和 Google DeepMind。
+  - 在 Hyundai 佐治亚州工厂为期一周的零件排序试点中，Atlas 完成了 98% 的零件排序，约每 20 分钟需要一次人工干预，速度约为要求的一半。
+  - Hyundai 计划到 2028 年形成每年 30,000 台机器人的产能。
+- **Apptronik Apollo 2** 是 Gemini Robotics 2 和 2.5 的主要人形机器人平台。GXO 签署了附条件的意向书，最多 1,000 台，首次部署定于 2027 年末。
+- **Agility Digit** 在多个物流站点工作，累计运行时间已超过 80,000 小时。Agility 于 2026 年 11 月在 Nasdaq 上市，预计全年收入可忽略不计。
+- **1X NEO** 于 2025 年 10 月开放预订（20,000 美元，或每月 499 美元）。截至 2026 年 12 月 28 日，尚未宣布任何家庭交付。
+- **Tesla Optimus** 于 2026 年第三季度在 Fremont 进入早期生产。Tesla 的目标是在 2027 年底前后开始对外交付。截至 12 月 28 日，V3 的设计尚未公开展示。
+- **NVIDIA 的 Isaac GR00T Reference Humanoid**（2026 年 5 月）将 Unitree H2 Plus、Sharpa Wave 灵巧手和 Jetson Thor 打包，供研究使用。
 
 **中国**
 
-- **Unitree** 推出了售价 39,900 元人民币（CNY）的 R1（2025 年 7 月）和全尺寸的 H2（2025 年 10 月）。
-- 分析机构 Omdia 统计，2025 年全球人形机器人出货量约 13,000 台，其中约 90% 来自中国企业。领先者：
-  - AgiBot：约 5,200 台。
-  - Unitree：按 Omdia 统计为 4,200 台，而据其自身招股说明书为交付超过 5,500 台。
-  - UBTech：约 1,000 台。
-- 中国的大多数出货流向科研、教育、零售和娱乐领域，而非工厂劳动。
-- **XPeng** 计划于 2027 年上半年交付 IRON。
+- **Unitree** 销售 R1、G1 和 H2 系列，买家主要来自科研、教育和娱乐领域。
+- **AgiBot** 在 Counterpoint 的 2026 年第三季度统计中以 28.8% 的出货份额居首，领先于 Unitree 的 26.1% 和 UBTech 的 19.8%。
+- **UBTech** 报告 2026 年上半年售出 921 台全尺寸人形机器人，并于 11 月发布 Walker S3。
+- **XPeng** 于 2026 年 11 月展示了具有 76 个自由度的量产版 IRON。该公司计划先于 2027 年初在自家门店训练机器人，然后再扩大发布范围。
+
+**对实验室的限制**
+
+- 自 2026 年 7 月 28 日起，新的外国制造移动机器人须获得有条件批准，才能取得美国的设备授权。已获授权的型号不受影响。
+- 自 2026 年 12 月 29 日起，中国要求某些足式机器人、关节及相关软件须取得出口许可证。
 
 **评估**
 
-与已公布的产能相比，实际出货量仍然很小。这些平台上的视觉感知已趋同于：多相机 RGB 头部、腕部或手掌相机、用于导航的深度传感，以及越来越多的触觉指尖。
+年出货量从 2025 年的约 13,000 至 18,000 台（因分析机构而异），上升到 2026 年预测的 50,000 至 70,000 台。已公布的可靠性证据没有以同样的速度增长。感知硬件已趋同于：多相机 RGB 头部、腕部或手掌相机、用于导航的深度传感，以及越来越多的触觉指尖。
+
+**来源：** [Figure: The Loop](https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale) · [Figure: ramping Figure 03 production](https://www.figure.ai/news/ramping-figure-03-production) · [Boston Dynamics: production Atlas](https://bostondynamics.com/blog/boston-dynamics-unveils-new-atlas-robot-to-revolutionize-industry/) · [Hyundai: AI robotics strategy at CES 2026](https://www.hyundai.com/worldwide/en/newsroom/detail/0000001100) · [Boston Dynamics: Atlas sequencing pilot results](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/) · [GXO and Apptronik letter of intent](https://gxo.com/news_article/gxo-apptronik-expand-humanoid-robotics-partnership/) · [Agility: 2026 expenses and Digit 5 costs](https://www.therobotreport.com/agility-robotics-expects-183m-in-expenses-in-2026-with-negligible-revenue/) · [1X NEO order page](https://www.1x.tech/order) · [Humanoids Daily: NEO delivery status](https://www.humanoidsdaily.com/news/1x-neo-update-hints-bornich-christmas-present) · [Electrek: Optimus timeline](https://electrek.co/2026/10/22/tesla-optimus-delivery-late-2027-hands-ai-problems/) · [XPeng: IRON at AI Day 2026](https://www.xpeng.com/news/01a212b0d830a1e838d68a02a2110174) · [Counterpoint: Q3 2026 humanoid shipments](https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service) · [Counterpoint: H1 2026 humanoid shipments](https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-soar-nearly-300-percent-yoy-in-h1-2026) · [Omdia 2025 ranking via VnExpress](https://e.vnexpress.net/news/tech/tech-news/china-s-agibot-tops-global-humanoid-robot-shipments-in-2025-5004681.html)
 
 ## 关键系统/方法/论文
 
@@ -135,6 +197,8 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 | Figure 02 | 2024 | 人形机器人 | 高维机载视觉控制平台 |
 | Digit | 2020 | 人形机器人平台 | 商用双足物流机器人本体 |
 | Apollo | 2023 | 人形机器人平台 | 通用工业人形机器人 |
+| Unitree G1 | 2024 | 人形机器人平台 | 在科研中广泛使用的低成本人形机器人，发布时标价 16,000 美元起 |
+| SONIC | 2025 | 全身控制器 | 通过扩大动作跟踪规模得到通用人形机器人控制器 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -178,9 +242,17 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 延伸阅读
 
+- [Humanoid Locomotion and Manipulation: Current Progress and Challenges, 2025](https://arxiv.org/abs/2501.02116)
+- [Perception for Humanoid Robots, Current Robotics Reports 2023](https://arxiv.org/abs/2309.15616)
+- [Proprioceptive Actuator Design in the MIT Cheetah, T-RO 2017](https://doi.org/10.1109/TRO.2016.2640183)
+- [Real-World Humanoid Locomotion with Reinforcement Learning, 2023](https://arxiv.org/abs/2303.03381)
+- [HOVER: Versatile Neural Whole-Body Controller, ICRA 2025](https://arxiv.org/abs/2410.21229)
+- [Learning Humanoid Locomotion with Perceptive Internal Model, 2024](https://arxiv.org/abs/2411.14386)
+- [KILVO: Kinematic-Inertial-LiDAR-Visual Odometry for Humanoid Robots, T-MECH 2026](https://arxiv.org/abs/2608.05647)
+- [Berkeley Humanoid Lite: open-source 3D-printed humanoid, RSS 2025](https://arxiv.org/abs/2504.17249)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

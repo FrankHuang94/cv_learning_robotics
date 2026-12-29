@@ -1,9 +1,9 @@
 # 博士生阅读路线
 
-> **英文原文：** [Reading Path for PhD Student](../../robotics-cv-knowledge-base/12_meta/01_reading_path_for_phd_student.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 研究笔记需要明确的定义、阅读顺序、更新规则和可证伪的问题，才能在领域变化中保持有用。评估博士生阅读路线，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Reading Path for PhD Student](../../robotics-cv-knowledge-base/12_meta/01_reading_path_for_phd_student.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 研究笔记需要明确的定义、阅读顺序、更新规则和可证伪的问题，才能在领域变化中保持有用。  
 > **相关章节：** [研究术语表](00_research_glossary.md)、[如何更新本数据库](02_how_to_update_this_database.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,73 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就博士生阅读路线而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+这条路线为期 24 周，每周大约 12 小时：4 小时阅读，6 小时做项目，2 小时写作。每个阶段结束时都有一件可以展示的成果，以及一项可能不通过的测试。从第 3 阶段起有一台机械臂会更好，但每个项目也都能在仿真中完成。
+
+### 第 1 阶段，第 1-4 周：几何与标定
+
+- **目标。** 在相机、工具和基座坐标系之间转换点而不出现符号错误。预测标定误差如何变成位置误差。
+- **笔记。** [几何与坐标系](../02_robot_perception_foundations/01_geometry_and_coordinate_frames.md)、[相机模型与标定](../02_robot_perception_foundations/02_camera_models_calibration.md)、[状态估计与不确定性](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md)。
+- **阅读。** [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics) 的刚体运动一章、[Solà 等人关于李理论的论文](https://arxiv.org/abs/1812.01537)，以及 [Szeliski](https://szeliski.org/Book/) 的相机几何各章。
+- **项目。** 使用 [AprilTag](https://april.eecs.umich.edu/software/apriltag) 把相机标定到机械臂，机械臂可以是真实的，也可以是带噪声的仿真。提交一个脚本，以及分别使用 5、10、20 个标定位姿时留出点误差（毫米）的曲线图。
+- **结业测试。** 预测 0.5 度旋转误差在 0.6 m 处造成的误差（约 5 mm），注入该误差并确认预测。
+
+### 第 2 阶段，第 5-8 周：状态估计与建图
+
+- **目标。** 运行里程计和 SLAM，并正确评判一条轨迹。
+- **笔记。** [SfM、SLAM 与视觉里程计](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md)、[传感器融合](../02_robot_perception_foundations/06_sensor_fusion.md)、[占据与世界表示](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md)。
+- **阅读。** [Barfoot 的书](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf)中的估计部分、[ORB-SLAM3](https://arxiv.org/abs/2007.11898)、[FAST-LIO2](https://arxiv.org/abs/2107.06829)、[MASt3R-SLAM](https://arxiv.org/abs/2412.12392)。
+- **项目。** 在 [EuRoC](https://projects.asl.ethz.ch/datasets/euroc-mav/) 上运行两个系统，并自己编写 ATE 和 RPE 代码。提交一张表格，以及 IMU 时钟偏移 5、10、20 ms 时的误差曲线图。
+- **结业测试。** 解释单目结果为何需要尺度对齐，并说出一种使视觉惯性尺度不可观的运动（匀速运动）。
+
+### 第 3 阶段，第 9-12 周：物体、语言与抓取
+
+- **目标。** 把一句话变成一次抓取，并查明它为何失败。
+- **笔记。** [面向机器人的目标检测](../03_core_robotics_cv_problems/01_object_detection_for_robotics.md)、[6D 位姿](../03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md)、[抓取感知](../03_core_robotics_cv_problems/04_grasp_perception.md)、[机器人感知中的失效模式](../03_core_robotics_cv_problems/10_failure_modes_in_robot_perception.md)。
+- **阅读。** [SAM 2](https://arxiv.org/abs/2408.00714)、[Grounding DINO](https://arxiv.org/abs/2303.05499)、[FoundationPose](https://arxiv.org/abs/2312.08344)、[AnyGrasp](https://arxiv.org/abs/2212.08333)、[OK-Robot](https://arxiv.org/abs/2401.12202)。
+- **项目。** 针对十个物体，把文本、掩码、抓取和运动连接起来。提交 50 次试验，以及一张把每次失败归到某个模块的表格。
+- **结业测试。** 用真值替换一个模块，说明成功率因此提高多少个百分点。提高最多的就是瓶颈。
+
+### 第 4 阶段，第 13-16 周：模仿学习
+
+- **目标。** 训练一个视觉运动策略，并如实评估它。
+- **笔记。** [扩散策略与动作生成](../06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md)、[遥操作与示范](../07_data_simulation_and_training/02_teleoperation_and_demonstrations.md)。
+- **阅读。** [DAgger](https://arxiv.org/abs/1011.0686)、[ACT](https://arxiv.org/abs/2304.13705)、[Diffusion Policy](https://arxiv.org/abs/2303.04137)、[robomimic 研究](https://arxiv.org/abs/2108.03298)、[Much Ado About Noising](https://arxiv.org/abs/2512.01809)。
+- **项目。** 使用 [LeRobot](https://huggingface.co/docs/lerobot/index)，用 50 条示范在一个任务上训练 ACT 和 Diffusion Policy。提交每个策略 50 次试验、置信区间，以及每次失败的视频。
+- **结业测试。** 说明你的数据能否支持对两者排名。各做 50 次试验时，80% 对 90% 并不足以排名；要达到 80% 的统计功效，每个策略约需 200 次。
+
+### 第 5 阶段，第 17-20 周：通才策略与世界模型
+
+- **目标。** 弄清预训练带来什么、代价是什么。
+- **笔记。** [VLA 概述与路线图](../06_vla_and_embodied_foundation_models/00_overview_roadmap.md)、[VLA 模型架构](../06_vla_and_embodied_foundation_models/01_vla_model_architectures.md)、[面向机器人的世界模型](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md)、[机器人数据瓶颈](../07_data_simulation_and_training/01_robot_data_bottleneck.md)。
+- **阅读。** [OpenVLA](https://arxiv.org/abs/2406.09246)、[π0.5](https://arxiv.org/abs/2504.16054)、[数据扩展律](https://arxiv.org/abs/2410.18647)、[V-JEPA 2](https://arxiv.org/abs/2506.09985)、[DreamZero](https://arxiv.org/abs/2602.15922)。
+- **项目。** 分别用第 4 阶段示范中的 10、25、50 条微调 [SmolVLA](https://huggingface.co/docs/lerobot/smolvla)。提交与第 4 阶段策略对比的成功率曲线，以及实测延迟。
+- **结业测试。** 用数字指出预训练在哪个轴向（物体、场景、语言）上有帮助。
+
+### 第 6 阶段，第 21-24 周：评估与你自己的问题
+
+- **目标。** 设计一个其结果可能证明你错了的实验。
+- **笔记。** [评估与基准](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md)、[主要争论](../00_scope_and_map/03_major_debates.md)、[研究问题清单](03_research_questions_backlog.md)。
+- **阅读。** [策略评估的最佳实践](https://arxiv.org/abs/2409.09491)、[采用近最优停止的策略比较](https://arxiv.org/abs/2503.10966)、[RoboArena](https://arxiv.org/abs/2506.18123)、[SIMPLER](https://arxiv.org/abs/2405.05941)。
+- **项目。** 从清单中选一个小问题，在采集数据之前写好协议，提交一篇四页论文并附原始日志。
+- **结业测试。** 一位同事在一天之内根据代码仓库复现你的主要数字。
+
+### 三个方向
+
+| 方向 | 调整进度 | 增加的笔记与论文 | 最终项目 |
+|---|---|---|---|
+| 操作 | 把第 2 阶段缩短到两周；在第 4 阶段之后增加两周学习接触 | [视触觉学习](../05_multimodal_perception/02_visuotactile_learning.md)、[双臂与灵巧任务](../08_manipulation_navigation_and_control/03_bimanual_and_dexterous_tasks.md)、[Reactive Diffusion Policy](https://arxiv.org/abs/2503.02881)、[HIL-SERL](https://arxiv.org/abs/2410.21845) | 在一项插入任务上去掉触觉通道，再把它打乱 |
+| 导航与 SLAM | 把第 2 阶段延长到八周；把第 4、5 阶段各缩短到两周 | [面向导航的语义建图](../03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md)、[面向移动导航的感知](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md)、[DROID-SLAM](https://arxiv.org/abs/2108.10869)、[ConceptGraphs](https://arxiv.org/abs/2309.16650)、[Navigating to Objects](https://arxiv.org/abs/2212.00922) | 在 20% 的物体被移动之后，用旧地图搜索物体 |
+| VLA | 把第 1-3 阶段压缩到八周；第 5 阶段加倍 | [pi0、GR00T 与 Helix](../06_vla_and_embodied_foundation_models/04_pi0_gr00t_helix.md)、[泛化的层级](../06_vla_and_embodied_foundation_models/08_levels_of_generalization.md)、[FAST](https://arxiv.org/abs/2501.09747)、[Real-Time Chunking](https://arxiv.org/abs/2506.07339) | 选定一个泛化轴向，在五个难度等级上测试 |
+
+### 面向技术投资人的两周路线
+
+- **第 1-3 天。** [范围概述](../00_scope_and_map/00_overview.md)与[领域现状](../10_frontier_2024_2026/00_state_of_the_field.md)。学会使用证据等级。
+- **第 4-6 天。** [机器人数据瓶颈](../07_data_simulation_and_training/01_robot_data_bottleneck.md)、[通才模型与专才模型](../06_vla_and_embodied_foundation_models/07_generalist_vs_specialist.md)、[评估与基准](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md)。
+- **第 7-9 天。** [2026 年产业现状](../10_frontier_2024_2026/08_industry_status_2026.md)、[人形机器人平台](../09_robot_platforms_and_hardware/02_humanoid_platforms.md)、[算力、延迟与部署](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md)。
+- **第 10-11 天。** 完整阅读两篇论文：作为诚实部署报告范例的 [Amazon 上架机器人](https://arxiv.org/abs/2505.04572)，以及 [RoboArena](https://arxiv.org/abs/2506.18123)。
+- **第 12-14 天。** 写一份两页的备忘录，把一家公司的每项主张评为 A 至 D。对每项主张都要问：做了多少次尝试，由谁选择物体，发生了多少次人工干预，一次失败的代价是什么，以及在下一个站点必须重新采集什么。
 
 ## 核心技术思想
 
@@ -89,7 +155,7 @@
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| PRISMA | 2020 | 综述规范 | 提供透明的文献筛选规范 |
+| PRISMA 2020 | 2021 | 综述规范 | 提供透明的文献筛选规范 |
 | Semantic Scholar | 2015 | 文献图谱 | 支持引用追溯 |
 | Connected Papers | 2020 | 文献发现工具 | 梳理相邻文献 |
 | Zotero | 2006 | 文献管理工具 | 维护来源元数据与快照 |
@@ -135,9 +201,15 @@
 
 ## 延伸阅读
 
+- [State Estimation for Robotics, 2nd ed. (Barfoot), 2024](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf)
+- [Computer Vision: Algorithms and Applications, 2nd ed. (Szeliski)](https://szeliski.org/Book/)
+- [Robotic Manipulation: Perception, Planning, and Control (Tedrake, MIT course notes)](https://manipulation.csail.mit.edu/)
+- [Deep Reinforcement Learning (UC Berkeley CS 185/285)](https://rail.eecs.berkeley.edu/deeprlcourse/)
+- [LeRobot documentation](https://huggingface.co/docs/lerobot/index)
+- [SO-101 low-cost arm: assembly and calibration guide](https://huggingface.co/docs/lerobot/so101)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Reading Path for PhD Student
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes. Reading Path for PhD Student must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes.  
 > **Related Sections:** [Research Glossary](00_research_glossary.md), [How to Update This Database](02_how_to_update_this_database.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,73 @@ A living survey should separate stable foundations from frontier claims, record 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For reading path for PhD student, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+The path takes 24 weeks at roughly 12 hours a week: 4 for reading, 6 for the project, 2 for writing. Each stage ends with something you can show and a test you can fail. A robot arm helps from stage 3 onward, but every project also works in simulation.
+
+### Stage 1, weeks 1-4: geometry and calibration
+
+- **Goals.** Move points between camera, tool and base frames without sign errors. Predict how calibration error becomes position error.
+- **Notes.** [Geometry and Coordinate Frames](../02_robot_perception_foundations/01_geometry_and_coordinate_frames.md), [Camera Models and Calibration](../02_robot_perception_foundations/02_camera_models_calibration.md), [State Estimation and Uncertainty](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md).
+- **Read.** The rigid-body motion chapter of [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics), [Solà et al. on Lie theory](https://arxiv.org/abs/1812.01537), and the camera geometry chapters of [Szeliski](https://szeliski.org/Book/).
+- **Project.** Calibrate a camera to an arm, real or simulated with noise, using [AprilTags](https://april.eecs.umich.edu/software/apriltag). Deliver a script and a plot of held-out point error in millimeters for 5, 10 and 20 calibration poses.
+- **Exit test.** Predict the error caused by a 0.5 degree rotation error at 0.6 m (about 5 mm), inject that error, and confirm the prediction.
+
+### Stage 2, weeks 5-8: state estimation and mapping
+
+- **Goals.** Run odometry and SLAM, and judge a trajectory properly.
+- **Notes.** [SfM, SLAM and Visual Odometry](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md), [Sensor Fusion](../02_robot_perception_foundations/06_sensor_fusion.md), [Occupancy and World Representation](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md).
+- **Read.** The estimation part of [Barfoot's book](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf), [ORB-SLAM3](https://arxiv.org/abs/2007.11898), [FAST-LIO2](https://arxiv.org/abs/2107.06829), [MASt3R-SLAM](https://arxiv.org/abs/2412.12392).
+- **Project.** Run two systems on [EuRoC](https://projects.asl.ethz.ch/datasets/euroc-mav/) and write your own ATE and RPE code. Deliver a table and a plot of error when the IMU clock is shifted by 5, 10 and 20 ms.
+- **Exit test.** Explain why monocular results need scale alignment, and name a motion for which visual-inertial scale cannot be observed (constant velocity).
+
+### Stage 3, weeks 9-12: objects, language and grasps
+
+- **Goals.** Turn a sentence into a grasp and find out why it fails.
+- **Notes.** [Object Detection](../03_core_robotics_cv_problems/01_object_detection_for_robotics.md), [6D Pose](../03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md), [Grasp Perception](../03_core_robotics_cv_problems/04_grasp_perception.md), [Failure Modes](../03_core_robotics_cv_problems/10_failure_modes_in_robot_perception.md).
+- **Read.** [SAM 2](https://arxiv.org/abs/2408.00714), [Grounding DINO](https://arxiv.org/abs/2303.05499), [FoundationPose](https://arxiv.org/abs/2312.08344), [AnyGrasp](https://arxiv.org/abs/2212.08333), [OK-Robot](https://arxiv.org/abs/2401.12202).
+- **Project.** Connect text, mask, grasp and motion for ten objects. Deliver 50 trials and a table that assigns each failure to one module.
+- **Exit test.** Replace one module with ground truth and state how many points of success it returns. The largest gain is the bottleneck.
+
+### Stage 4, weeks 13-16: imitation learning
+
+- **Goals.** Train a visuomotor policy and evaluate it honestly.
+- **Notes.** [Diffusion Policy and Action Generation](../06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md), [Teleoperation and Demonstrations](../07_data_simulation_and_training/02_teleoperation_and_demonstrations.md).
+- **Read.** [DAgger](https://arxiv.org/abs/1011.0686), [ACT](https://arxiv.org/abs/2304.13705), [Diffusion Policy](https://arxiv.org/abs/2303.04137), [the robomimic study](https://arxiv.org/abs/2108.03298), [Much Ado About Noising](https://arxiv.org/abs/2512.01809).
+- **Project.** Train ACT and Diffusion Policy with [LeRobot](https://huggingface.co/docs/lerobot/index) on one task with 50 demonstrations. Deliver 50 trials per policy, confidence intervals, and every failure video.
+- **Exit test.** Say whether your data support ranking the two. With 50 trials each, 80% against 90% does not; about 200 per policy are needed for 80% power.
+
+### Stage 5, weeks 17-20: generalist policies and world models
+
+- **Goals.** Know what pretraining buys and what it costs.
+- **Notes.** [VLA Roadmap](../06_vla_and_embodied_foundation_models/00_overview_roadmap.md), [VLA Model Architectures](../06_vla_and_embodied_foundation_models/01_vla_model_architectures.md), [World Models](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md), [Robot Data Bottleneck](../07_data_simulation_and_training/01_robot_data_bottleneck.md).
+- **Read.** [OpenVLA](https://arxiv.org/abs/2406.09246), [π0.5](https://arxiv.org/abs/2504.16054), [Data Scaling Laws](https://arxiv.org/abs/2410.18647), [V-JEPA 2](https://arxiv.org/abs/2506.09985), [DreamZero](https://arxiv.org/abs/2602.15922).
+- **Project.** Fine-tune [SmolVLA](https://huggingface.co/docs/lerobot/smolvla) on 10, 25 and 50 of the stage 4 demonstrations. Deliver success curves against the stage 4 policy, plus measured latency.
+- **Exit test.** Name the axis (objects, scenes, language) on which pretraining helped, with numbers.
+
+### Stage 6, weeks 21-24: evaluation and your own question
+
+- **Goals.** Design an experiment whose result could prove you wrong.
+- **Notes.** [Evaluation and Benchmarks](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md), [Major Debates](../00_scope_and_map/03_major_debates.md), [Research Questions Backlog](03_research_questions_backlog.md).
+- **Read.** [Best practices for policy evaluation](https://arxiv.org/abs/2409.09491), [policy comparison with near-optimal stopping](https://arxiv.org/abs/2503.10966), [RoboArena](https://arxiv.org/abs/2506.18123), [SIMPLER](https://arxiv.org/abs/2405.05941).
+- **Project.** Choose one small question from the backlog, write the protocol before collecting data, and deliver a four-page paper with raw logs.
+- **Exit test.** A colleague reproduces your main number from the repository within a day.
+
+### Three tracks
+
+| Track | Change the schedule | Add these notes and papers | Final project |
+|---|---|---|---|
+| Manipulation | Cut stage 2 to two weeks; add two weeks on contact after stage 4 | [Visuotactile Learning](../05_multimodal_perception/02_visuotactile_learning.md), [Bimanual and Dexterous Tasks](../08_manipulation_navigation_and_control/03_bimanual_and_dexterous_tasks.md), [Reactive Diffusion Policy](https://arxiv.org/abs/2503.02881), [HIL-SERL](https://arxiv.org/abs/2410.21845) | Remove and scramble the touch channel on one insertion task |
+| Navigation and SLAM | Extend stage 2 to eight weeks; cut stages 4 and 5 to two weeks each | [Semantic Mapping](../03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md), [Mobile Navigation](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md), [DROID-SLAM](https://arxiv.org/abs/2108.10869), [ConceptGraphs](https://arxiv.org/abs/2309.16650), [Navigating to Objects](https://arxiv.org/abs/2212.00922) | Object search in a map after 20% of objects have moved |
+| VLA | Compress stages 1-3 into eight weeks; double stage 5 | [pi0, GR00T, Helix](../06_vla_and_embodied_foundation_models/04_pi0_gr00t_helix.md), [Levels of Generalization](../06_vla_and_embodied_foundation_models/08_levels_of_generalization.md), [FAST](https://arxiv.org/abs/2501.09747), [Real-Time Chunking](https://arxiv.org/abs/2506.07339) | One generalization axis, tested at five levels of difficulty |
+
+### Two weeks for a technical investor
+
+- **Days 1-3.** [Scope Overview](../00_scope_and_map/00_overview.md) and [State of the Field](../10_frontier_2024_2026/00_state_of_the_field.md). Learn the evidence classes.
+- **Days 4-6.** [Robot Data Bottleneck](../07_data_simulation_and_training/01_robot_data_bottleneck.md), [Generalist vs Specialist](../06_vla_and_embodied_foundation_models/07_generalist_vs_specialist.md), [Evaluation and Benchmarks](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md).
+- **Days 7-9.** [Industry Status 2026](../10_frontier_2024_2026/08_industry_status_2026.md), [Humanoid Platforms](../09_robot_platforms_and_hardware/02_humanoid_platforms.md), [Compute, Latency and Deployment](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md).
+- **Days 10-11.** Read two papers in full: [Amazon's stowing robot](https://arxiv.org/abs/2505.04572), as a model of honest deployment reporting, and [RoboArena](https://arxiv.org/abs/2506.18123).
+- **Days 12-14.** Write a two-page memo that grades every claim of one company from A to D. For each claim ask how many attempts were made, who chose the objects, how many interventions occurred, what one failure costs, and what must be collected again at the next site.
 
 ## Core Technical Ideas
 
@@ -146,7 +212,7 @@ is not an analysis.
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
-| PRISMA | 2020 | review protocol | Provides transparent literature selection practices |
+| PRISMA 2020 | 2021 | review protocol | Provides transparent literature selection practices |
 | Semantic Scholar | 2015 | literature graph | Supports citation tracing |
 | Connected Papers | 2020 | discovery tool | Maps neighboring literature |
 | Zotero | 2006 | reference manager | Maintains source metadata and snapshots |
@@ -192,9 +258,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [State Estimation for Robotics, 2nd ed. (Barfoot), 2024](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf)
+- [Computer Vision: Algorithms and Applications, 2nd ed. (Szeliski)](https://szeliski.org/Book/)
+- [Robotic Manipulation: Perception, Planning, and Control (Tedrake, MIT course notes)](https://manipulation.csail.mit.edu/)
+- [Deep Reinforcement Learning (UC Berkeley CS 185/285)](https://rail.eecs.berkeley.edu/deeprlcourse/)
+- [LeRobot documentation](https://huggingface.co/docs/lerobot/index)
+- [SO-101 low-cost arm: assembly and calibration guide](https://huggingface.co/docs/lerobot/so101)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

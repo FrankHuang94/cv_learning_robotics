@@ -1,8 +1,8 @@
 # Dynamic 4D Scene Understanding
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Dynamic 4D Scene Understanding must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Dynamic 4D Scene Understanding must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [3D Gaussian Splatting for Robotics](04_3d_gaussian_splatting_for_robotics.md), [Occupancy and World Representation](06_occupancy_and_world_representation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,62 @@ Spatial representations encode different invariants. Point clouds preserve measu
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For dynamic 4D scene understanding, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Ways to represent motion
+
+| Representation | What it stores | Works well for | Breaks when |
+|---|---|---|---|
+| Scene flow | 3D displacement per point between two frames | Moving-object segmentation, driving | Occlusion; errors accumulate when chained |
+| Deformation field | A canonical shape and a warp per time | Reconstructing one deforming subject | Topology changes, such as opening or cutting |
+| 4D Gaussians | Primitives with trajectories or time-varying parameters | Replay, digital twins | One camera, fast motion |
+| Point tracks | Long 2D or 3D paths with visibility | Manipulation, imitation from video | No texture, long occlusion |
+| Object poses | A rigid transform per object over time | Rigid and articulated manipulation | Deformables, unknown parts |
+
+Scene flow $`s_t`$ relates to optical flow $`u`$ through the camera motion $`T_{t+1\leftarrow t}`$ and projection $`\pi`$:
+
+```math
+u(p)=\pi\!\left(T_{t+1\leftarrow t}\left(X_t(p)+s_t(p)\right)\right)-p
+```
+
+Any error in ego-motion or depth therefore appears as false object motion. Estimate the camera first, from the static background or from kinematics, and only then interpret the residual.
+
+### Scene flow
+
+RAFT-3D iteratively updates a field of rigid motions per pixel from RGB-D pairs, grouping pixels that move together. On LiDAR, optimization at test time works without labels but is slow: ZeroFlow (ICLR 2024) distilled NSFP, which needs about 26 s per scan pair, into a feed-forward network that takes 29 ms on a V100. Read the metric before the score. About 80% of points in driving scans are static background, so average endpoint error looks good for a model that predicts no motion. Prefer three-way error, which averages background, static foreground and moving foreground separately.
+
+### Deformation fields and 4D Gaussians
+
+DynamicFusion (CVPR 2015) already fused a depth stream into a canonical volume with a live warp field. D-NeRF brought the idea to radiance fields, and HyperNeRF added extra ambient dimensions so that topology can change. 4D-GS (CVPR 2024) deforms one set of Gaussians with a small network, rendering at 82 frames/s at 800 × 800 with about 18 MB.
+
+Dynamic 3D Gaussians instead gives each primitive a persistent identity with local-rigidity losses. With 27 synchronized cameras it tracked points to 2.21 cm mean error over 150 time steps after two hours of training. Shape of Motion (ICCV 2025) works from one posed video by sharing a small set of rigid motion bases, and takes about two hours for 300 frames on an A100. "Monocular" claims deserve scrutiny: the DyCheck study found drops of 1–2 dB in masked PSNR without multi-view cues in the capture, and 4–5 dB on complex motion.
+
+### Point tracking
+
+Tracking any point (TAP) returns the path and visibility of a queried pixel through a video. TAPIR and CoTracker3 are the usual 2D baselines, and CoTracker3 has a sliding-window online version. TAPIP3D lifts features into a camera-stabilized 3D space and tracks 1,024 points at 10 frames/s on an L40S.
+
+Depth is now the bottleneck. On the synthetic LSFOdyssey benchmark, TAPIP3D's 3D average Jaccard is 20.5 with depth from monocular video and 72.2 with ground-truth depth. With real depth-camera input on DexYCB hand-object videos it scores 30.3. A robot with a calibrated depth sensor should use that sensor and spend its effort on filtering the depth.
+
+Tracks also serve as an interface between video and action. RoboTAP servoed on tracked points from a few demonstrations. Any-point Trajectory Modeling predicts future tracks from action-free video and conditions a policy on them, reporting an 80% average improvement over video-pretraining baselines across more than 130 tasks. Track2Act and Im2Flow2Act learn track or flow prediction from video, including human video, and condition robot policies on it.
+
+### Tracking objects while the robot moves them
+
+The arm hides the object at the moment its pose matters most. A workable design has these parts:
+
+- **Initialize, then track.** FoundationPose needs about 1.3 s for a first pose and then tracks at about 32 Hz. BundleSDF does this for objects without a model.
+- **Remove the robot.** Render the arm and gripper from the URDF and joint angles, and delete those pixels before fusion or tracking.
+- **Switch the motion model at grasp.** Once the object is held, predict its pose as end-effector pose times grasp transform. Use vision to correct that prediction and to detect slip when the residual grows.
+- **Match the state to the object.** A rigid object has 6 degrees of freedom and a drawer has 1. Cloth needs a particle or mesh state. DeformGS reports 3.3 mm median error on a textured 1.5 × 1.5 m cloth in simulation, using several synchronized cameras and offline optimization. More is in [deformable object perception](../03_core_robotics_cv_problems/08_deformable_object_perception.md).
+- **Keep stale objects.** An occluded object keeps its last pose with growing uncertainty until something contradicts it.
+
+### Feed-forward 4D
+
+MonST3R fine-tuned DUSt3R to output a point map per time step, so moving regions no longer corrupt the geometry. That gives shape over time without correspondence. St4RTrack and Dynamic Point Maps predict point maps at a chosen reference time, which yields scene flow and 3D tracks directly. Open limits are metric scale, latency on onboard hardware, and long occlusions beyond the network's window.
+
+### Settled and contested
+
+- **Settled:** separate static from moving points before mapping. SLAM, TSDF fusion and splat fitting all fail quietly otherwise.
+- **Contested:** whether a robot needs dense 4D reconstruction online. Sparse tracks and object poses cover most published manipulation results at a small fraction of the compute. Dense 4D is currently most useful offline, for turning videos into training data and simulation assets.
 
 ## Core Technical Ideas
 
@@ -148,12 +203,19 @@ is not an analysis.
 
 **Dynamic 4D reconstruction from monocular video became fast and feed-forward.**
 
-- **D4RT** (Google DeepMind, UCL and Oxford; CVPR 2026 Best Paper) uses a global encoder and a query decoder. It answers geometry and motion for any point at any time, reportedly 18–300 times faster than prior approaches.
+- **D4RT** (Google DeepMind, UCL and Oxford; CVPR 2026 Best Paper) uses a global encoder and a query decoder. It answers geometry and motion for any point at any time. The paper reports 18–300 times higher throughput than earlier methods for 3D point tracking.
 - **MegaSaM** (CVPR 2025 honorable mention) recovers cameras and depth from casual dynamic video.
 - **SpatialTrackerV2** (ICCV 2025) performs feed-forward 3D point tracking with joint depth and pose.
 - **CUT3R** handles dynamic scenes online.
 
 **Application to manipulation.** These models make it plausible to track deforming and articulated objects during manipulation. Robot-specific evaluation under occlusion by the arm, and at control-relevant latency, is still scarce.
+
+**Update: later 2025 and 2026**
+
+- **[SCALE4D](https://arxiv.org/abs/2611.35119)** (Meta, November 2026) predicts metric geometry and 3D trajectories from one or several calibrated cameras and was tested on robot video.
+- **[CoWTracker2](https://arxiv.org/abs/2612.37752)** (Meta, December 2026) tracks points and flags whether each one moves in the world, which separates object motion from camera motion.
+
+**Sources:** [D4RT](https://arxiv.org/abs/2512.08924) · [D4RT blog (Google DeepMind)](https://deepmind.google/blog/d4rt-teaching-ai-to-see-the-world-in-four-dimensions/) · [MegaSaM](https://arxiv.org/abs/2412.04463) · [SpatialTrackerV2](https://arxiv.org/abs/2507.12462) · [CUT3R](https://arxiv.org/abs/2501.12387)
 
 ## Key Systems / Methods / Papers
 
@@ -168,6 +230,7 @@ is not an analysis.
 | D4RT | 2025 | feed-forward 4D | Queries dynamic geometry and motion for any point at any time |
 | D-NeRF | 2021 | dynamic field | Canonical-space dynamic neural rendering |
 | Dynamic 3D Gaussians | 2024 | 4D representation | Tracks time-varying Gaussian scenes |
+| MegaSaM | 2024 | dynamic structure from motion | Recovers cameras and depth from casual videos of moving scenes |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -177,7 +240,7 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -210,9 +273,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [RAFT-3D: Scene Flow using Rigid-Motion Embeddings, CVPR 2021](https://arxiv.org/abs/2012.00726)
+- [ZeroFlow: Scalable Scene Flow via Distillation, ICLR 2024](https://arxiv.org/abs/2305.10424)
+- [Dynamic 3D Gaussians: Tracking by Persistent Dynamic View Synthesis, 3DV 2024](https://arxiv.org/abs/2308.09713)
+- [Monocular Dynamic View Synthesis: A Reality Check, NeurIPS 2022](https://arxiv.org/abs/2210.13445)
+- [TAPIP3D: Tracking Any Point in Persistent 3D Geometry, NeurIPS 2025](https://arxiv.org/abs/2504.14717)
+- [Any-point Trajectory Modeling for Policy Learning, RSS 2024](https://arxiv.org/abs/2401.00025)
+- [FoundationPose, CVPR 2024](https://arxiv.org/abs/2312.08344)
+- [MonST3R, ICLR 2025](https://arxiv.org/abs/2410.03825)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 自监督机器人感知
 
-> **英文原文：** [Self Supervised Robot Perception](../../robotics-cv-knowledge-base/07_data_simulation_and_training/07_self_supervised_robot_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估自监督机器人感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Self Supervised Robot Perception](../../robotics-cv-knowledge-base/07_data_simulation_and_training/07_self_supervised_robot_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“自监督机器人感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [评估与基准](08_evaluation_and_benchmarks.md)、[合成数据与视频数据](06_synthetic_data_and_video_data.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,68 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就自监督机器人感知而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+与网络图像集相比，机器人数据集很小，因此策略通常从在别处训练好的视觉编码器开始。本笔记的问题是：哪种预训练目标给出的特征有助于控制，以及如何使用它们。
+
+### 每种目标保留了什么
+
+- **时间对比学习**把相邻的视频帧拉近，把相距较远的帧推开。它编码任务进度。
+- **掩码自编码**（MAE）遮住约 75% 的图像块并重建它们。它保留精细的空间细节，语义分组很少。
+- **自蒸馏**（DINO、DINOv2）让学生网络对图像的一个视图与教师网络的视图相匹配。物体边界和部件对应关系无需标签即可出现。
+- **图文对比**（CLIP、SigLIP）把图像与文字说明对齐。它擅长命名物体，定位则不够精确。
+- **价值学习**（VIP）把某一帧与目标图像之间的距离当作价值函数，因此同一特征也能给出奖励信号。
+
+### 主要编码器及其证据
+
+| 编码器 | 训练方式 | 报告的结果 | 注意事项 |
+|---|---|---|---|
+| R3M（CoRL 2022） | 在 Ego4D 视频上做时间对比和语言对齐，ResNet-50 | 在 12 个仿真任务上比从零训练高出 20% 以上 | 在导航上较弱 |
+| MVP（CoRL 2022） | 在 450 万张图像上做 MAE，ViT-L | 在 981 次真实试验中比 CLIP 最多高 75% | 后续测试中对干扰物敏感 |
+| VIP（ICLR 2023） | 在人类视频上训练价值目标，ResNet-50 | 无需针对任务调整即可给出奖励 | 在移动任务上较弱 |
+| VC-1（2023） | 在 560 万张图像上做 MAE，ViT-L | 在 17 个任务上平均最好，领先 1.2% | 并非在每个基准上都最好 |
+| DINOv2（2023） | 在精选网络图像上做自蒸馏 | 用于 OpenVLA、DINO-WM 和许多策略 | 特征不含度量信息 |
+
+### 没有任何单一编码器占据主导
+
+VC-1 的作者构建了 CortexBench，包含操作、运动和导航共 17 个任务，以寻找通用编码器。他们没有找到。冻结的 R3M 在灵巧的 Adroit 任务（73.3%）和 MetaWorld（96.0%）上领先，在图像目标导航上只得到 30.6%，而较大的 MVP 在那里达到 68.1%。更多预训练数据平均而言有帮助，但并非对每个任务都有帮助。
+
+后续研究又去掉了更多假设：
+
+- Dasari 等人（CoRL 2023）发现，在 ImageNet 或 Kinetics 上做 MAE 可与在第一人称视频上做 MAE 相媲美。图像分布比数据集规模更重要，而且仿真基准对真实结果的预测很差。
+- [Hansen 等人](https://arxiv.org/abs/2212.05749)（ICML 2023）表明，用强数据增强从零训练的小网络可与冻结的编码器相媲美。
+- Burns 等人（CoRL 2024）在光照、纹理和干扰物变化下测试了 15 个模型。为机器人打造的模型并不更鲁棒。最好的预测指标是 Transformer 的注意力对物体的分割能力。
+- 对于基于模型的强化学习，[2024 年的一项基准研究](https://arxiv.org/abs/2411.10175)发现，与从零学习相比，在样本效率和泛化上都没有提升。
+
+### 冻结还是微调？
+
+答案取决于数据量，已发表的结果只有在考虑这一点之前才显得相互矛盾。
+
+| 设置 | 冻结 | 完全微调 |
+|---|---|---|
+| VC-1，少量示范的模仿学习，Adroit | 59.3% | 15.9% |
+| VC-1，大规模强化学习，图像目标导航 | 70.3% | 81.6% |
+| DINOv2 ViT-L，约 1,800 条真实示范，倒水 | 0.00 | 0.90 |
+
+最后一行是 [Lin 等人](https://arxiv.org/abs/2410.18647)（ICLR 2025）的归一化得分；LoRA 适配达到 0.72，从零训练的 ViT-L 为 0.03。对于小数据集，VC-1 的作者找到了一条中间路径：先在目标任务的图像上继续 MAE 训练，然后冻结。这使 Adroit 从 59.3% 提高到 72.0%，真实 Franka 平台从 70% 提高到 85%。
+
+### 用好 DINO 特征
+
+保留图像块词元。在 DINO-WM 中，基于 DINOv2 图像块特征的世界模型解决了一个推动任务的 90%。同一模型使用单个全局词元时为 44%，使用 R3M 特征时为 42%。池化会丢弃位置，而位置正是控制器需要的信息。OpenVLA 把 DINOv2 与 SigLIP 特征拼接起来，由一个提供布局，另一个提供名称。
+
+仍有两个局限。14 像素的图像块会使只有几个像素宽的物体变得模糊，因此小零件应使用腕部相机或更高分辨率。这些特征不携带度量深度，因此 3D 任务需要深度输入或经过标定的多视角。
+
+### 在机器人数据上预训练
+
+有几种方法补充了图像所缺少的内容。[RPT](https://arxiv.org/abs/2306.10007)（CoRL 2023）对来自相机、关节状态和动作的词元一起做掩码和预测。[MCR](https://arxiv.org/abs/2410.22325)（2024）把 DROID 图像与机器人状态和动作对齐。[SPA](https://arxiv.org/abs/2410.08208)（2024）用多视角神经渲染训练视觉 Transformer，并在 268 个仿真任务上评测。[Theia](https://arxiv.org/abs/2407.20179)（CoRL 2024）把多个视觉模型蒸馏到一个小网络中。它们报告的提升是相对于上述编码器的，且大多在仿真中取得，在真实机器人上的独立直接对比很少。
+
+### 现在该用什么
+
+1. **微调 VLA：** 保留其编码器，并以较低的学习率与其余部分一起训练。
+2. **用几百条或更多示范训练新策略：** DINOv2 ViT-S 或 ViT-B，完全微调。Diffusion Policy 对编码器使用的学习率是策略网络的十分之一。
+3. **示范少于约 50 条：** 使用带空间特征的冻结编码器或 LoRA，再加上随机裁剪和颜色抖动。
+4. **小型计算机上的快速回路：** 端到端训练的 ResNet-18。最初的 Diffusion Policy 使用的就是未经预训练的 ResNet-18。
+5. 在改变光照并加入干扰物的条件下检验你的选择。域内成功率会掩盖编码器之间的大部分差异。
 
 ## 核心技术思想
 
@@ -95,12 +156,19 @@
 
 **共同的经验。** 自监督特征能很好地迁移到机器人感知。但可执行的能力仍需要带动作标签的数据或交互。
 
+**更新：2025 年下半年至 2026 年**
+
+- **[V-JEPA 2.1](https://arxiv.org/abs/2603.14482)**（2026 年 3 月）增加了稠密预测损失，并报告真实抓取成功率比 V-JEPA 2-AC 高 20 个百分点。
+- **[HIVE-Bench](https://arxiv.org/abs/2611.30813)**（2026 年 11 月）在 24 个双臂任务上，用同一策略测试了 20 个编码器。将图像块词元平均成单个向量会使成功率损失大半，而视觉基准上的得分并不能可靠预测策略能否成功。
+
+**来源：** [DINOv3](https://arxiv.org/abs/2508.10104) · [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [RoboJEPA](https://arxiv.org/abs/2610.10515)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -114,6 +182,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -148,9 +217,17 @@
 
 ## 延伸阅读
 
+- [Where are we in the search for an Artificial Visual Cortex for Embodied Intelligence? (VC-1), NeurIPS 2023](https://arxiv.org/abs/2303.18240)
+- [R3M: A Universal Visual Representation for Robot Manipulation, CoRL 2022](https://arxiv.org/abs/2203.12601)
+- [Real-World Robot Learning with Masked Visual Pre-training (MVP), CoRL 2022](https://arxiv.org/abs/2210.03109)
+- [VIP: Towards Universal Visual Reward and Representation via Value-Implicit Pre-Training, ICLR 2023](https://arxiv.org/abs/2210.00030)
+- [An Unbiased Look at Datasets for Visuo-Motor Pre-Training, CoRL 2023](https://arxiv.org/abs/2310.09289)
+- [What Makes Pre-Trained Visual Representations Successful for Robust Manipulation?, CoRL 2024](https://arxiv.org/abs/2312.12444)
+- [DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024](https://arxiv.org/abs/2304.07193)
+- [DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning, arXiv 2024](https://arxiv.org/abs/2411.04983)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

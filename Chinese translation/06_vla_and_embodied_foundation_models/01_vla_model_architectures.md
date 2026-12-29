@@ -1,9 +1,9 @@
 # VLA 模型架构
 
-> **英文原文：** [VLA Model Architectures](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/01_vla_model_architectures.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估VLA 模型架构，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [VLA Model Architectures](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/01_vla_model_architectures.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“VLA 模型架构”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [概述与路线图](00_overview_roadmap.md)、[RT-1、RT-2 与 RT-X](02_rt1_rt2_rtx.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -114,17 +114,17 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 **层级结构与控制频率**
 
-- **Helix 02**（Figure，2026 年 2 月，公司博客）在 200 Hz 的 S1 策略之下插入了一个 1 kHz 的学习型全身控制器（S0）。Figure 称，S0 基于 1,000 多小时的人体运动数据训练，取代了约 109,000 行手写的 C++ 控制代码。
+- **Helix 02**（Figure，2026 年 1 月，公司博客）在 200 Hz 的 S1 策略之下插入了一个 1 kHz 的学习型全身控制器（S0）。Figure 称，S0 基于 1,000 多小时的人体运动数据训练，取代了约 109,000 行手写的 C++ 控制代码。
 - **Gemini Robotics 1.5**（2025 年 9 月）“先思考再行动”：它在输出电机指令之前先生成一条显式的推理轨迹。Gemini Robotics-ER 1.5 则充当编排器，可调用网络搜索等工具。
 
 **分块执行与记忆**
 
-- **Real-Time Chunking**（Physical Intelligence，2025 年 6 月）将异步分块执行视为一个修补（inpainting）问题：在机器人执行当前动作块的同时，用流匹配生成下一个动作块，并约束其与仍将继续执行的动作保持一致。PI 报告称，该方法优于 ACT 式的时间集成（temporal ensembling）。
-- **MEM**（Physical Intelligence，arXiv 2603.03596，2026 年 3 月）在两个尺度上引入记忆：视频编码器覆盖短时程；模型自行撰写的文本摘要覆盖长达约 15 分钟的时程，从而能够完成超过十分钟的任务。
+- **Real-Time Chunking**（Physical Intelligence，2025 年 6 月）将异步分块执行视为一个修补（inpainting）问题。在机器人执行当前动作块的同时，用流匹配生成下一个动作块，并约束其与届时仍在执行的动作保持一致。PI 报告称，该方法优于 ACT 式的时间集成（temporal ensembling）。
+- **MEM**（Physical Intelligence，arXiv 2603.03596，2026 年 3 月）在两个尺度上引入记忆。视频编码器覆盖短时程；模型自行撰写的文本摘要覆盖长达约 15 分钟的时程，从而能够完成超过十分钟的任务。
 
 **条件输入接口**
 
-- **π0.7**（2026 年 4 月，公司报告）使提示词本身成为一种控制接口。提示词可以组合子任务语言、回合元数据（例如期望的质量与速度）以及子目标图像。据相关报道，其骨干网络为 Gemma 3 4B，并配有约 860M 参数的动作专家。
+- **π0.7**（2026 年 4 月，arXiv 2604.15483，作者自行评估）使提示词本身成为一种控制接口。提示词可以组合子任务语言、回合元数据（例如期望的质量与速度）以及子目标图像。论文描述的模型约有 5B 参数：Gemma 3 4B 骨干网络，外加一个 860M 参数的流匹配动作专家。
 
 **跨具身编码**
 
@@ -132,6 +132,15 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - **MolmoAct**（Ai2，2025 年 8 月）在低层动作之前插入具有深度感知的感知词元以及图像空间中的路径点规划，因此其中间状态是可检查的。
 
 架构层面的问题已从“选用哪种动作头”转变为“在推理与控制之间暴露哪些中间表示、频率和条件输入通道”。
+
+**更新：2026 年 10 月至 12 月**
+
+- **[RoboTTT](https://arxiv.org/abs/2607.15275)**（CoRL 2026 最佳学生论文）加入了测试时训练（test-time training）层，用其快速权重存储历史信息。上下文长度达到 8,000 个时间步而延迟保持不变，性能比单步上下文提高 87%。
+- **[GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)**（NVIDIA，2026 年 11 月）是一个 2B 参数的扩散 Transformer，对未来视频和动作块一起去噪。其机载版本在 Jetson Thor 上的运行时间为 124 ms，而该版本的灵巧操作成功率从 68.6% 降至 34.3%。
+- **[π1](https://www.i-scoop.eu/physical-intelligence-pi1/)**（Physical Intelligence，2026 年 12 月，依据二手报道）将动作与文本、图像和视频一起进行预训练。它由一个 8B 多模态推理器、一个动作与视频预测器以及一个价值函数组成。
+- **[MolmoAct 2](https://arxiv.org/abs/2605.02881)**（Ai2，2026 年 5 月）将流匹配专家连接到离散词元骨干网络的每一层，并公开了代码和数据。
+
+**来源：** [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Gemini Robotics 1.5 technical report](https://arxiv.org/abs/2510.03342) · [Real-Time Chunking](https://arxiv.org/abs/2506.07339) · [MEM](https://arxiv.org/abs/2603.03596) · [π0.7](https://arxiv.org/abs/2604.15483) · [X-VLA](https://arxiv.org/abs/2510.10274) · [MolmoAct](https://arxiv.org/abs/2508.07917)
 
 ## 关键系统/方法/论文
 
@@ -143,10 +152,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -158,6 +169,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -198,10 +210,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

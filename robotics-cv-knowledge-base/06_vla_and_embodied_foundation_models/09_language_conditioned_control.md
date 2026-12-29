@@ -1,8 +1,8 @@
 # Language Conditioned Control
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Language Conditioned Control must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Language Conditioned Control must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Levels of Generalization](08_levels_of_generalization.md), [Embodiment Scaling Questions](10_embodiment_scaling_questions.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,63 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For language conditioned control, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+A language-conditioned policy $`\pi(a\mid o,\ell)`$ must react differently to the same image when the instruction changes. Many trained policies do not. This section explains how language enters the network, why it gets ignored, how to detect that, and which interfaces make language useful.
+
+### How language enters the network
+
+| Mechanism | How it works | Used in | Main property |
+|---|---|---|---|
+| FiLM | An instruction embedding scales and shifts visual feature channels | BC-Z, RT-1, OpenVLA-OFT+ | Cheap; visual features depend on the command before the policy sees them |
+| Cross-attention | Action tokens query text tokens | RDT-1B, GR00T N1 | Handles long text; image tokens can crowd it out |
+| Joint token sequence | Text and image tokens share one transformer | RT-2, Octo, OpenVLA, π0 | Inherits VLM knowledge; attention to text is not guaranteed |
+| Goal image or pointed pixel | Language is grounded by another model first | Octo goal images, Steerable Policies | Precise; needs a grounding stage |
+
+FiLM computes $`\gamma(\ell)\odot F+\beta(\ell)`$ for a feature map $`F`$. RDT-1B alternates image and text cross-attention between layers because injecting both in every layer let the far more numerous image tokens overshadow the text.
+
+### Evidence that policies ignore language
+
+- **Blank instructions.** In [LIBERO-Plus](https://arxiv.org/abs/2510.13626) (2025), OpenVLA-OFT on the object suite performed almost as well with the instruction removed.
+- **Nonsense instructions.** In [LIBERO-PRO](https://arxiv.org/abs/2510.03827) (2025), replacing the command with random characters left the trajectories nearly unchanged.
+- **Counterfactual instructions.** LIBERO-CF (CoRL 2026) keeps the scene and asks for a different, feasible task. OpenVLA-OFT approached the requested object 4.7% of the time and performed the original training task 78.6% of the time. π0.5 was best among the baselines, with 30.8% grounding and 13.2% success.
+- **Real robots.** [OpenVLA-OFT](https://arxiv.org/abs/2502.19645) without FiLM followed the instruction 33% of the time in two ALOHA tasks, which is what random choice among the options gives. With FiLM it had the best grounding of all systems tested.
+
+The cause is in the data. If every training image of a closed drawer is paired with "open the drawer", the image alone predicts the action, and gradient descent has no reason to use $`\ell`$. CAST calls this posterior collapse. Standard LIBERO scores rarely reveal it, because in most suites each scene layout belongs to one task. LIBERO-Goal, where one scene hosts ten goals, is the exception, and vision-only scores are lower there.
+
+### Testing it
+
+Fix the scene and run $`M`$ instructions, all feasible. Record two numbers separately:
+
+- the **grounding rate**, the fraction of trials in which the robot approaches the object or location named in the command;
+- the **success rate**, the fraction in which it also completes the task.
+
+Compare grounding with chance level $`1/M`$, and add a blank-instruction control. A policy with high grounding and low success has a motor problem. A policy with high success on the training command and chance-level grounding has a language problem. Ten trials for each of four instructions already separates 25% from 80%.
+
+### Fixes, from cheapest to most expensive
+
+1. **Relabel existing data.** CAST asks a VLM what other instruction could apply at a given state and attaches matching atomic actions. It doubled success over the same VLA without relabeling, with no new robot data.
+2. **Strengthen conditioning at inference.** Counterfactual Action Guidance runs a language-free branch and amplifies the difference between the two action predictions. On LIBERO-CF it raised π0.5 grounding by 9.7 points without training and by 15.5 with a separate vision-action model.
+3. **Change the architecture.** Add FiLM or alternate the conditioning, as described above.
+4. **Collect several tasks per scene.** BridgeData V2 did this deliberately. It is the most reliable fix, because it removes the shortcut at the source.
+
+### Hierarchical interfaces
+
+Long instructions are usually split. A high-level model reads the user's request and the image and emits a short command; a low-level policy executes it. The design choice is how fine the command is:
+
+- **Skills** ("pick up the sponge"). [SayCan](https://arxiv.org/abs/2204.01691) (2022) chose among a fixed skill list. Hi Robot (2025) uses a VLM to produce these commands and to react to interjections such as "leave it alone".
+- **Language motions** ("move arm forward"). RT-H predicts them as an intermediate step. It beat RT-2 by 15% on diverse tasks, because dissimilar tasks share the same small motions.
+- **Mixed levels.** Steerable Policies (2026) accept subtasks, motions and pixel coordinates, so the high-level model can choose the level that the low-level policy handles best.
+
+Finer commands generalize better and are easier to correct, and they demand more calls to the high-level model.
+
+### Corrections
+
+Spoken corrections cost far less than teleoperated ones. YAY Robot reports gains from 15% to 50% on long bimanual tasks when a person gave live verbal corrections, and to 45% without the person after the high-level policy was fine-tuned on those corrections. RT-H fine-tuned on language-motion corrections beat RT-2 fine-tuned on teleoperated interventions by 50%. This works only if the low-level policy already obeys small commands, so pass the grounding test first.
+
+### Default choice
+
+Start from a pretrained VLA, collect at least two feasible tasks in every scene, log grounding separately from success, and add a VLM planner once single commands are followed reliably. How to split test conditions is covered in [Levels of Generalization](08_levels_of_generalization.md).
 
 ## Core Technical Ideas
 
@@ -184,13 +240,21 @@ is not an analysis.
 Language is increasingly used as an intermediate control channel rather than only as a task specification.
 
 - **Gemini Robotics-ER 1.5, 1.6 and 2**
-  - They decompose instructions, call tools, track progress and coordinate multiple robots.
+  - They decompose instructions, call tools and track progress; ER 2 (July 2026) adds multi-robot collaboration.
   - They hand natural-language steps to a VLA.
   - ER 1.6 (April 2026) added gauge and instrument reading developed with Boston Dynamics.
 - **π0.7 (April 2026)** accepts mixed prompts: subtask text, metadata about desired speed and quality, and subgoal images. "How to do it" becomes steerable at test time.
 - **Physical Intelligence's MEM** writes text summaries of past events as long-horizon memory.
 
 These designs make language a loggable, auditable interface between reasoning and control. However, they also inherit language-model failure modes, such as confident but wrong progress reports and plausible but unexecutable plans. Verification should therefore include grounded success detection, not only the model's own narration.
+
+**Update: October to December 2026**
+
+- **Language models as the controller.** [GPT-6 Astra](https://arxiv.org/abs/2609.24170) outputs end-effector targets directly. The authors stopped the real-robot test because of unsafe actions.
+- **Scene geometry matters more than prompting.** A controlled study found that a small interface with scene geometry raised the RoboDojo score of such agents [from 29.7 to 50.3](https://arxiv.org/abs/2611.16009).
+- **Trained policies still ignore instructions.** [Counterfactual instruction tests](https://arxiv.org/abs/2602.17659) (CoRL 2026 spotlight) show VLAs following visual shortcuts. Another study found six VLAs [reaching for the training location although their attention tracked the moved object](https://arxiv.org/abs/2611.32206).
+
+**Sources:** [Gemini Robotics 1.5 technical report](https://arxiv.org/abs/2510.03342) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/) · [Gemini Robotics ER 2](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-robotics-er-2/) · [π0.7](https://arxiv.org/abs/2604.15483) · [MEM](https://arxiv.org/abs/2603.03596)
 
 ## Key Systems / Methods / Papers
 
@@ -202,10 +266,12 @@ These designs make language a loggable, auditable interface between reasoning an
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -217,6 +283,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -249,6 +316,13 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [FiLM: Visual Reasoning with a General Conditioning Layer, AAAI 2018](https://arxiv.org/abs/1709.07871)
+- [When Vision Overrides Language: Evaluating and Mitigating Counterfactual Failures in VLAs, CoRL 2026](https://arxiv.org/abs/2602.17659)
+- [CAST: Counterfactual Labels Improve Instruction Following in Vision-Language-Action Models, arXiv 2025](https://arxiv.org/abs/2508.13446)
+- [RT-H: Action Hierarchies Using Language, arXiv 2024](https://arxiv.org/abs/2403.01823)
+- [Hi Robot: Open-Ended Instruction Following with Hierarchical Vision-Language-Action Models, ICML 2025](https://arxiv.org/abs/2502.19417)
+- [Yell At Your Robot: Improving On-the-Fly from Language Corrections, RSS 2024](https://arxiv.org/abs/2403.12910)
+- [Steerable Vision-Language-Action Policies for Embodied Reasoning and Hierarchical Control, arXiv 2026](https://arxiv.org/abs/2602.13193)
 - [Open X-Embodiment / RT-X](https://robotics-transformer-x.github.io/)
 - [OpenVLA](https://openvla.github.io/)
 - [Octo](https://octo-models.github.io/)
@@ -257,10 +331,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

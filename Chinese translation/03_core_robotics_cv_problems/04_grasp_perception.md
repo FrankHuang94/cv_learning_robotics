@@ -1,9 +1,9 @@
 # 抓取感知
 
-> **英文原文：** [Grasp Perception](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/04_grasp_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估抓取感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Grasp Perception](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/04_grasp_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“抓取感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [可供性检测](03_affordance_detection.md)、[面向操作的场景理解](05_scene_understanding_for_manipulation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,69 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 抓取感知从平面抓取矩形和对跖（antipodal）几何，发展到了稠密的 6-DoF 抓取提议网络。抓取质量取决于摩擦、碰撞、夹爪开口宽度、接近路径以及抓取之后的任务。在杂乱场景中，分割误差与位姿误差会与遮挡相互作用；基础模型可以提名目标物体或功能部件，但仍然需要几何可行性校验与闭环纠正。
+
+## 专题内容
+
+### 抓取何时能稳住
+
+每个接触只能在其摩擦锥之内施力。把接触 $`i`$ 能施加的力与力矩收集为力旋量 $`w_{i,1},\dots,w_{i,m}`$。当原点严格位于它们的凸包内部时，该抓取具有**力封闭**性，也就是说，接触力的某种组合可以抵抗任何微小扰动。Ferrari 与 Canny（1992）提出的 **epsilon 指标**用凸包内以原点为中心的最大球的半径来度量这一裕度：
+
+```math
+\mathcal{W}=\mathrm{conv}\Big(\bigcup_i\{w_{i,1},\dots,w_{i,m}\}\Big),\qquad \epsilon=\min_{w\in\partial\mathcal{W}}\lVert w\rVert
+```
+
+对两指夹爪，这可以简化为对跖检验：两个接触点之间的连线必须位于两个摩擦锥之内，锥的半角为 $`\arctan\mu`$。当 $`\mu=0.4`$ 时为 22°。以向上加速度 $`a`$ 提起质量 $`m`$ 所需的夹持力至少为 $`m(g+a)/(2\mu)`$，对 0.5 kg、5 m/s² 约为 9 N。
+
+该分析假设刚体、已知摩擦和准静态运动。它还混合了力与力矩的单位，因此 $`\epsilon`$ 取决于一个长度尺度。得分能较好地对候选排序，但对绝对成功率的预测较差。
+
+### 方法家族
+
+| 家族 | 输出 | 代表方法 | 适合 |
+|---|---|---|---|
+| 平面（4 自由度） | 图像位置、角度、宽度 | GG-CNN、Dex-Net 2.0 | 自上而下的料箱抓取；GG-CNN 的闭环频率最高 50 Hz |
+| 6 自由度，采样加评分 | 排序后的候选位姿 | GPD、6-DOF GraspNet | 任意接近方向，便于检查 |
+| 6 自由度，稠密预测 | 每个场景点一个抓取 | Contact-GraspNet、GSNet、AnyGrasp | 杂乱场景，一次前向处理整个场景 |
+| 6 自由度，生成式 | 每个分割物体的多样化样本 | SE(3)-DiffusionFields、GraspGen | 大规模目标集合、多种夹爪 |
+| 吸附 | 点、法向、密封得分 | Dex-Net 3.0、SuctionNet-1Billion | 光滑的箱子与袋子；不适合多孔或曲率很大的表面 |
+
+灵巧手增加了许多关节，因此标签来自仿真中的优化。DexGraspNet 包含 132 万个 ShadowHand 抓取。DexGraspNet 2.0 报告仅在仿真中训练，在真实杂乱场景中成功率为 90.7%。多根手指必须同时到达接触，因此与平行夹爪相比，这类手在闭合过程中从触觉反馈获益更多。
+
+### GraspNet-1Billion 协议
+
+- **数据：** 190 个场景、两台相机采集的 97,280 张 RGB-D 图像、88 个物体、超过 11 亿个标注抓取。测试场景分为已见、相似和新物体三组。
+- **评分：** 预测先经过非极大值抑制（3 cm，30°），每个物体最多保留十个抓取。对前 $`k`$ 个抓取计算精确率，$`k=1,\dots,50`$，摩擦系数从 0.2 到 1.2、步长 0.2，然后取平均。发生碰撞的抓取算作失败。
+- **如何解读：** 摩擦系数 0.4 下的 AP 是最严格的一列。使用 RealSense 输入的 GSNet 在已见、相似和新物体上分别得到 65.7、53.8 和 24.0 AP，可见新物体使得分损失一半以上。
+- **未涵盖：** 可达性、负载、闭合过程中物体的移动以及执行。用它来比较检测器，然后统计真实抓取次数。
+
+### 从检测到运动
+
+1. 分割目标，去掉落在其他物体上的抓取。
+2. 用观测点检查张开夹爪的扫掠体积。在目标附近把未观测空间视为被占据。
+3. 把一组抓取（例如最好的 100 个）作为可互换的目标交给运动规划器。单个最优抓取往往不可达。
+4. 从 5 到 10 cm 外沿抓取轴接近，并用腕部相机重新检测。
+5. 用夹爪开口宽度和力做确认，然后缓慢提起。
+
+第 3 步可以解释狭窄空间中的许多结果。GraspGen（NVIDIA，2025）报告孤立物体的成功率为 90.5%，货架上为 71.4%，后者中规划器过滤掉了大部分抓取。在同一项小规模真实机器人实验中，AnyGrasp 平均为 63.7%，M2T2 为 52.6%。
+
+### VLA 何时可以取代检测器？
+
+GraspVLA（2025）的作者给出了直接比较，对手是 AnyGrasp 与 Grounding DINO 的组合：
+
+| 测试 | GraspVLA | AnyGrasp |
+|---|---|---|
+| 语言指定的物体 | 93.3% | 91.6% |
+| 常见物体，任意抓取 | 93.3% | 100% |
+| 透明物体，任意抓取 | 86.6% | 10.0% |
+| 速度 | 5 Hz | 37 Hz |
+
+在深度失效的场合，以及抓取必须配合下一个动作的场合（例如握住水壶的把手），学习到的策略占优。在要求高吞吐量、使用没有示范数据的新夹爪，以及每个动作执行前都必须做碰撞检查的场合，显式检测器仍然更合适。通用策略能否弥合这些差距仍有争议，而且已发表的比较每种条件只有几十次试验。
+
+### 默认选择
+
+- **物流中的箱子和袋子：** 带密封得分的吸附。
+- **混合刚性物品：** 稠密 6 自由度检测器、分割掩码和支持目标集合的规划器。
+- **透明或光亮物品：** 先解决深度问题，见[面向操作的场景理解](05_scene_understanding_for_manipulation.md)。
+- **功能性抓取：** 把检测器与[可供性区域](03_affordance_detection.md)结合。
 
 ## 核心技术思想
 
@@ -91,6 +154,14 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **[GraspGen](https://arxiv.org/abs/2507.13097)**（NVIDIA，2025 年 7 月）用扩散模型生成 6 自由度抓取，再用在其自身生成样本上训练的判别器打分，并公开了 5300 万个仿真抓取。
+- **[GraspGen-X](https://arxiv.org/abs/2606.00998)**（CVPR 2026）以夹爪的扫掠体积为条件，在 20 亿个抓取上训练，能用于训练中未见过的真实夹爪。
+- **[GraspVLA](https://arxiv.org/abs/2505.03233)**（2025 年 5 月）用 10 亿帧合成图像加上来自互联网的接地数据预训练抓取 VLA。
+- **[AnyDexGrasp](https://arxiv.org/abs/2502.16420)** 根据数百次真实抓取尝试，为每种灵巧手学习一个决策模型，并报告在三种手和 150 多个新物体上成功率为 75–95%。
+- **[OmniDex](https://arxiv.org/abs/2610.11194)**（NeurIPS 2026）提供 260 万个杂乱场景和 4 亿个灵巧抓取。
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -99,8 +170,10 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 | Dex-Net 2.0 | 2017 | 抓取学习 | 合成的解析式抓取监督 |
 | AnyGrasp | 2023 | 抓取检测 | 杂乱场景中的通用 6 自由度抓取候选 |
+| GraspGen | 2025 | 抓取生成 | 基于扩散生成 6-DoF 抓取，并由学习得到的判别器打分，适用于多种夹爪 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -144,9 +217,17 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [Planning Optimal Grasps (Ferrari and Canny), ICRA 1992](https://people.eecs.berkeley.edu/~jfc/papers/92/FCicra92.pdf)
+- [GraspNet-1Billion project and benchmark, CVPR 2020](https://graspnet.net/)
+- [Graspness Discovery in Clutters (GSNet), ICCV 2021](https://arxiv.org/abs/2406.11142)
+- [AnyGrasp, T-RO 2023](https://arxiv.org/abs/2212.08333)
+- [GraspGen: Diffusion-based 6-DOF Grasping, 2025](https://arxiv.org/abs/2507.13097)
+- [Dex-Net 3.0 (suction), ICRA 2018](https://arxiv.org/abs/1709.06670)
+- [DexGraspNet 2.0, 2024](https://arxiv.org/abs/2410.23004)
+- [GraspVLA, 2025](https://arxiv.org/abs/2505.03233)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

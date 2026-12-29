@@ -1,9 +1,9 @@
 # 运动与时序感知
 
-> **英文原文：** [Motion and Temporal Perception](../../robotics-cv-knowledge-base/02_robot_perception_foundations/04_motion_and_temporal_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估运动与时序感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Motion and Temporal Perception](../../robotics-cv-knowledge-base/02_robot_perception_foundations/04_motion_and_temporal_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“运动与时序感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [深度、立体视觉与 RGB-D](03_depth_stereo_rgbd.md)、[状态估计与不确定性](05_state_estimation_and_uncertainty.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,75 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就运动与时序感知而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 图像运动包含什么
+
+图像运动混合了两种原因：相机动了，或场景中有东西动了。对于深度为 $`Z`$、归一化坐标为 $`(x,y)`$ 的静止点，线速度为 $`(v_x,v_y,v_z)`$、角速度为 $`(\omega_x,\omega_y,\omega_z)`$ 的相机看到
+
+```math
+\begin{aligned}
+\dot x&=\frac{-v_x+x v_z}{Z}+xy\,\omega_x-(1+x^2)\,\omega_y+y\,\omega_z,\\
+\dot y&=\frac{-v_y+y v_z}{Z}+(1+y^2)\,\omega_x-xy\,\omega_y-x\,\omega_z.
+\end{aligned}
+```
+
+由此得到三个事实。旋转光流与深度无关，因此陀螺仪可以预测并去除它。平移光流与深度的倒数成正比，这就是单目运动只能恢复相差一个尺度的结构的原因。同一个矩阵也是视觉伺服的交互矩阵，见 [闭环机器人视觉](../08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md)。
+
+### KLT：经典跟踪器
+
+Lucas-Kanade 假设亮度恒定，且每个小窗口只有一个位移 $`\delta`$。线性化后得到一个二乘二方程组：
+
+```math
+\underbrace{\sum_{w}\begin{bmatrix}I_x^2 & I_xI_y\\ I_xI_y & I_y^2\end{bmatrix}}_{G}\delta=-\sum_{w}I_t\begin{bmatrix}I_x\\ I_y\end{bmatrix}.
+```
+
+$`G`$ 的特征值说明图像块是否可跟踪。两个大特征值表示角点。一个大特征值表示边缘，此时沿边缘方向的运动不可见（孔径问题）。KLT 按较小的特征值选点，在图像金字塔上由粗到细跟踪，并剔除前向-后向轨迹回不到起点的点。它在 CPU 上以相机帧率运行，在有纹理处达到亚像素精度，至今仍是 VINS-Mono 和 OpenVINS 等系统的前端。它在运动模糊、光照变化和大幅外观变化下失效。[Baker 和 Matthews](https://www.ri.cmu.edu/publications/lucas-kanade-20-years-on-a-unifying-framework/) 统一了各种变体。
+
+### 方法类别
+
+| 类别 | 输出 | 代表方法与速度 | 用途 |
+|---|---|---|---|
+| 稀疏 KLT | 数百条 2D 轨迹 | CPU，相机帧率 | 里程计、稳像 |
+| 稠密光流 | 两帧之间每像素一个 2D 向量 | SEA-RAFT：1080p 输入 21 fps，RTX 3090 | 运动掩码、短时图像变形 |
+| 场景流 | 每像素或每点的 3D 运动 | RAFT-3D，输入 RGB-D 或双目图像对 | 机器人附近的运动物体 |
+| 点跟踪 | 带可见性的长时 2D 轨迹 | TAPNext：256 个点每帧约 5 ms，H100 | 穿过遮挡的物体运动 |
+
+**光流。** [RAFT](https://arxiv.org/abs/2003.12039)（ECCV 2020）确立了当前的设计：先计算所有像素对之间的相关性，再做循环细化。[SEA-RAFT](https://arxiv.org/abs/2405.14793)（2024）提高了速度，并为每个像素预测一个混合分布，可用作置信度。两帧光流没有记忆，因此把它在许多帧上串接起来会漂移，并在遮挡处中断。
+
+**点跟踪** 在整段视频中跟随选定的表面点。[TAP-Vid](https://arxiv.org/abs/2211.03726) 定义了这一任务。它的位置指标是在缩放到 256 乘 256 的帧上，对 1、2、4、8 和 16 px 阈值下的精度取平均，因此高分在原始分辨率下仍可能意味着数个像素的误差。对机器人来说，关键区别在于在线还是离线。许多跟踪器需要读取整段视频。[CoTracker3](https://arxiv.org/abs/2410.11831) 有一个在短窗口上工作的在线版本。[TAPNext](https://arxiv.org/abs/2504.05579) 逐帧输出；其论文报告在 H100 上最坏情况延迟为 5 ms，而在线 CoTracker3 必须先填满 8 帧缓冲，延迟为 80 ms。
+
+**场景流。** [RAFT-3D](https://arxiv.org/abs/2012.00726) 为每个像素估计一个刚体运动，并把像素软分组为物体。它的深度分量较弱。若 1 m 处深度噪声为 3.8 mm，在 30 Hz 下对两帧做差分得到
+
+```math
+\sigma_{v_z}=\sqrt{2}\times 3.8\ \mathrm{mm}\times 30\ \mathrm{Hz}\approx 160\ \mathrm{mm/s}.
+```
+
+这与桌面上许多物体的运动速度相当。应至少在 5 到 10 帧上滤波，或对物体的所有点拟合一个刚体运动。
+
+### 区分物体运动与自身运动
+
+有了深度和相机位姿变化，就可以预测静止世界会产生的光流并将其减去。残差标示出独立运动。这个方法有已知的漏洞：
+
+- 很小的位姿误差会在各处产生残差，在近处表面上最大。应相对于预测的不确定性设置阈值。
+- 没有深度时，只剩下对极约束。沿自身极线运动的物体看起来是静止的，例如正前方同向行驶的汽车。
+- 机器人自身的手臂和夹爪也在图像中运动。用运动学模型把它们掩掉。
+- 停下来的物体仍然可以移动。这一点必须由语义提供。
+
+[Segment Any Motion in Videos](https://arxiv.org/abs/2503.22268)（CVPR 2025）等近期工作把长时轨迹与语义特征结合，并用 SAM 2 生成稠密掩码。它的离线效果很强；在线使用还需要验证。
+
+### 模糊与延迟
+
+以像素计的模糊长度为 $`f\,v\,t_{\mathrm{exp}}/Z`$。焦距 600 px 的腕部相机以 0.5 m/s 运动，距场景 0.5 m，曝光 10 ms，会产生 6 px 的拖影。用更多的光照换取更短的曝光，比更好的跟踪器更有价值。极快的运动适合使用事件相机，见 [事件相机与高速视觉](../05_multimodal_perception/06_event_cameras_and_high_speed_vision.md)。
+
+每条轨迹都是对过去的陈述。应利用估计的速度和测得的延迟，把它外推到动作生效的时刻。在 100 ms 延迟和匀速运动下，这可以消除大部分滞后；对于被抛接或弹跳的物体，运动模型比跟踪器更重要。
+
+### 策略如何使用运动
+
+- **以轨迹为接口。** [ATM](https://arxiv.org/abs/2401.00025) 从视频中预测未来的点轨迹，并以此作为策略的条件。[Im2Flow2Act](https://arxiv.org/abs/2407.15208) 利用物体光流从人类视频迁移。[RoboTAP](https://arxiv.org/abs/2308.15975) 在少量示范后对跟踪点做伺服。
+- **原始帧历史。** 加入过去的帧可能损害模仿学习。[Wen 等人](https://arxiv.org/abs/2010.14876) 描述了“模仿者”（copycat）失效：策略学会重复自己的上一个动作，因为该动作可以从历史中预测出来。这是许多操作策略只使用一到两帧的原因之一。
+
+策略应看到多少历史、以何种形式看到，仍无定论。轨迹这类紧凑的运动特征是一个候选答案，因为它们携带速度信息，又不带完整的外观历史。
 
 ## 核心技术思想
 
@@ -102,6 +170,7 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 | Factor graphs / GTSAM | 2012 | 优化 | 统一多传感器状态估计 |
 | RAFT | 2020 | 光流 | 迭代式稠密运动估计 |
 | TAPIR | 2023 | 跟踪 | 穿越遮挡的长程点跟踪 |
+| CoTracker3 | 2024 | 点跟踪 | 在真实视频上以伪标签训练，可跟踪可见与被遮挡的点 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -144,9 +213,17 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [Lucas-Kanade 20 Years On: A Unifying Framework, 2004](https://www.ri.cmu.edu/publications/lucas-kanade-20-years-on-a-unifying-framework/)
+- [RAFT: Recurrent All-Pairs Field Transforms for Optical Flow, 2020](https://arxiv.org/abs/2003.12039)
+- [SEA-RAFT: Simple, Efficient, Accurate RAFT, 2024](https://arxiv.org/abs/2405.14793)
+- [RAFT-3D: Scene Flow using Rigid-Motion Embeddings, 2020](https://arxiv.org/abs/2012.00726)
+- [TAP-Vid: A Benchmark for Tracking Any Point, NeurIPS 2022](https://arxiv.org/abs/2211.03726)
+- [CoTracker3, 2024](https://arxiv.org/abs/2410.11831)
+- [TAPNext: Tracking Any Point as Next Token Prediction, 2025](https://arxiv.org/abs/2504.05579)
+- [Any-point Trajectory Modeling for Policy Learning, 2023](https://arxiv.org/abs/2401.00025)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

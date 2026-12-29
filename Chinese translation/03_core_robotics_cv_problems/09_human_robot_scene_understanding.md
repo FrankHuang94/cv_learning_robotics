@@ -1,9 +1,9 @@
 # 人机场景理解
 
-> **英文原文：** [Human Robot Scene Understanding](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/09_human_robot_scene_understanding.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估人机场景理解，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Human Robot Scene Understanding](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/09_human_robot_scene_understanding.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“人机场景理解”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [可变形物体感知](08_deformable_object_perception.md)、[机器人感知中的失效模式](10_failure_modes_in_robot_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,71 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就人机场景理解而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 需要估计人的哪些信息
+
+| 量 | 典型方法 | 报告的精度 | 用途 |
+|---|---|---|---|
+| 存在与距离 | 安全激光扫描仪、光幕、安全级 3D 相机 | 经认证的容差 | 减速与停止 |
+| 2D 关键点 | ViTPose | COCO test-dev 上 80.9 AP | 注意力、活动 |
+| 3D 人体 | HMR 2.0 | 3DPW 上关节误差 70 mm，以骨盆对齐 | 按身体部位计算接近程度、预测 |
+| 注视目标 | Gaze-LLE | CVPR 2025 时的最高水平 | 人在关注谁或什么 |
+
+这 70 mm 不包含人的绝对位置误差。要得到人与机器人的距离，请把关键点与实测深度结合。
+
+### 速度与间距监控
+
+只要到每个人的距离都大于保护性间隔距离，机器人就可以运动：
+
+```math
+S_p=S_h+S_r+S_s+C+Z_d+Z_r
+```
+
+- $`S_h=v_h(T_r+T_s)`$ 是系统反应并停止期间人走过的距离。默认接近速度为 $`v_h=1.6`$ m/s。
+- $`S_r=v_rT_r`$ 是机器人在反应时间内的运动，$`S_s`$ 是其停止距离。
+- $`C`$ 是身体部位在被感知之前可能侵入的距离。$`Z_d`$ 和 $`Z_r`$ 是人与机器人的位置不确定性。
+
+一个数值仅作示意的例子：反应时间 0.2 s，停止时间 0.4 s，机器人速度 1 m/s 且线性制动，最后三项合计 0.1 m。总和为 0.96 + 0.20 + 0.20 + 0.10 = 1.46 m。感知延迟每增加 100 ms，就要增加 0.26 m。一个已发表的系统使用速度 0.5 m/s 的 UR3，反应时间 28 ms，停止时间 400 ms，得到约 0.8 m。因此，延迟决定占地面积；更慢但更准的网络可能让工作单元变得更差。
+
+另一种方式是**功率与力限制**：只要低于针对每个身体部位规定的压力和力的限值，就允许接触。两种模式可以很好地结合。当人接近时减速，对头部则停止，因为头部不允许接触。
+
+### 标准
+
+ISO 10218-1 和 -2 于 2025 年修订，吸收了 ISO/TS 15066 的大部分内容，后者此前是一份单独的技术规范。由于标准文本需要购买，本节的概括依据的是一篇 2026 年的综述文章和一家制造商的访谈。
+
+- 协作现在是应用的属性。“协作机器人”这一术语已被取消。
+- 速度与间距监控、功率与力限制以及手动引导控制都被表述为安全功能。II 类机器人要求达到 PL d 或 SIL 2，较轻型的 I 类机器人要求达到 PL b 或 SIL 1。
+- 适用范围不包括家用和医疗用途，也不包括安装在移动平台上的机器人，因此家用人形机器人需要其他标准。
+- 欧盟《机械法规》自 2027 年 1 月 20 日起适用。
+
+神经网络人体跟踪器没有这样的安全等级。公认的架构分为两层。经认证的传感器和控制器保证停止。学习型感知运行在其上层，通过提前减速、重新规划或等待，使停机更少发生。
+
+### 运动与意图
+
+对行走的人，在 2019 年的一项比较中，恒速模型优于学习型预测器，因此请始终把它作为基线。对伸手的手臂，有用的预测时域很短。注视、头部朝向和伸手起始等意图信号有助于选择机器人的下一个任务。谨慎的设计只允许预测扩大保护区域，绝不允许缩小它。
+
+### 物品交接
+
+交接分为两个阶段，两个阶段的感知方式不同。
+
+1. **接触之前：** 检测有人在递出或索要物体，估计物体与手的位姿，并选择不碰到手指的抓取。机器人递给人时，要把手柄或空出的一侧朝向人。
+2. **接触期间：** 视觉被遮挡，因此由力来判断。当测得的负载转移到人身上时松开，没有转移时继续握住。
+
+HandoverSim 基于录制的人体运动提供了可复现的基准。它把接触人手和物体掉落算作失败。
+
+### 隐私
+
+家中的机器人还会拍到从未同意被拍的访客和家人。2022 年，《麻省理工科技评论》（MIT Technology Review）报道，iRobot 的 Roomba J7 开发版本拍摄的私密图像被外包标注人员发布到网上。iRobot 表示，其付费测试者签署了同意协议。可行的措施包括：在设备上把图像转换为关键点，默认不存储原始视频，录制时给出提示，并设定删除日期。欧盟《人工智能法案》自 2025 年 2 月 2 日起禁止在工作场所推断情绪，医疗或安全原因除外。这限制了工业产品中的“工人状态”类功能。
+
+### 失效案例与默认选择
+
+- 坐着、蹲着或被部分遮挡的人会漏检。请专门测试这些姿态。
+- 抱着大箱子的人看起来不再像人。距离感知不能依赖分类结果。
+- 人体模型、海报和镜子会引起误停。
+- 测试矩阵应包含不同的肤色、服装以及轮椅。
+
+先用经认证的扫描仪实现停止功能，再加入基于深度、按身体部位计算的距离以实现平滑减速，并把注视和意图当作提示。学习型感知自身如何取得安全等级，目前尚无答案。
 
 ## 核心技术思想
 
@@ -91,6 +155,13 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **有人在场的数据。** [HABIT](https://arxiv.org/abs/2606.31682) 获得 [NeurIPS 2026 奖项的亚军（runner-up）](https://blog.neurips.cc/2026/12/08/neurips-2026-best-paper-awards/)，录制了 10,000 多个回合，其中有一个人担任协作者、同事或监督者。
+- **有人主动参与的基准。** [HARP-Bench](https://arxiv.org/abs/2611.11123)（CoRL 2026）测试操作过程中的提示、打断以及人机同处一处的情形。[Follow-Bench 2.0](https://arxiv.org/abs/2611.32579)（NeurIPS 2026）测试顾及社交规范的人员跟随。两者都在仿真中运行。
+- **感知。** [SAM 3D Body](https://arxiv.org/abs/2602.15989) 从单张图像恢复身体、手部和足部姿态。
+- **导航。** [SocialNav](https://arxiv.org/abs/2511.21135)（CVPR 2026）用 700 万个样本训练顾及社交规范的导航，并报告成功率比此前最好的方法高 38%。
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -99,6 +170,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -141,9 +213,17 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [Comparative Analysis of ISO 10218 (2011 vs. 2025) and Integration of ISO/TS 15066, 2026](https://arxiv.org/abs/2602.17822)
+- [Safe Physical HRI: Speed and Separation Monitoring with Power and Force Limiting, IROS 2019](https://arxiv.org/abs/1908.03046)
+- [Vision-Based Safety System for Barrierless Human-Robot Collaboration, IROS 2022](https://arxiv.org/abs/2208.02010)
+- [Object Handovers: a Review for Robotics, 2020](https://arxiv.org/abs/2007.12952)
+- [HandoverSim, ICRA 2022](https://arxiv.org/abs/2205.09747)
+- [What the Constant Velocity Model Can Teach Us About Pedestrian Motion Prediction, 2019](https://arxiv.org/abs/1903.07933)
+- [Humans in 4D (HMR 2.0), ICCV 2023](https://arxiv.org/abs/2305.20091)
+- [A Roomba recorded a woman on the toilet, MIT Technology Review 2022](https://www.technologyreview.com/2022/12/19/1065306/roomba-irobot-robot-vacuums-artificial-intelligence-training-data-privacy/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

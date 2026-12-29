@@ -1,9 +1,9 @@
 # 领域现状
 
-> **英文原文：** [State of the Field](../../robotics-cv-knowledge-base/10_frontier_2024_2026/00_state_of_the_field.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 前沿
-> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估领域现状，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [State of the Field](../../robotics-cv-knowledge-base/10_frontier_2024_2026/00_state_of_the_field.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 前沿  
+> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估“领域现状”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [2024 年突破](01_2024_breakthroughs.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -14,7 +14,75 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就领域现状而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 本页跟踪什么
+
+这是一张按任务类别划分的成熟度地图。它回答机器人能可靠地做什么、在有利条件下能做什么、目前还不能做什么，并指明证据。数字来自论文，因此变化较慢。新闻、融资和产品发布见“近期进展”一节以及 [2026 年产业现状](08_industry_status_2026.md)。
+
+下文使用的证据等级：
+
+- **A：** 规模化运行，尝试次数和失败次数均有统计并已公布。
+- **B：** 有公开协议的受控试验。**B+** 表示盲测、多地点试验或在公开评测服务器上计分。
+- **C：** 公司给出的数字，没有协议。
+- **D：** 演示视频。
+
+等级衡量的是对一项结果了解多少。许多令人印象深刻的系统只处于 C 或 D。
+
+### 能可靠完成的任务
+
+| 任务类别 | 证据 | 等级 | 奏效的原因 |
+|---|---|---|---|
+| 限定服务区内的无人驾驶载客 | 截至 2025 年 1 月[无人驾驶载客里程达 5670 万英里](https://arxiv.org/abs/2505.01515)，严重伤害事故比人类基准少 85%（95% 区间为 39-99%，Waymo 自己的研究） | A | 区域受限、传感器冗余、多年失败数据 |
+| 在崎岖地面行走 | [ANYmal](https://arxiv.org/abs/2201.08117) 完成 2.2 km 山地徒步，没有跌倒 | B | 精确的关节感知、在仿真中训练、能够忽略错误的地形图 |
+| 基本静态场景中的定位与建图 | [ORB-SLAM3](https://arxiv.org/abs/2007.11898) 使用立体相机和 IMU，在 EuRoC 无人机序列上平均误差为 3.6 cm | B | 有纹理、已标定、传感器同步 |
+| 从料箱中拾取各种刚性物品 | [AnyGrasp](https://arxiv.org/abs/2212.08333) 清空装有 300 多种未见物体的料箱，成功率 93.3%，每小时拾取 900 次以上 | B | 任何稳定抓取都算成功，且重试代价低 |
+| 有 CAD 模型的刚体位姿 | 在 [BOP 2024](https://arxiv.org/abs/2504.02812) 中，面向未见物体的最佳方法与 2023 年针对其物体训练的最佳方法相差不到 4%，每幅图像耗时 24.9 s；另一种更快的方法只需 0.8 s | B+ | 几何已知、大规模合成训练集 |
+
+### 有条件地完成的任务
+
+| 任务类别 | 证据 | 等级 | 限制条件 |
+|---|---|---|---|
+| 把物品放入装满的货架 | [Amazon](https://arxiv.org/abs/2505.04572) 统计了 100,000 次尝试：成功率 85.9%，缺陷率 4.8%，每小时 224 件，人工为 243 件 | A | 缺陷率、细薄和可变形物品 |
+| 亚毫米间隙的装配 | [IndustReal](https://arxiv.org/abs/2305.17110)：600 次试验成功率 83-99%。[HIL-SERL](https://arxiv.org/abs/2410.21845)：在机器人上训练 1-2.5 小时后接近完美 | B | 每个零件或任务一个策略 |
+| 折叠揉皱的衣物 | [SpeedFolding](https://arxiv.org/abs/2208.10552)：成功率 93%，平均不到 120 s | B | 平整桌面、视野清晰、一次一件衣物 |
+| 在新房间对新物体执行单项技能 | [Lin 等人](https://arxiv.org/abs/2410.18647)：在 32 个环境中采集数据后约 90% | B | 每项技能都要重新采集数据 |
+| 在家中取回指定名称的物体 | [OK-Robot](https://arxiv.org/abs/2401.12202)：十个家庭中为 58.5%，清理杂物后为 82% | B | 杂乱、物体匹配错误、抓取位姿不可达 |
+
+### 目前还做不到的任务
+
+- **长时程家务活动。** 2025 年 BEHAVIOR 挑战赛的获胜者在 50 项仿真任务上获得了[可得分数的 26%](https://arxiv.org/abs/2512.06951)（B+）。
+- **仅凭指令掌握新技能。** 在 [RoboArena](https://arxiv.org/abs/2506.18123) 的多地点盲测中，通才策略在拾取放置上的表现远好于工具使用、布料、精确对准或多步任务（B+）。
+- **多种变化同时出现。** 在 [THE COLOSSEUM](https://arxiv.org/abs/2402.08191) 上，光照、颜色、干扰物和相机位姿同时改变会使成功率至少损失 75%（B，仿真并经真实世界核对）。
+- **通用机器人无人值守地完成整个班次。** 目前找到的最详细的干预统计来自 Boston Dynamics 于 2026 年 12 月公布的[为期一周的 Atlas 试点](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/)：约每 20 分钟一次人工干预，速度约为要求的一半（C）。
+
+### 解释上表的四个变量
+
+1. **重试的代价。** 料箱拾取能容忍 7% 的失手率，因为下一次尝试只需几秒。掉落的盘子则不行。
+2. **状态能否测量。** 刚性物体和地形具有紧凑的几何。布料、食物和线缆则没有。
+3. **仿真能否提供数据。** 对行走和刚性接触可以。对柔软接触和家居多样性则较弱。
+4. **步骤数量。** 若第 $`i`$ 步以概率 $`p_i`$ 成功，且失败以概率 $`r_i`$ 被发现并修复，则对于相互独立的步骤
+
+```math
+P_{\text{task}} = \prod_{i=1}^{n} \bigl( p_i + (1 - p_i)\, r_i \bigr).
+```
+
+十个成功率为 95% 的步骤在没有恢复时得到 60%。如果 80% 的失败被修复，每一步升到 99%，整个任务升到 90%。因此，恢复能力的收益相当于把原始失败率降到五分之一，而它恰恰是公开证据最少的能力。
+
+### 一项主张需要多少证据
+
+二十次试验全部成功，与低至 84% 的真实成功率仍然相容（95% Wilson 区间）。若 $`n`$ 次试验中没有失败，失败率的 95% 上界约为 $`3/n`$，因此声称 99.9% 大约需要 3,000 次无失误试验。实验室论文很少运行超过几百次，所以它们能证明一种方法更好，却不能证明工业级可靠性。
+
+### 如何让一项任务在表中上移
+
+- **D 到 C：** 说明尝试次数和成功判定规则。
+- **C 到 B：** 公布起始条件、重置、干预和每一次失败。
+- **B 到 B+：** 让他人选择物体并执行试验。
+- **B+ 到 A：** 运行数月，并按原因公布每千次尝试的失败数。
+
+### 已有定论与仍有争议之处
+
+有三项发现得到充分支持：环境和物体的多样性比示范数量更重要；在许多任务上预训练会减少新任务所需的数据（[TRI 的盲测研究](https://arxiv.org/abs/2507.05331)报告减少到 1/3 至 1/5）；学习得到的策略在视觉偏移下会损失大量性能。还有两个问题没有答案：仅靠更多数据能否把失败率从 10% 降到 0.1%，还是必须依靠强化学习和显式检查；以及一个实验室机器人上的结果能否在另一个实验室的机器人上成立。参见[主要争论](../00_scope_and_map/03_major_debates.md)以及[评估与基准](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md)。
 
 ## 核心技术思想
 
@@ -88,30 +156,26 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-**研究现状快照，2026 年 10 月 18 日**
+**研究现状快照，2026 年 12 月 29 日**
 
-- “推理器 + 执行器”的分层式 VLA 已成为标准架构。
-- 在若干工业技术栈中，人形机器人的全身控制已实现端到端学习。
-- 对 VLA 进行强化学习（RL）微调（RECAP、πRL、SimpleVLA-RL）已成为常规做法。
-- 视频生成式世界模型如今被用作数据引擎、评估器，并在世界-动作模型（world action model）中充当策略骨干网络。
-- 开放模型（openpi、GR00T N1.7、X-VLA、SmolVLA、RDT2、LingBot）与 LeRobot 使其中许多思路得以复现。
+- **两类模型目前并列领先。** 一类是上层带有推理层的 VLA，另一类是同时预测视频与动作的世界动作模型。首个条件匹配的对比显示后者略占优势，且扰动越大优势越明显。
+- **通用多模态模型无需机器人训练即可控制机器人。** 它们能完成大多数简单任务，但速度慢、成本高，且不擅长接触操作。
+- **人类视频是最大规模模型的主要预训练来源**，机器人数据则用于接地与微调。
+- **强化学习已在真实机器人机队上运行**，但往往不公布成功率。
+- **评估变得更严格，结果也不再那么好看。** 带置信区间的真机试验显示，多步任务的成功率最高只有 37%。多个常用仿真基准被发现可以靠捷径完成。
+- **开放模型**已覆盖上述大部分思路：openpi、GR00T N1.7、MolmoAct 2、X-VLA、SmolVLA、RDT2 与 LingBot-VLA 2.0。
 
-**产业现状快照，2026 年 10 月 18 日**
+**产业现状快照，2026 年 12 月 29 日**
 
-- **资本处于历史最高水平。** 据 Crunchbase 统计，仅 2026 年上半年机器人领域风险投资就约达 $18.8B，超过 2025 年全年总额。
-- **估值高企：**
-  - Figure：$39B（2025 年 9 月）。
-  - Skild AI：超过 $14B（2026 年 1 月）。
-  - Physical Intelligence：据报道约 $11B（2026 年）。
-- **首批人形机器人厂商已进入公开市场：**
-  - Unitree 于 2026 年 8 月 19 日在上海科创板上市，首日收盘市值约 342B CNY。
-  - Agility 已达成一项 SPAC 交易。
-  - AgiBot 与 Galbot 正在筹备香港上市。
-- **部署数量仍以千台计，能力证据仍主要为公司自报。**
-  - 2025 年全球人形机器人出货量约 13,000 台。
-  - 中国国家发展改革委（NDRC）于 2025 年 11 月就 150 余家人形机器人企业的泡沫风险发出警示。
+- **资本处于历史最高水平。** 据 Crunchbase 统计，2026 年截至约 6 月中旬，机器人领域风险投资已达 188 亿美元，超过 2025 年全年的 150 亿美元。
+- **公开市场已经打开。** Unitree（宇树）于 2026 年 8 月在上海上市；Agility 于 11 月成为首家在美国上市的人形机器人专业公司。
+- **出货量成倍增长。** 据 Counterpoint 统计，2026 年前九个月人形机器人出货量超过 38,000 台。IDC 预计全年约为 70,000 台，而 2025 年为 18,000 台。
+- **大多数机器人用于科研、教育、表演和数据采集。** 工厂应用仍处于试点阶段。
+- **公开的最佳可靠性数据仍然平平。** Atlas 在 Hyundai 佐治亚州工厂完成了 98% 的零件排序，约每 20 分钟需要一次人工干预，速度约为要求的一半。
 
-**差距所在。** 决定性的差距在于：一侧是资本与演示，另一侧是经独立测量、计入人工干预的可靠性。
+**差距所在。** 资金、出货量与演示的增长，远远快于经独立测量并计入人工干预的可靠性。
+
+**来源：** [Crunchbase: Q3 2026 robotics funding](https://news.crunchbase.com/venture/q3-2026-us-china-robotics-startup-funding-jumps-physical-ai-push/) · [F-Prime: robotics investing in 2026](https://www.therobotreport.com/the-best-of-times-the-worst-of-times-robotics-investing-in-2026/) · [TNW: Physical Intelligence round and pi1](https://thenextweb.com/news/physical-intelligence-1-5bn-20-6bn-valuation-pi1) · [Counterpoint: Q3 2026 humanoid shipments](https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service) · [IDC: H1 2026 humanoid tracker (Chinese)](https://www.idc.com/resource-center/blog/%E5%8D%8A%E5%B9%B4%E5%87%BA%E8%B4%A7-2-5-%E4%B8%87%E5%8F%B0%EF%BC%8C%E5%90%8C%E6%AF%94%E5%A2%9E%E9%95%BF432-1%EF%BC%9A%E5%85%A8%E7%90%83%E4%BA%BA%E5%BD%A2%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%95%86%E4%B8%9A/) · [Google DeepMind: Gemini Robotics 2.5](https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence) · [NVIDIA at CoRL 2026: GR00T 2, Isaac Lab 3.0](https://blogs.nvidia.com/blog/robotics-simulation-advancements-corl/) · [Boston Dynamics: Atlas sequencing pilot results](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/) · [Fortune: NDRC bubble warning](https://fortune.com/2025/11/28/china-warns-of-bubble-risks-in-booming-humanoid-robots-arena/) · [Humanoids Daily: 2026 year in review](https://www.humanoidsdaily.com/features/humanoid-robotics-physical-ai-2026-year-in-review)
 
 ## 关键系统/方法/论文
 
@@ -122,11 +186,12 @@
 | Gemini Robotics | 2025 | VLA | 将多模态模型扩展到灵巧的物理动作 |
 | Helix | 2025 | 人形机器人 VLA | 展示了异步的语义推理与 200 Hz 控制 |
 | pi0.5 | 2025 | VLA | 借助异构联合训练面向未见家庭环境的泛化 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
 | V-JEPA 2 | 2025 | 隐空间世界模型 | 支持动作条件规划的自监督视频模型 |
 | Helix 02 | 2026 | 人形机器人 VLA | 在 200 Hz 策略之下新增 1 kHz 的学习型全身控制器 |
 | Cosmos 3 | 2026 | 世界基础模型 | 统一物理推理、视频生成与动作生成的开放模型 |
+| GR00T 2 | 2026 | 世界动作模型 | 在夹爪、灵巧手与人形机器人上联合预测未来视频与动作 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -171,6 +236,13 @@
 
 ## 延伸阅读
 
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, 2024](https://arxiv.org/abs/2409.09491)
+- [RoboArena: Distributed Real-World Evaluation of Generalist Robot Policies, 2025](https://arxiv.org/abs/2506.18123)
+- [A Careful Examination of Large Behavior Models for Multitask Dexterous Manipulation, 2025](https://arxiv.org/abs/2507.05331)
+- [Stow: Robotic Packing of Items into Fabric Pods, 2025](https://arxiv.org/abs/2505.04572)
+- [BOP Challenge 2024 on Model-Based and Model-Free 6D Object Pose Estimation, 2025](https://arxiv.org/abs/2504.02812)
+- [Comparison of Waymo Rider-Only Crash Rates by Crash Type to Human Benchmarks at 56.7 Million Miles, 2025](https://arxiv.org/abs/2505.01515)
+- [Task adaptation of Vision-Language-Action model: 1st Place Solution for the 2025 BEHAVIOR Challenge, 2025](https://arxiv.org/abs/2512.06951)
 - [Open X-Embodiment / RT-X 项目主页](https://robotics-transformer-x.github.io/)
 - [OpenVLA 项目主页](https://openvla.github.io/)
 - [Octo 项目主页](https://octo-models.github.io/)
@@ -179,10 +251,12 @@
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

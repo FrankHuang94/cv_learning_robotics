@@ -1,9 +1,9 @@
 # 语言接地感知
 
-> **英文原文：** [Language Grounded Perception](../../robotics-cv-knowledge-base/05_multimodal_perception/03_language_grounded_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估语言接地感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Language Grounded Perception](../../robotics-cv-knowledge-base/05_multimodal_perception/03_language_grounded_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估“语言接地感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [视触觉学习](02_visuotactile_learning.md)、[开放词汇机器人感知](04_open_vocabulary_robot_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,69 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就语言接地感知而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 一个词下的三类任务
+
+“接地”（grounding）涵盖的任务输出不同，失败方式也不同。
+
+- **短语接地**：把描述语句中的每个名词短语对应到一个框。[Flickr30k Entities](https://arxiv.org/abs/1505.04870) 有 276,000 个框。这些短语描述的就是图像本身，因此总有匹配对象。
+- **指代表达**：一个表达从若干相似物体中选出一个：“水壶后面的杯子”。[RefCOCO 系列](https://arxiv.org/abs/1608.00272)是标准数据集。RefCOCO+ 禁用位置词，因此只检验外观。框的 IoU 超过 0.5 时，预测算作正确。
+- **空间接地**：目标是一个位置，往往还是空位：“盘子左边的空闲区域”。此时没有可检测的物体。[Where2Place](https://arxiv.org/abs/2406.10721) 在 100 张真实图像上检验这一能力。
+
+“把红色杯子放到书旁边的架子上”这样的指令，需要对杯子做指代表达理解，对架子做空间接地。擅长其中一项的模型，在另一项上可能很弱。
+
+### 应当要求哪种输出
+
+| 输出 | 适用场景 | 缺点 |
+|---|---|---|
+| 框 | 裁剪、检测、提示分割器 | 包含背景；不适合细长或倾斜的物体 |
+| 掩码 | 物体点云、抓取采样、碰撞几何 | 边界像素带有错误深度 |
+| 点 | 抓取点、在空闲区域放置、把手或按钮 | 没有范围，通常也没有置信度 |
+| 标记编号 | 让 VLM 在候选中选择 | 受候选质量限制 |
+
+利用深度 $`Z`$、内参 $`K`$ 和相机位姿做反投影，点就成为机器人的目标：
+
+```math
+P_{base} = T_{base,cam}\begin{bmatrix} Z\,K^{-1}[u, v, 1]^\top \\ 1 \end{bmatrix}
+```
+
+水平视场角为 87° 的相机在 0.6 m 处覆盖约 1.14 m，因此图像宽度 1% 的误差约为 11 mm。这对杯子可以接受，对 USB 插头则太大。深度应取掩码或小块区域内的中位数，因为边缘处的单个像素可能落在背景上。
+
+### 用标记和点作为提示
+
+- **Set-of-mark**（[Yang 等人，2023](https://arxiv.org/abs/2310.11441)）在图像上叠加带编号的分割区域，并让 VLM 回答编号。在 RefCOCOg 的一个子集上，GPT-4V 的准确率从 25.7% 升至 86.4%。使用完美掩码时，分割从 75.6 mIoU 升至 90.1 mIoU，可见瓶颈在分割器。
+- **[Molmo](https://arxiv.org/abs/2409.17146)** 使用人类指点数据训练，并以文本形式写出归一化到 0-100 的坐标。数据中包含“不存在”的样本。
+- **[RoboPoint](https://arxiv.org/abs/2406.10721)** 主要用自动生成的合成场景微调 VLM。在 Where2Place 上，它有 46.8% 的点落在目标区域内，GPT-4o 为 29.1%。
+- **[MOKA](https://arxiv.org/abs/2403.03174)** 用标记让 VLM 选择抓取点和路径点，从而把接地转化为运动规划。
+
+点不需要动作标签，而且易于检查，因此成为 VLM 与控制器之间的常用接口。
+
+### 否定与不存在的物体
+
+对机器人来说，这是最危险的弱点，因为错误答案看起来与正确答案一样。
+
+- [NegBench](https://arxiv.org/abs/2501.09425) 报告，在 VOC2007 的四选一问题上，CLIP 对肯定式问题的正确率为 82%，对否定式问题为 3%。
+- [gRefCOCO](https://arxiv.org/abs/2306.00968) 包含没有目标的表达。该论文中最好的模型对其中 56% 返回了空掩码，也就是在另外 44% 的情况下标出了某个物体。
+- [POPE](https://arxiv.org/abs/2305.10355)（2023）发现，在存在与不存在各占一半的问题上，LLaVA 有 95% 回答“是”。较新的模型表现更好，因此应当实测自己使用的模型。
+- [SayPlan](https://arxiv.org/abs/2307.06135) 在文本中观察到同样的现象：其 LLM 规划器在涉及否定的搜索指令上始终失败。
+
+原因主要在数据。描述语句说的是存在的事物，而经典的指代数据集保证目标一定存在。有效的补救措施包括：
+
+- 单独估计目标是否存在，例如 [SAM 3](https://arxiv.org/abs/2511.16719) 把每个检测得分乘以该概念出现在图像中的概率；
+- 在训练中加入困难负样本；
+- 用第二个模型做核对；
+- 在网络之外做集合运算：分别检测“杯子”和“红色杯子”，再相减。
+
+### 面向机器人的评估
+
+- **定位**：对物体使用 IoU 0.5 下的准确率，对位置使用落在目标掩码内的点的比例，并在机器人基坐标系中以毫米计误差。
+- **存在性**：同时报告无目标准确率和有目标准确率，因为模型只要总是回答或从不回答，就能单独赢得其中一项。
+- **与动作的关联**：[PointArena](https://arxiv.org/abs/2505.09990) 报告指点得分与真实操作成功率之间的相关性为 $`R^2=0.92`$。该结论只基于三个智能体，因此仅具提示意义。
+
+### 已有定论与仍存争议
+
+不杂乱视角下的常见名词已基本解决。以特定视角描述的关系（“在我左边”）、超过少数几个物体的计数，以及否定，仍不可靠。显式的点和掩码会继续作为接口存在，还是会被端到端策略吸收，尚有争议。它们目前仍是实用的默认选择，因为人可以检查它们，规划器也可以拒绝它们。
 
 ## 核心技术思想
 
@@ -100,13 +162,20 @@
 - 定位结果必须在机器人坐标系中并随时间加以验证。
 - 模型自身给出的成功判断必须与独立的结果检测器进行核对。
 
+**更新：2025 年下半年至 2026 年**
+
+- **2D 表现好，3D 表现差。** 在 [BOP-Refer](https://arxiv.org/abs/2611.34862) 上，最佳视觉语言模型的 2D 框平均精度达到 72.6%，3D 框为 12.4%。
+- **[Molmo 3](https://allenai.org/blog/molmo3)**（Ai2，2026 年 12 月）为开放的指点模型增加了度量深度、表面法线和 3D 框。
+
+**来源：** [SAM 3](https://arxiv.org/abs/2511.16719) · [RoboBrain 2.0](https://arxiv.org/abs/2507.02029) · [Gemini Robotics-ER 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/) · [Gemini Robotics models](https://deepmind.google/models/gemini-robotics/) · [Cosmos Reason 2](https://huggingface.co/nvidia/Cosmos-Reason2-8B) · [LocateAnything](https://arxiv.org/abs/2605.27365)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | CLIP | 2021 | 视觉语言模型 | 提供开放词汇语义先验 |
-| GelSight | 2017 | 触觉传感器 | 获取高分辨率接触几何 |
-| ViViDex | 2023 | 视触觉策略 | 利用人类视频与触觉传感实现灵巧操作 |
+| GelSight | 2009 | 触觉传感器 | 获取高分辨率接触几何 |
+| 3D-ViTac | 2024 | 视触觉策略 | 在统一的 3D 表示中融合密集触觉与视觉，用于双臂操作 |
 | Grounding DINO | 2023 | 开放集检测器 | 将自由文本定位到图像中 |
 | DINOv3 | 2025 | 自监督主干网络 | 冻结的稠密特征可与专用模型相媲美 |
 | SAM 3 | 2025 | 概念分割 | 分割并跟踪文本或示例所指概念的全部实例 |
@@ -119,9 +188,9 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| Touch and Go | 视触觉学习 | 检索与分类 | 配对真实场景中的视觉与触觉 |
+| Touch and Go | 视触觉学习 | 材质分类与触觉预测 | 配对真实场景中的视觉与触觉 |
 | Ego4D | 第一人称视频 | 任务特定指标 | 提供第一人称时序先验 |
-| ObjectFolder 2.0 | 多感官物体 | 识别与生成 | 对视觉、听觉与触觉建模 |
+| ObjectFolder 2.0 | 多感官物体 | 尺度、接触与形状误差 | 为 1,000 个虚拟物体建模视觉、听觉与触觉 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -154,9 +223,16 @@
 
 ## 延伸阅读
 
+- [Modeling Context in Referring Expressions, ECCV 2016](https://arxiv.org/abs/1608.00272)
+- [GRES: Generalized Referring Expression Segmentation, CVPR 2023](https://arxiv.org/abs/2306.00968)
+- [Set-of-Mark Prompting Unleashes Extraordinary Visual Grounding in GPT-4V, 2023](https://arxiv.org/abs/2310.11441)
+- [RoboPoint: A Vision-Language Model for Spatial Affordance Prediction, CoRL 2024](https://arxiv.org/abs/2406.10721)
+- [Molmo and PixMo: Open Weights and Open Data for Vision-Language Models, 2024](https://arxiv.org/abs/2409.17146)
+- [Vision-Language Models Do Not Understand Negation, CVPR 2025](https://arxiv.org/abs/2501.09425)
+- [PointArena: Probing Multimodal Grounding Through Language-Guided Pointing, 2025](https://arxiv.org/abs/2505.09990)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

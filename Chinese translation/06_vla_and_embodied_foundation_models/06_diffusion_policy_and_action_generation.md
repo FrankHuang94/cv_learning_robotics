@@ -1,9 +1,9 @@
 # 扩散策略与动作生成
 
-> **英文原文：** [Diffusion Policy and Action Generation](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估扩散策略与动作生成，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Diffusion Policy and Action Generation](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“扩散策略与动作生成”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向机器人的世界模型](05_world_models_for_robotics.md)、[通才模型与专才模型](07_generalist_vs_specialist.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -15,6 +15,58 @@
 扩散策略（Diffusion Policy）表示动作序列上的条件分布，相比均值回归能更好地处理多模态示范。滚动时域（receding-horizon）执行恢复了反馈，而去噪迭代则带来延迟与质量之间的权衡。一致性模型（consistency models）、整流流（rectified flow）与流匹配都致力于减少推理步数。该方法最擅长局部的灵巧行为；当任务需要高层任务分解或持久记忆时，其可靠性会下降。
 
 融合应当感知各模态的可靠性，而不是简单拼接。RGB 提供纹理与语义；深度或 LiDAR 补充距离信息；触觉与力觉揭示局部接触；本体感觉提供运动学上下文；IMU 稳定运动估计。标定、时间戳误差、不一致的采样率以及模态缺失，其影响可能超过网络架构本身。因此，采用模态丢弃（modality dropout）进行训练并显式建模不确定性至关重要。
+
+## 专题内容
+
+动作解码器把观测嵌入 $`c`$ 变成一段未来指令 $`a\in\mathbb{R}^{H\times d}`$，即动作块。下文的形式化部分推导了扩散目标函数。本节讨论如何选择解码器、已发表的系统使用哪些设置，以及通常会在哪里出错。
+
+### 解码器家族
+
+流匹配沿着从噪声 $`\epsilon`$ 到数据 $`a`$ 的直线训练一个速度场：
+
+```math
+x_\tau=\tau a+(1-\tau)\epsilon,\qquad
+\mathcal{L}=\mathbb{E}\,\|v_\theta(x_\tau,\tau,c)-(a-\epsilon)\|^2.
+```
+
+采样时用少量欧拉步将 $`v_\theta`$ 从 $`\tau=0`$ 积分到 $`\tau=1`$。DDIM 在训练好的扩散模型中走一条确定性的、经过子采样的路径，从而达到相近的步数。一致性策略和蒸馏策略把这条路径压缩到一至三次前向计算。FAST 对动作块做离散余弦变换，再量化并用字节对编码压缩，使语言模型能够以词元形式预测动作。
+
+| 家族 | 前向次数与报告的延迟 | 能否表示多种有效动作？ | 训练成本 |
+|---|---|---|---|
+| 扩散 + DDIM | 训练 100 步，推理 10 步：在 RTX 3080 上 0.1 s（Diffusion Policy） | 能 | 损失稳定；OpenVLA-OFT 中需要 100,000–250,000 步 |
+| 流匹配 | 10 个欧拉步：在 RTX 4090 上 73 ms（π0）；4 步：在 L40 上生成 16 个动作用时 63.9 ms（GR00T N1） | 能 | 与扩散相近 |
+| 一致性或单步蒸馏 | 1–3 次：在笔记本 GPU 上 21 ms，DDIM 为 192 ms（Consistency Policy） | 大体能；Consistency Policy 在最难的任务上性能下降 | 需要已训练好的教师模型；OneDP 额外增加 2–10% |
+| FAST 词元，自回归 | 30–60 个词元：每个一秒动作块约 750 ms，π0 为 100 ms | 能，通过采样实现 | GPU 小时数约为 π0 的五分之一 |
+| L1 回归，并行解码 | 1 次：在 A100 上 73 ms（OpenVLA-OFT） | 不能，它学到的是中位数动作 | 在同一研究中为 50,000–150,000 步 |
+
+在相同骨干网络下最干净的对比来自 OpenVLA-OFT。在 LIBERO-Long 上，扩散头用 50 步达到 91.1%（1.9 s），用 5 步达到 90.0%（0.23 s），用单步则为 0%。L1 回归在 73 ms 内达到 90.7%。把采样步数减到大约 5 步是安全的；单步则需要蒸馏。
+
+### 生成式解码器有效是因为多模态性吗？
+
+这一点存在争议。Diffusion Policy（2023）把多模态动作建模列为其相对早期方法平均提升 46.9% 的主要原因之一。“Much Ado About Noising”（2025 年 12 月）在 28 个行为克隆基准上让回归策略使用相同的架构。回归在大多数基准上与流匹配持平，流匹配只在少数几个高精度任务上领先超过 5%。一个两步回归策略消除了其中大部分差距。实用的解读是：按延迟和收敛速度来选择，只有当示范中确实包含相互冲突的策略，或任务需要插装级精度时，才为生成式动作头付出代价。
+
+### 已发表的动作块设置
+
+| 系统 | 预测步数 | 执行步数 | 指令频率 |
+|---|---|---|---|
+| Diffusion Policy | 16 | 8（真实 Push-T 上为 6） | 10 Hz，插值到 125 Hz |
+| ALOHA 上的 ACT | 100 | 1，对重叠的动作块取平均 | 50 Hz |
+| π0 | 50 | 20 Hz 时为 16，50 Hz 时为 25 | 20 或 50 Hz |
+| OpenVLA-OFT | 8（LIBERO），25（ALOHA） | 整个动作块 | ALOHA 上为 25 Hz |
+
+换算成秒后，这些设置是一致的：大多数策略开环运行 0.5–1 s，预测长度是其一到三倍。ACT 的成功率从 $`k=1`$ 时的 1% 上升到 $`k=100`$ 时的 44%，之后略有下降。Diffusion Policy 发现在大多数任务上执行 8 步最好。Bidirectional Decoding（2024）解释了不同研究之间的分歧：当示范中包含停顿和其他时间依赖时，长动作块有帮助；当场景具有随机性时，短动作块有帮助。
+
+### 代价最大的实现错误
+
+- **使用错误的统计量做归一化。** 扩散采样器会截断到 $`[-1,1]`$，因此均值-方差缩放会使一部分动作范围无法到达。应使用逐维度的最小-最大缩放；当数据包含离群值时，使用 FAST 推荐的第 1 和第 99 百分位数。如果动作被转换为相对形式，要在转换之后重新计算统计量。
+- **选择错误的参考坐标系。** *绝对*目标需要一致的基座坐标系。*增量*动作逐个相对于前一个动作，会累积误差。*块相对*动作全部相对于推理时刻的位姿来表示。在 UMI 的杯子任务上，三者的成绩分别为 5/20、16/20 和 20/20；绝对动作的结果受到坐标系标定误差的影响。使用主从臂关节数据的 ACT 则发现绝对关节目标优于增量。
+- **回归不连续的旋转。** 四元数和欧拉角存在跳变，取平均无法处理。连续的 6D 表示（旋转矩阵的前两列）可以避免这一问题。
+- **默认使用时间集成。** 对重叠的动作块取平均使 ACT 提高了 3.3 个百分点，却损害了 π0。如果两个动作块选择从障碍物的不同侧绕行，平均结果会直接穿过障碍物。
+- **忽略延迟。** 时间戳已经过去的动作必须跳过。关闭延迟匹配使 UMI 的抛掷成功率从 87.5% 降到 57.5%。
+
+### 合理的默认选择
+
+对于有 50–200 条一致示范的单一任务，训练 ACT 或一个小型扩散策略，开环执行约一秒。微调 VLA 时，从其原生动作头开始，使用 4–10 个流匹配步，并把 L1 头作为低成本基线尝试。对于大规模预训练，词元收敛更快，π0.5 则把两者结合起来：预训练用 FAST 词元，部署时用流匹配头。
 
 ## 核心技术思想
 
@@ -123,12 +175,19 @@ $`h`$ 降低计算量，却使策略趋于开环。时间集成（temporal ensem
 - **πRL**（arXiv 2510.25889）为流匹配 VLA 推导出可处理的似然，或基于 SDE 的探索方式。
 - **RECAP**（π\*0.6）则改为以学到的优势值作为流策略的条件输入。
 
-**TRI 的大型行为模型研究**（arXiv 2507.05331，2025 年 7 月）是对基于扩散的多任务策略最为严谨的公开评估。该研究使用了约 1,700 小时的数据、约 1,800 次真实试验以及超过 47,000 次仿真执行。经过微调的多任务模型优于单任务基线，并且所需的任务特定数据显著更少。
+**TRI 的大型行为模型研究**（arXiv 2507.05331，2025 年 7 月）是对基于扩散的多任务策略最为严谨的公开评估。该研究使用了约 1,700 小时的数据、约 1,800 次真实试验以及超过 47,000 次仿真执行。总体而言，经过微调的多任务模型优于单任务基线，在分布偏移下优势最为明显，并且所需的任务特定数据显著更少。
 
 **离散词元化并未消失。**
 
 - RDT2 提供了残差 VQ 变体。
 - RSS 2026 入围论文“OAT: Ordered Action Tokenization”重新审视了词元设计。
+
+**更新：2026 年 10 月至 12 月**
+
+- **[FlowDPG](https://arxiv.org/abs/2606.22303)**（Skild AI，CoRL 2026）将确定性策略梯度用于流策略，而无需对积分步骤进行反向传播。在一项 AirPods 装配任务上，它报告行为克隆的成功率为 64%，离线 RL 后为 88%，在线 RL 后为 92%，每种方法各进行 25 次试验。
+- **对视频与动作联合去噪**如今已成为主流的替代方案，可取代仅输出动作的动作头，GR00T 2 即为一例。
+
+**来源：** [Real-Time Chunking](https://arxiv.org/abs/2506.07339) · [πRL](https://arxiv.org/abs/2510.25889) · [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [TRI large behavior model study](https://arxiv.org/abs/2507.05331) · [RDT2](https://arxiv.org/abs/2602.03310) · [OAT: Ordered Action Tokenization](https://arxiv.org/abs/2602.04215)
 
 ## 关键系统/方法/论文
 
@@ -140,10 +199,12 @@ $`h`$ 降低计算量，却使策略趋于开环。时间集成（temporal ensem
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 | Diffusion Policy | 2023 | 动作生成 | 多峰滚动时域控制 |
 | 3D Diffusion Policy | 2024 | 三维策略 | 使用紧凑的三维视觉表示 |
@@ -157,6 +218,7 @@ $`h`$ 降低计算量，却使策略趋于开环。时间集成（temporal ensem
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -189,6 +251,14 @@ $`h`$ 降低计算量，却使策略趋于开环。时间集成（temporal ensem
 
 ## 延伸阅读
 
+- [Diffusion Policy: Visuomotor Policy Learning via Action Diffusion, RSS 2023](https://arxiv.org/abs/2303.04137)
+- [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ACT), RSS 2023](https://arxiv.org/abs/2304.13705)
+- [π0: A Vision-Language-Action Flow Model for General Robot Control, RSS 2025](https://arxiv.org/abs/2410.24164)
+- [FAST: Efficient Action Tokenization for Vision-Language-Action Models, RSS 2025](https://arxiv.org/abs/2501.09747)
+- [Fine-Tuning Vision-Language-Action Models: Optimizing Speed and Success, RSS 2025](https://arxiv.org/abs/2502.19645)
+- [Much Ado About Noising: Dispelling the Myths of Generative Robotic Control, arXiv 2025](https://arxiv.org/abs/2512.01809)
+- [One-Step Diffusion Policy: Fast Visuomotor Policies via Diffusion Distillation, arXiv 2024](https://arxiv.org/abs/2410.21257)
+- [Bidirectional Decoding: Improving Action Chunking via Guided Test-Time Sampling, arXiv 2024](https://arxiv.org/abs/2408.17355)
 - [Open X-Embodiment / RT-X 项目主页](https://robotics-transformer-x.github.io/)
 - [OpenVLA 项目主页](https://openvla.github.io/)
 - [Octo 项目主页](https://octo-models.github.io/)
@@ -197,10 +267,12 @@ $`h`$ 降低计算量，却使策略趋于开环。时间集成（temporal ensem
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

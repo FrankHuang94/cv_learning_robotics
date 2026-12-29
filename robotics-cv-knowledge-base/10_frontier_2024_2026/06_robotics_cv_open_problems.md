@@ -1,8 +1,8 @@
 # Robotics CV Open Problems
 
-> **Last Updated:** 2026-10-18
-> **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Robotics CV Open Problems must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Frontier  
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Robotics CV Open Problems must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [World Model vs VLA](05_world_model_vs_vla.md), [Future Roadmaps](07_future_roadmaps.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -158,11 +158,12 @@ is not an analysis.
 | Gemini Robotics | 2025 | VLA | Extended a multimodal model toward dexterous physical action |
 | Helix | 2025 | humanoid VLA | Demonstrated asynchronous semantic and 200 Hz control |
 | pi0.5 | 2025 | VLA | Targeted unseen-home generalization with heterogeneous co-training |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
 | V-JEPA 2 | 2025 | latent world model | Self-supervised video model with action-conditioned planning |
 | Helix 02 | 2026 | humanoid VLA | Adds a 1 kHz learned whole-body controller beneath the 200 Hz policy |
 | Cosmos 3 | 2026 | world foundation model | Open model unifying physical reasoning, video generation, and actions |
+| GR00T 2 | 2026 | world action model | Predicts future video and actions together across grippers, hands, and humanoids |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -215,10 +216,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

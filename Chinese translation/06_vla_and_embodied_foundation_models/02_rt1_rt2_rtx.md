@@ -1,9 +1,9 @@
 # RT-1、RT-2 与 RT-X
 
-> **英文原文：** [RT-1 RT-2 RT-X](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/02_rt1_rt2_rtx.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估RT-1、RT-2 与 RT-X，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [RT-1 RT-2 RT-X](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/02_rt1_rt2_rtx.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“RT-1、RT-2 与 RT-X”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [VLA 模型架构](01_vla_model_architectures.md)、[OpenVLA、Octo 与开放模型](03_openvla_octo_and_open_models.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,11 +12,11 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-RT-1 提出了一种 Transformer 策略，其训练数据约为 130,000 条真实机器人示范，涵盖 700 多项任务，在 Everyday Robots 硬件上历时 17 个月采集。图像与语言通过 TokenLearner 进行压缩，动作则被离散化。其贡献是经验性的：在相对一致的具身形态与运行领域内，扩大任务与数据的多样性能够提升鲁棒性与迁移能力。
+RT-1 提出了一种 Transformer 策略，其训练数据约为 130,000 条真实机器人示范，涵盖 700 多项任务，在 Everyday Robots 硬件上历时 17 个月采集。以语言为条件的图像词元通过 TokenLearner 进行压缩，动作则被离散化。其贡献是经验性的：在相对一致的具身形态与运行领域内，扩大任务与数据的多样性能够提升鲁棒性与迁移能力。
 
 RT-2 将机器人控制重新表述为视觉-语言-动作建模。它在网络规模的视觉-语言任务与机器人轨迹上，对 PaLI-X 或 PaLM-E 风格的视觉-语言主干网络进行联合微调，并将动作表示为类文本的词元。这使得来自网络数据的语义概念能够影响机器人行为。但它并未消除具身形态约束：底层动作词元、相机几何、夹爪行为以及评估方式仍与具体机器人设置绑定，而推理延迟限制了控制的粒度。
 
-Open X-Embodiment 与 RT-X 将规模化问题从单一机群上的任务，转向了异构经验：在最初发布的版本中，涵盖由 21 家机构贡献的 22 种具身形态与 60 个数据集。RT-1-X 与 RT-2-X 表明，联合训练能够在许多组成数据集上带来提升。然而，动作归一化并非通用接口：关节空间、末端执行器坐标系、控制模式、时域、夹爪以及观测布局各不相同。跨具身带来的收益，往往更容易迁移语义与粗粒度的操作先验，而非精确的动力学。
+Open X-Embodiment 与 RT-X 将规模化问题从单一机群上的任务，转向了异构经验：在最初发布的版本中，涵盖 22 种具身形态，由 21 家机构合作汇集了来自 34 个实验室的 60 个既有数据集。RT-1-X 与 RT-2-X 表明，联合训练能够在许多组成数据集上带来提升。然而，动作归一化并非通用接口：关节空间、末端执行器坐标系、控制模式、时域、夹爪以及观测布局各不相同。跨具身带来的收益，往往更容易迁移语义与粗粒度的操作先验，而非精确的动力学。
 
 VLA 并不只是加装了动作头的 VLM：训练必须把观测与时间上连贯的动作对齐，编码机器人状态，表征具身形态，并在闭环分布偏移下保持稳定。离散动作词元能够自然地融入自回归骨干网络，但会对控制量进行量化；连续动作头保留了精度；扩散头与流匹配头能够表示多模态轨迹，但需要付出额外的推理开销。动作分块（action chunking）摊薄了延迟，却降低了反应性。
 
@@ -124,6 +124,13 @@ RT-X 所开启的研究问题依然悬而未决，只是如今以不同的形式
   - Generalist AI 的 GEN-0 报告（2025 年 11 月）声称，在超过 270,000 小时的真实操作数据规模下，预训练数据量与后训练性能之间存在幂律关系。该数字为公司自报，尚未得到独立复现。
 - **应如何归一化异构动作？** 作为一种通用接口，动作归一化问题仍未解决。近期的开放模型仍附带针对具体具身形态的动作头、统计量或提示。
 
+**更新：2026 年 10 月至 12 月**
+
+- **[Gemini Robotics 2.5](https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence/)**（2026 年 11 月 10 日）报告称，其成功率比此前的基线高 30%–100%（相对提升，幅度因任务而异）。它还报告 Apptronik Apollo 2 在 Mercedes-Benz 生产线上进行零件配套（kitting）的成功率为 96%。该博文未给出试验次数或人工干预率，模型也仅向合作伙伴开放。
+- **具身推理的角色正在转移到通用模型上。** 据行业媒体报道，[Gemini 4 Hydrogen 接替了 Gemini Robotics-ER 2](https://www.humanoidsdaily.com/news/gemini-4-hydrogen-robotics-antigravity-plugin)。
+
+**来源：** [Gemini Robotics (March 2025)](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/) · [Gemini Robotics On-Device](https://deepmind.google/blog/gemini-robotics-on-device-brings-ai-to-local-robotic-devices/) · [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/) · [Gemini Robotics 2](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/) · [X-VLA](https://arxiv.org/abs/2510.10274) · [GEN-0 (Generalist AI)](https://generalistai.com/blog/gen-0)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -134,10 +141,12 @@ RT-X 所开启的研究问题依然悬而未决，只是如今以不同的形式
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -149,6 +158,7 @@ RT-X 所开启的研究问题依然悬而未决，只是如今以不同的形式
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -189,10 +199,12 @@ RT-X 所开启的研究问题依然悬而未决，只是如今以不同的形式
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

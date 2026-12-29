@@ -1,8 +1,8 @@
 # Documentation of Scene Memory
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Vision is informative before contact, but touch, force, proprioception, depth, and language resolve ambiguities that RGB alone cannot observe. Documentation of Scene Memory must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Vision is informative before contact, but touch, force, proprioception, depth, and language resolve ambiguities that RGB alone cannot observe. Documentation of Scene Memory must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Open Vocabulary Robot Perception](04_open_vocabulary_robot_perception.md), [Event Cameras and High Speed Vision](06_event_cameras_and_high_speed_vision.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,93 @@ Multimodal fusion requires alignment in space, time, and semantics. Early fusion
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For documentation of scene memory, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### What a robot should write down
+
+Scene memory is the record that lets a robot answer "where is it, how do I know, and is that still true?" after the object has left the camera view. Six kinds of content are worth storing:
+
+- **Objects:** identity, category, embedding, pose with covariance, extent, state (open, full, dirty).
+- **Relations:** on, in, attached to, belongs to.
+- **Places:** rooms, surfaces, containers, and how they connect.
+- **Events:** who did what, when, and what changed.
+- **Provenance:** which sensor, model version and frame produced each claim, and whether a person confirmed it.
+- **Uncertainty:** probability that the object is still there, kept apart from the confidence in its label.
+
+The last two are often missing, and their absence makes errors impossible to trace. A record could look like this:
+
+```json
+{
+  "id": "obj_0412",
+  "labels": [{"name": "blue mug", "p": 0.83, "source": "detector_v2"}],
+  "pose": {"frame": "map", "xyz_m": [2.31, 0.84, 0.92], "sigma_m": 0.03},
+  "relation": {"type": "on", "target": "counter_02"},
+  "state": {"contains": "unknown"},
+  "first_seen": "2026-12-01T08:12:04Z",
+  "last_seen": "2026-12-01T10:40:51Z",
+  "last_looked": "2026-12-01T12:41:10Z",
+  "p_present": 0.22,
+  "evidence": ["frame_88121.jpg", "frame_90377.jpg"],
+  "events": [{"t": "2026-12-01T08:15:30Z", "actor": "robot", "action": "placed"}]
+}
+```
+
+The field `last_looked` differs from `last_seen`. It records that the robot viewed the place and did not find the object.
+
+### Structures
+
+| Structure | Answers well | Weakness | Example |
+|---|---|---|---|
+| Voxel map with language features | "Where is something like X?" | Large; no identity or events | [DynaMem](https://arxiv.org/abs/2411.04999) |
+| 3D scene graph | Relations, rooms, symbolic planning | Errors in merging objects persist | [Hydra](https://arxiv.org/abs/2201.13360), [ConceptGraphs](https://arxiv.org/abs/2309.16650) |
+| Posed keyframes | Questions nobody anticipated; a VLM can look again | Expensive to query | [3D-Mem](https://arxiv.org/abs/2411.17735) |
+| Captions with time and position | "When did you last see X?" | Limited to what the captioner mentioned | [ReMEmbR](https://arxiv.org/abs/2409.13682) |
+
+The 3D scene graph was introduced by [Armeni et al. (2019)](https://arxiv.org/abs/1910.02527) with layers for building, room, object and camera. [Rosinol et al. (2020)](https://arxiv.org/abs/2002.06289) added moving agents and relations over time. Hydra builds the graph in real time and corrects it after loop closures.
+
+### Episodic and semantic memory
+
+Episodic memory holds dated observations: "at 08:15 the robot placed the mug on counter 2". Semantic memory holds what is usually true: "mugs live in the left cabinet". The second is built from the first by consolidation. Keep both, for two reasons:
+
+- After an object is moved, the semantic prior tells the robot where to search next.
+- A wrong generalization can be repaired only if the episodes behind it still exist.
+
+Raw episodes grow without limit, so older ones are summarized while their event records are kept.
+
+### Retrieval for LLM and VLM planners
+
+A whole home does not fit usefully into a prompt.
+
+- **Expand on demand.** [SayPlan](https://arxiv.org/abs/2307.06135) shows the LLM a collapsed graph and lets it open rooms. The office graph fell from 6,731 to 878 tokens and the home graph from 6,598 to 1,817.
+- **Search by text, time and place.** ReMEmbR gives an LLM three retrieval functions over a vector database and lets it call them repeatedly. It took about 25 seconds per question on a 21.5-minute recording. On its longest recordings the average position error was still 46 m, so its answers need checking before the robot drives.
+- **Let the policy choose keyframes.** [MemER](https://arxiv.org/abs/2510.20328) trains a high-level policy to select the frames to remember. Its authors note that it cannot yet delete them.
+
+Return the time stamp and $`p_{present}`$ with every retrieved fact. A planner cannot discount old information that looks current.
+
+### Staleness and forgetting
+
+Belief in presence should fall with time and fall sharply after a failed look. With departure rate $`\lambda`$, missed-detection probability $`P_M`$ and false-alarm probability $`P_F`$:
+
+```math
+b^- = b\,e^{-\lambda \Delta t}, \qquad b^{+} = \frac{P_M\, b^-}{P_M\, b^- + (1-P_F)(1-b^-)}
+```
+
+This is a simple case of the [persistence filter](https://research.google/pubs/towards-lifelong-feature-based-mapping-in-semi-static-environments/) (Rosen et al., ICRA 2016). Take $`b=0.9`$, $`\lambda=0.1`$ per hour, two hours elapsed, $`P_M=0.1`$ and $`P_F=0.02`$. The belief decays to 0.74, and one clear look at an empty spot takes it to 0.22, the value in the record above.
+
+- Set $`\lambda`$ by class: near zero for a sink, high for a cup or a phone.
+- Update only if the place was visible. An occluded view is no evidence of absence. DynaMem casts rays through its voxels to decide what should have been seen.
+- Lower the belief and keep the record. Deleting it also erases the history.
+
+DynaMem shows the value of this. With objects moved between queries, 53% of trials with a static map failed because the object was no longer where the map said, against 6.7% with updates.
+
+### Evaluation
+
+- **Question answering:** [OpenEQA](https://open-eqa.github.io/) has over 1,600 questions from more than 180 real environments. Its paper reports 48.5% for GPT-4V and 85.9% for people. NaVQA, from ReMEmbR, scores position and time errors.
+- **Change:** move, add and remove objects between visits, then measure how often the robot goes to an outdated location.
+- **Absence:** ask for objects that were never there.
+- **Growth:** plot query time, storage and accuracy against hours of operation.
+
+There is no accepted benchmark over weeks of use with real people changing the scene. This is the main gap between published systems and products.
 
 ## Core Technical Ideas
 
@@ -143,13 +229,19 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **[MomaGraph](https://arxiv.org/abs/2512.16909)** (ICLR 2026) joins spatial and functional relations, interactive parts and object state in one scene graph for mobile manipulation. It includes a dataset, a six-skill benchmark and a 7B model.
+- **[FOUND-IT](https://arxiv.org/abs/2610.23622)** (October 2026) keeps a scene graph over several sessions on a mobile manipulator and detects changes.
+- **[CROSS](https://arxiv.org/abs/2605.02227)** (NeurIPS 2026) verifies a place match geometrically before it may overwrite memory, which guards against corrupting a map with a wrong match.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | CLIP | 2021 | vision-language model | Provides open-vocabulary semantic priors |
-| GelSight | 2017 | tactile sensor | Captures high-resolution contact geometry |
-| ViViDex | 2023 | visuotactile policy | Uses human video and tactile sensing for dexterity |
+| GelSight | 2009 | tactile sensor | Captures high-resolution contact geometry |
+| 3D-ViTac | 2024 | visuotactile policy | Fuses dense touch and vision in one 3D representation for bimanual manipulation |
 | Grounding DINO | 2023 | open-set detector | Grounds free-form text in images |
 | DINOv3 | 2025 | self-supervised backbone | Frozen dense features rival specialized models |
 | SAM 3 | 2025 | concept segmentation | Segments and tracks every instance of a text or exemplar concept |
@@ -160,9 +252,9 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| Touch and Go | visuotactile learning | retrieval and classification | Pairs in-the-wild vision and touch |
+| Touch and Go | visuotactile learning | material classification and touch prediction | Pairs in-the-wild vision and touch |
 | Ego4D | egocentric video | task-specific metrics | Provides first-person temporal priors |
-| ObjectFolder 2.0 | multisensory objects | recognition and generation | Models vision, audio, and touch |
+| ObjectFolder 2.0 | multisensory objects | scale, contact, and shape error | Models vision, audio, and touch for 1,000 virtual objects |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -195,9 +287,16 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [3D Scene Graph: A Structure for Unified Semantics, 3D Space, and Camera, ICCV 2019](https://arxiv.org/abs/1910.02527)
+- [Hydra: A Real-time Spatial Perception System for 3D Scene Graph Construction, RSS 2022](https://arxiv.org/abs/2201.13360)
+- [SayPlan: Grounding Large Language Models using 3D Scene Graphs, CoRL 2023](https://arxiv.org/abs/2307.06135)
+- [ReMEmbR: Building and Reasoning Over Long-Horizon Spatio-Temporal Memory, 2024](https://arxiv.org/abs/2409.13682)
+- [Towards Lifelong Feature-Based Mapping in Semi-Static Environments, ICRA 2016](https://research.google/pubs/towards-lifelong-feature-based-mapping-in-semi-static-environments/)
+- [Khronos: Spatio-Temporal Metric-Semantic SLAM in Dynamic Environments, RSS 2024](https://arxiv.org/abs/2402.13817)
+- [OpenEQA: Embodied Question Answering in the Era of Foundation Models, CVPR 2024](https://open-eqa.github.io/)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

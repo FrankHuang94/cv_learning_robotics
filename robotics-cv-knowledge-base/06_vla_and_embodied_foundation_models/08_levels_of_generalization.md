@@ -1,8 +1,8 @@
 # Levels of Generalization
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Levels of Generalization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Levels of Generalization must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Language Conditioned Control](09_language_conditioned_control.md), [Generalist vs Specialist](07_generalist_vs_specialist.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,49 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For levels of generalization, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+"Generalizes to unseen environments" can describe a moved cup or a new house. The ladder below is a teaching device for this note, built from the axes used in STAR-Gen, The Colosseum, LIBERO-Plus and the RT-2 and π0.5 evaluations. Each level adds one kind of novelty, and each has its own test. The trial minimums and the 2026 status column are this database's own judgement.
+
+### A six-level ladder
+
+| Level | What is new at test time | Test design | Typical status in 2026 |
+|---|---|---|---|
+| L0 | Nothing beyond reset noise | Training objects and poses, at least 50 trials | Solved for many tasks |
+| L1 | Pose, lighting, distractors, camera | Change one factor at a time, then two together | Brittle to camera and start pose |
+| L2 | Object instances of a known category | At least 10 held-out instances, varied size and shape | Good with 30 or more training objects |
+| L3 | Whole scenes or buildings | At least 5 unseen rooms, no data from them | Reached for some pick, place and tidy tasks |
+| L4 | Instructions, object-skill combinations | Same scene, several feasible commands | Weak; policies often ignore the command |
+| L5 | A motion never demonstrated, or a new body | Verb or robot absent from all training data | Rare, mostly shown for simple motions |
+
+The levels are not strictly ordered in difficulty. A policy can pass L3 and fail L1 if the wrist camera is remounted.
+
+STAR-Gen (2025) gives the finer vocabulary. It splits perturbations into visual, semantic and behavioral, defines 22 axes from combinations of the three, and asks one practical question per axis: does the change alter only the input, or does it also require different motion? A new tablecloth is visual. "Put the carrot in the sink" in place of "on the plate" is semantic and behavioral. Behavioral novelty is the hardest because pretrained vision and language features cannot supply new motor commands.
+
+### Published claims placed on the ladder
+
+- **L1, simulation.** The Colosseum (RSS 2024) perturbed 20 tasks along 14 factors. Success of five models fell by 30–50% per factor and by at least 75% when factors were combined.
+- **L1, simulation.** LIBERO-Plus (October 2025) moved OpenVLA-OFT from 97.1% to 59.7% with camera changes and to 37.2% with different robot initial states. π0 fell from 94.2% to 15.8% and 6.6%.
+- **L2 and L3 for a single task.** Lin et al. (ICLR 2025) trained on 32 environments, each with one distinct object and 50 demonstrations. The policies reached about 90% success in new environments with new objects of the same category.
+- **L3 for multi-stage tasks.** π0.5 (April 2025, company authors) was tested in three real homes absent from training. A model trained on 104 locations performed about as well as a control that had data from the test homes. The mobile-manipulation data behind it was about 400 hours, 2.4% of the first training phase.
+- **L2 to L4 semantics.** RT-2 (CoRL 2023) averaged 62% on unseen objects, backgrounds and environments, against 32% for RT-1. Its authors state that it gained no new motions, so this is not an L5 result.
+- **L4 across robots.** RT-2-X (55B) scored 75.8% on skills that its robot had never demonstrated but another robot in the mixture had. RT-2 scored 27.3%. Removing that robot's data gave 42.8%.
+
+### Designing a test for one level
+
+1. Write the base task and record its L0 score with the same operator, robot and day.
+2. Perturb a single factor. Keep the others fixed, and photograph each initial state so that all policies face the same one.
+3. Report the ratio of perturbed to base success as well as the raw score. A policy that falls from 95% to 60% and one that falls from 65% to 60% have different problems.
+4. For L4, use commands that are all feasible in the same scene. If only one action is possible, success says nothing about language.
+5. For L5, publish a search of the training data for the verb and the object pair. Overlap in a large mixture is the usual reason that a claimed L5 result is really L2.
+
+BridgeV2-STAR in the STAR-Gen paper is a worked example, with 55 perturbed conditions covering 13 axes on a WidowX arm. With few trials per condition, individual cells are noisy, and the pattern across axes is what can be trusted.
+
+### What is settled and what is not
+
+Settled: scene and object diversity buys L2 and L3 far more efficiently than repeated demonstrations in one place, and scores from the training scenes do not predict L1.
+
+Contested: whether web-pretrained language transfers to action at L4 without robot data that forces the policy to listen, and whether any L5 result survives a careful audit of training overlap. Evidence for the first is collected in [Language Conditioned Control](09_language_conditioned_control.md).
 
 ## Core Technical Ideas
 
@@ -179,8 +221,8 @@ is not an analysis.
 
 Recent claims make the "generalize along which axis" question concrete:
 
-- **π0.7:** compositional transfer of a task to a robot without platform data (company report).
-- **GR00T N2 / DreamZero:** gains on unseen tasks from 10–20 minutes of video-only cross-embodiment data (paper).
+- **π0.7:** zero-shot transfer of shirt folding to a bimanual UR5e for which no laundry-folding data had been collected (arXiv 2604.15483). Success was 80%, against 80.6% for expert teleoperators new to the task on that robot.
+- **DreamZero:** a relative improvement of more than 42% on unseen tasks from 10–20 minutes of video-only demonstrations by another robot or by humans. The authors call absolute success rates moderate (arXiv 2602.15922).
 - **Physical Intelligence human-to-robot work:** transfer to tasks seen only in human video (December 2025).
 
 These correspond to different rows of the taxonomy above: embodiment, task composition and data modality. They should not be merged into a single "generalization" score.
@@ -189,6 +231,15 @@ Benchmarks have not kept pace:
 
 - **Saturating benchmarks:** LIBERO is near saturation, with reported averages of 98% and above.
 - **Distributed real-world evaluation:** RoboArena (CoRL 2025) ranks policies by blind pairwise comparisons on DROID setups that evaluators choose themselves. This tests open-ended generalization but confounds the axes unless tasks are logged and stratified.
+
+**Update: October to December 2026**
+
+- **Recombining skills still fails.** Even with training on multi-step plans, VLAs [almost completely fail to recombine learned skills into an unseen task](https://arxiv.org/abs/2612.30380), although each skill works alone.
+- **High benchmark scores can be memorized.** Models above 90% on LIBERO [fall to 0% when objects, positions, instructions or environments change](https://arxiv.org/abs/2510.03827).
+- **Learning from one example.** [Skild S1](https://www.skild.ai/blogs/s1) (August 2026, company-reported) reaches 66% on unseen long tasks when prompted with one video, against 9% for a language prompt. [GEN-1.5](https://generalistai.com/blog/gen-1.5) reports 59% over ten tasks from a demonstration of a few seconds.
+- **Contact is the boundary for general models.** Real success of multimodal models fell [from 80.0% to 47.6% to 0.0%](https://arxiv.org/abs/2610.34527) over three levels of contact difficulty, with three trials per task.
+
+**Sources:** [π0.7](https://arxiv.org/abs/2604.15483) · [DreamZero](https://arxiv.org/abs/2602.15922) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [RoboArena](https://arxiv.org/abs/2506.18123) · [RLinf-VLA (LIBERO results)](https://arxiv.org/abs/2510.06710)
 
 ## Key Systems / Methods / Papers
 
@@ -200,10 +251,12 @@ Benchmarks have not kept pace:
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -215,6 +268,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -247,6 +301,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [A Taxonomy for Evaluating Generalist Robot Manipulation Policies (STAR-Gen), RA-L 2025](https://arxiv.org/abs/2503.01238)
+- [THE COLOSSEUM: A Benchmark for Evaluating Generalization for Robotic Manipulation, RSS 2024](https://arxiv.org/abs/2402.08191)
+- [LIBERO-Plus: In-depth Robustness Analysis of Vision-Language-Action Models, arXiv 2025](https://arxiv.org/abs/2510.13626)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, ICLR 2025](https://arxiv.org/abs/2410.18647)
+- [π0.5: a Vision-Language-Action Model with Open-World Generalization, arXiv 2025](https://arxiv.org/abs/2504.16054)
+- [RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control, CoRL 2023](https://arxiv.org/abs/2307.15818)
 - [Open X-Embodiment / RT-X](https://robotics-transformer-x.github.io/)
 - [OpenVLA](https://openvla.github.io/)
 - [Octo](https://octo-models.github.io/)
@@ -255,10 +315,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

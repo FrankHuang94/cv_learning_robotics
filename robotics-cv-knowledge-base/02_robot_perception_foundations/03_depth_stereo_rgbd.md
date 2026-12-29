@@ -1,8 +1,8 @@
 # Depth Stereo RGB-D
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Depth Stereo RGB-D must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Depth Stereo RGB-D must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Camera Models Calibration](02_camera_models_calibration.md), [Motion and Temporal Perception](04_motion_and_temporal_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,79 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For depth stereo RGB-D, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Stereo geometry and the square law
+
+After rectification, a point seen by two cameras with baseline $`B`$ and focal length $`f`$ (in pixels) shifts by a disparity $`d`$:
+
+```math
+Z=\frac{fB}{d},\qquad \sigma_Z\approx\frac{Z^2}{fB}\,\sigma_d.
+```
+
+Matching error is roughly constant in pixels, so depth error grows with the square of distance. Doubling the baseline or the pixel focal length halves it. A longer baseline also raises the minimum range and enlarges the region that only one camera sees.
+
+**Worked example.** The [RealSense tuning guide](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/) describes the D435 at 848 px width, 90 degrees horizontal field of view, 50 mm baseline and 0.08 px subpixel noise. Then $`f=424\ \mathrm{px}`$ and $`fB=21.2\ \mathrm{px\,m}`$. The D455 has a [95 mm baseline](https://www.realsenseai.com/product-family/450-series/) and an 87 degree field of view, so $`fB\approx 42.4\ \mathrm{px\,m}`$.
+
+| Distance | D435 depth noise | D455 depth noise | D435 bias from 0.05 px |
+|---|---|---|---|
+| 0.5 m | 0.9 mm | 0.5 mm | 0.6 mm |
+| 1 m | 3.8 mm | 1.9 mm | 2.4 mm |
+| 2 m | 15 mm | 7.5 mm | 9.4 mm |
+| 4 m | 60 mm | 30 mm | 38 mm |
+
+These are best-case values for well-textured targets. The last column matters most: averaging frames reduces noise, but a calibration bias stays. The error is also anisotropic. At 2 m the D435 is good to a few millimetres sideways and about 15 mm along the ray, so a grasp planner should use a covariance stretched along the viewing direction.
+
+### How the sensor families work
+
+- **Passive stereo** matches natural texture. It works outdoors and at any range the baseline allows, and it fails on blank walls.
+- **Active infrared stereo** projects a dot pattern to add texture. The pattern needs no calibration, several cameras can share a scene, and in sunlight the camera falls back to passive stereo.
+- **Structured light** projects known coded patterns and triangulates between projector and camera. It is the most precise option at short range. It needs a static scene during the pattern sequence and suffers from strong ambient light.
+- **Indirect time of flight (iToF)** sends modulated light and measures the phase shift.
+- **Direct time of flight (dToF)** times individual pulses with fast detectors. One centimetre of depth is 67 ps of round-trip time.
+- **LiDAR** is dToF or frequency-modulated ranging with scanned or arrayed beams, built for tens of metres.
+
+For iToF, depth follows from the phase $`\varphi`$ and wraps at half the modulation wavelength:
+
+```math
+Z=\frac{c\,\varphi}{4\pi f_{\mathrm{mod}}},\qquad Z_{\max}=\frac{c}{2f_{\mathrm{mod}}}.
+```
+
+At 100 MHz the depth is ambiguous every 1.5 m, so cameras combine several frequencies. Light that reaches a pixel by two paths, for example in a concave corner, mixes the phases, and a sharp corner comes out rounded. This multipath error is systematic.
+
+### Comparison
+
+| Sensor type | Published example | Best at | Typical failure |
+|---|---|---|---|
+| Active stereo | D435: about 4 mm noise at 1 m | Mobile manipulation, 0.2-3 m | Glass, mirrors, repeated texture |
+| Structured light | Zivid 2+ MR60: 80 µm point precision, 350-900 mm optimal range, 25-1500 ms capture | Fixed bin picking and assembly | Motion, shiny parts |
+| iToF | Azure Kinect: random error up to 17 mm, systematic below 11 mm + 0.1% of distance | Indoor bodies and rooms | Multipath, dark surfaces, sunlight |
+| LiDAR | Livox Mid-360: up to 2 cm (1 sigma) at 10 m, 200,000 points/s | Navigation and mapping | Sparse returns on small objects |
+
+The figures come from vendor pages ([Zivid](https://www.zivid.com/compare-and-select-3d), [Microsoft](https://learn.microsoft.com/en-us/previous-versions/azure/kinect-dk/hardware-specification), [Livox](https://www.livoxtech.com/mid-360/specs)) and use different definitions of precision, so compare orders of magnitude only.
+
+### Surfaces that break depth
+
+**Transparent objects** produce two distinct errors, named in [ClearGrasp](https://arxiv.org/abs/1910.02550). Type I is missing depth, usually caused by specular highlights. Type II is a confident wrong value, because light passes through the glass and the sensor reports the background. Type II is the dangerous one, since the point cloud looks complete.
+
+**Mirrors and polished metal** return a virtual scene behind the surface. **Black rubber, dark cloth and hair** return too little infrared light. **Thin wires and object edges** give "flying pixels" that average foreground and background. The [Booster dataset](https://arxiv.org/abs/2206.04671) (CVPR 2022) was built because specular and transparent surfaces remain the main failure of stereo networks.
+
+Common remedies are:
+
+- learned stereo or completion trained on simulated transparent objects, such as [D3RoMa](https://arxiv.org/abs/2409.14365);
+- several viewpoints, since a highlight moves with the camera;
+- touch, or a guarded move that stops on contact;
+- a mask that marks known-bad materials as "unknown" instead of free space.
+
+### Using depth in a robot
+
+- Keep invalid pixels invalid. Hole filling turns "unknown" into a surface, and the RealSense guide itself advises a high-accuracy preset for autonomous robots because false depth is worse than missing depth.
+- Erode depth edges by one or two pixels before building a point cloud.
+- Register colour to depth with the calibrated extrinsics, and expect parallax holes at close range.
+- Test on your own materials. Record the fill rate and the plane-fit error at your working distance for each material class.
+- Check the minimum range. For a wrist camera, the last 20 cm of a grasp is often blind.
+
+Defaults: active stereo for general mobile manipulation, structured light for a fixed precision cell, LiDAR with an IMU for navigation. Learned stereo on ordinary camera pairs is now a real alternative indoors. Whether it can replace active sensors on difficult materials is still open, and it costs GPU time that the policy also wants.
 
 ## Core Technical Ideas
 
@@ -164,6 +236,16 @@ is not an analysis.
 - Failure behavior on transparent, reflective and textureless surfaces must still be measured on the robot's own data.
 - Checkpoint licenses differ.
 
+**Update: later 2025 and 2026**
+
+- **Glass remains the hard case.** [GlassBench](https://arxiv.org/abs/2612.22514) (December 2026, single-author preprint) scored 4,510 RealSense images. Of the depth that the L515 returned on glass, 68.6% was wrong, and almost all confident errors were too far away.
+- **Models aimed at transparent and shiny objects**
+  - [DKT](https://arxiv.org/abs/2512.23705) adapts a video diffusion model for stable depth on glass.
+  - [LingBot-Depth](https://arxiv.org/abs/2601.17895) treats missing sensor depth as a mask to fill and releases 3 million RGB-depth pairs.
+  - [OptiGeo](https://arxiv.org/abs/2608.29881) (CoRL 2026) is a 30M-parameter monocular model that corrects errors inherited from depth sensors.
+
+**Sources:** [FoundationStereo](https://arxiv.org/abs/2501.09898) · [Fast-FoundationStereo](https://arxiv.org/abs/2512.11130) · [Depth Anything 3](https://arxiv.org/abs/2511.10647) · [MapAnything](https://arxiv.org/abs/2509.13414) · [ARStereo](https://arxiv.org/abs/2612.21621)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -174,6 +256,7 @@ is not an analysis.
 | Factor graphs / GTSAM | 2012 | optimization | Unifies multi-sensor state estimation |
 | Semi-Global Matching | 2008 | stereo | Strong classical dense correspondence |
 | RAFT-Stereo | 2021 | learned stereo | Iterative high-accuracy disparity estimation |
+| FoundationStereo | 2025 | stereo foundation model | Zero-shot stereo depth without per-domain fine-tuning |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -216,9 +299,16 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Intel RealSense Stereoscopic Depth Cameras, CVPR Workshops 2017](https://arxiv.org/abs/1705.05548)
+- [Tuning RealSense depth cameras for best performance](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/)
+- [Azure Kinect DK hardware specifications](https://learn.microsoft.com/en-us/previous-versions/azure/kinect-dk/hardware-specification)
+- [Open Challenges in Deep Stereo: the Booster Dataset, CVPR 2022](https://arxiv.org/abs/2206.04671)
+- [ClearGrasp: 3D Shape Estimation of Transparent Objects, 2019](https://arxiv.org/abs/1910.02550)
+- [D3RoMa: Disparity Diffusion-based Depth Sensing, 2024](https://arxiv.org/abs/2409.14365)
+- [FoundationStereo: Zero-Shot Stereo Matching, CVPR 2025](https://arxiv.org/abs/2501.09898)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

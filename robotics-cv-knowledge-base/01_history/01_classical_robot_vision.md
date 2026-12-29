@@ -1,8 +1,8 @@
 # Classical Robot Vision
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. Classical Robot Vision must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning.  
 > **Related Sections:** [Timeline Overview](00_timeline_overview.md), [Learning Based Robot Vision](02_learning_based_robot_vision.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,70 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For classical robot vision, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Scope
+
+Classical robot vision covers roughly 1963 to 2000: explicit geometric models, hand-designed features and a designed controller. It produced the calibration and servoing theory that current robots still run. Mapping and SLAM are covered in [SfM SLAM and Visual Odometry](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md).
+
+### From block worlds to conveyor belts
+
+Early laboratory systems assumed polyhedra, clean backgrounds and controlled light. Roberts (1963) recovered three-dimensional solids from images. Shakey (1966 to 1972) moved among large blocks in prepared rooms. Freddy II (1973 to 1976) located wooden parts with a video camera and assembled toy cars and boats. The cost of leaving the prepared room was visible in the Stanford Cart: Moravec's 1980 thesis reports about one meter every 10 to 15 minutes and roughly five hours for a 20-meter indoor course. Outdoors it hit an obstacle, and the thesis blames harsh light and shadows that moved between stops.
+
+Industry took the opposite route and engineered the scene. CONSIGHT-I (1979) picked parts from conveyors by controlling the lighting. Horn and Ikeuchi (1984) described picking randomly oriented parts from a bin. The lesson that lasted is practical: an hour spent on lighting and fixtures often buys more reliability than a better algorithm.
+
+### Visual servoing
+
+Visual servoing closes the loop on image measurements. Hill and Park introduced the term in 1979 to separate it from systems that alternated between taking a picture and moving. Let $`\mathbf s`$ be a feature vector, $`\mathbf s^{*}`$ its goal and $`\mathbf v_c`$ the camera's six-dimensional velocity. For a static target,
+
+```math
+\mathbf e=\mathbf s-\mathbf s^{*},\qquad \dot{\mathbf s}=L_s\,\mathbf v_c,\qquad \mathbf v_c=-\lambda\,\widehat{L_s}^{+}\,\mathbf e .
+```
+
+$`L_s`$ is the interaction matrix, also called the image Jacobian, and $`\widehat{L_s}^{+}`$ is the pseudoinverse of its estimate. For a point at normalized image coordinates $`(x,y)`$ and depth $`Z`$,
+
+```math
+L_{x}=\begin{bmatrix}-\frac{1}{Z}&0&\frac{x}{Z}&xy&-(1+x^{2})&y\\0&-\frac{1}{Z}&\frac{y}{Z}&1+y^{2}&-xy&-x\end{bmatrix}.
+```
+
+Three facts follow from this matrix.
+
+- Depth appears only in the translation columns. A depth estimate with the wrong scale changes speed and path, and the loop still converges if the error is moderate.
+- Each point gives two rows, so six degrees of freedom need at least three points. Three points have singular configurations and four distinct camera poses with zero error, so use four or more.
+- With more than six feature rows the pseudoinverse has a null space. Image-based control is then only locally stable and can stop in a local minimum.
+
+The two archetypes differ in the choice of $`\mathbf s`$.
+
+| | Image-based (IBVS) | Position-based (PBVS) |
+|---|---|---|
+| Feature | Pixel coordinates of points or lines | Camera pose relative to the object |
+| Needs | Rough depth and intrinsics | Calibrated camera and an object model |
+| Behavior | Near-straight image paths; camera path can be odd | Direct 3D path; features may leave the view |
+| Typical failure | Large rotation about the optical axis makes the camera retreat | Pose error becomes final positioning error |
+| Stability | Local | Global, if the estimated pose is exact |
+
+Weiss, Sanderson and Neuman published image-based schemes from 1985, Espiau, Chaumette and Rives gave the interaction matrix its general form in 1992, and Hutchinson, Hager and Corke wrote the standard tutorial in 1996. Hybrid 2-1/2D servoing (Malis and colleagues, 1999) controls part of the motion in the image and the rest in 3D to avoid both failures. If you teach the goal by showing it, IBVS cancels constant calibration errors, which is why it remains the default for the last centimeters of an insertion or docking motion.
+
+### Calibration as enabling technology
+
+PBVS and every open-loop "see, plan, move" system rest on two calibrations. Tsai (1987) calibrated off-the-shelf cameras for metrology, and Zhang (2000) reduced the requirement to a few views of a plane. Tsai and Lenz (1989) solved the hand-eye problem: for robot motions $`A_i`$ and matching camera motions $`B_i`$, find the fixed transform $`X`$ with
+
+```math
+A_iX=XB_i .
+```
+
+At least two motions with non-parallel rotation axes are required. In practice, 15 to 30 poses with large, varied rotations are a sensible starting point. An orientation error of 0.5 degrees in $`X`$ shifts a target one meter away by about 9 mm, so rotation error usually dominates.
+
+### What failed
+
+- **Bottom-up reconstruction.** The plan of segmenting edges, recovering surfaces and then recognizing objects broke on texture, shadow and clutter. Errors made early could not be undone later.
+- **Correspondence.** Servoing assumed that each feature was found and identified in every frame. Laboratory work used dots and markers to guarantee this.
+- **Model dependence.** PBVS needed a geometric model for each object, which ruled out unstructured homes.
+- **Open-loop use of vision.** One look followed by a blind motion transfers every calibration and actuation error to the gripper. Brooks's "Intelligence without representation" (1991) and Bajcsy's "Active perception" (1988) both attacked passive, one-shot perception.
+
+### What survives
+
+Current learned systems keep more of this than they advertise. Checkerboard or marker-board calibration precedes almost every depth-based pipeline. Marker tracking still provides ground truth. Eye-in-hand cameras on learned policies recover the main benefit of IBVS, since error shrinks in the image as the gripper approaches. Policies that output end-effector velocity from a wrist image are visual servo controllers whose features and gain matrix are learned. Two questions from this era remain useful for auditing them: which image error does the policy drive to zero, and what happens when that feature leaves the view?
 
 ## Core Technical Ideas
 
@@ -160,7 +223,7 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| KITTI | autonomous driving perception | ATE, AP | Standardized real mobile perception |
+| KITTI | autonomous driving perception | relative pose error, AP | Standardized real mobile perception |
 | NYU Depth V2 | indoor RGB-D | depth error, mIoU | Supported indoor geometry and semantics |
 | ImageNet | visual pretraining | top-1 | Supplied transferable visual features, though not embodied supervision |
 
@@ -195,9 +258,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Chaumette and Hutchinson, Visual Servo Control Part I: Basic Approaches, IEEE Robotics and Automation Magazine 2006](https://rainbow-doc.irisa.fr/pdf/2006_ieee_ram_chaumette.pdf)
+- [Hutchinson, Hager and Corke, A Tutorial on Visual Servo Control, IEEE Transactions on Robotics and Automation 1996](https://faculty.cc.gatech.edu/~seth/ResPages/pdfs/HutHagCor96.pdf)
+- [Zhang, A Flexible New Technique for Camera Calibration, IEEE TPAMI 2000](https://www.microsoft.com/en-us/research/publication/a-flexible-new-technique-for-camera-calibration/)
+- [Moravec, Obstacle Avoidance and Navigation in the Real World by a Seeing Robot Rover, Stanford 1980](https://frc.ri.cmu.edu/~hpm/project.archive/robot.papers/1975.cart/1980.html.thesis/)
+- [Lowe, Object Recognition from Local Scale-Invariant Features, ICCV 1999](https://www.cs.ubc.ca/~lowe/papers/iccv99.pdf)
+- [Roberts, Machine Perception of Three-Dimensional Solids, MIT PhD thesis 1963](https://dspace.mit.edu/handle/1721.1/11589)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

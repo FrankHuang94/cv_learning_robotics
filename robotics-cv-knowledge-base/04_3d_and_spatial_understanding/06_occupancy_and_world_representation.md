@@ -1,8 +1,8 @@
 # Occupancy and World Representation
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Occupancy and World Representation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Occupancy and World Representation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Dynamic 4D Scene Understanding](05_dynamic_4d_scene_understanding.md), [Spatial Reasoning Bottlenecks](07_spatial_reasoning_bottlenecks.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,68 @@ Spatial representations encode different invariants. Point clouds preserve measu
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For occupancy and world representation, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Occupancy grids and the log-odds update
+
+Each cell $`m`$ holds the probability of being occupied, stored as log-odds $`L`$ so that Bayesian fusion becomes addition. With a neutral prior of 0.5 and measurement $`z_t`$ taken from pose $`x_t`$:
+
+```math
+L_t(m)=\mathrm{clip}\!\left(L_{t-1}(m)+\log\frac{p(m\mid z_t,x_t)}{1-p(m\mid z_t,x_t)},\;l_{\min},\;l_{\max}\right)
+```
+
+Cells crossed by a ray receive a "miss" and the end cell a "hit". The OctoMap paper uses hit probability 0.7 (+0.85), miss probability 0.4 (−0.4), and clamps at −2 and 3.5. Those numbers set how fast the map forgets: a fully occupied cell needs 9 misses to fall back to even odds, while a fully free cell needs 3 hits to be believed occupied. Raise the miss weight or lower the clamp if people leave ghost trails.
+
+The update assumes independent cells and a static world. Neighboring rays share errors in pose and calibration, so the stored probabilities are overconfident and should be treated as scores.
+
+### Distance fields for planning
+
+A truncated signed distance field (TSDF) averages measured distance $`d`$ with weight $`w`$:
+
+```math
+D\leftarrow\frac{W D+w\,d}{W+w},\qquad W\leftarrow W+w
+```
+
+It gives sub-voxel surfaces and nothing beyond the truncation band. The Euclidean signed distance field (ESDF) extends distance everywhere, so a planner can read clearance and its gradient in one lookup. Cover the robot with spheres and the collision test is ESDF value minus sphere radius. Voxblox builds the ESDF incrementally on one CPU core. nvblox runs on the GPU, on average 31 times faster at a similar 6 cm median error, and answers 0.3 to 0.8 billion queries per second on a Jetson Xavier AGX. That rate makes batch planners practical on a robot.
+
+| Map | Answers | Treatment of unknown | Typical use |
+|---|---|---|---|
+| Log-odds grid or octree | Occupied or free, with confidence | Explicit | Exploration, safety layers |
+| TSDF + ESDF | Surface, clearance, gradient | Zero-weight voxels; the planner must check | Arm and mobile planning |
+| Elevation map | One height per cell | Empty cells, often inpainted | Legged and off-road robots |
+| Learned semantic occupancy | Class of every voxel, including occluded ones | Predicted, unless masked | Camera-based driving |
+
+### Unknown space
+
+Treating unknown as free is fast and unsafe. Treating it as occupied is safe and often leaves the robot stuck. FASTER plans an optimistic trajectory through unknown space while always holding a backup trajectory inside known-free space, and flew at up to 7.8 m/s that way. UFOMap stores unknown explicitly and still needed about 38% of OctoMap's memory.
+
+Practical rules:
+
+- Clear the volume under the robot at startup, because its sensors cannot see it.
+- For arms, mark the shadow behind a grasped object as unknown, and look before moving into it.
+- Hold moving things in a separate layer. nvblox decays people and dynamic objects toward 0.5 once they leave view. Its documentation warns that objects slower than odometry drift are not detected as dynamic.
+- Never let hole filling write "free".
+
+### Semantic occupancy in driving
+
+Networks predict a labeled voxel grid from surround cameras, covering odd-shaped obstacles that boxes miss. Occ3D-nuScenes uses 0.4 m voxels over ±40 m and labels each voxel occupied, free or unobserved. SurroundOcc builds dense labels from accumulated LiDAR plus Poisson reconstruction on a 200 × 200 × 16 grid at 0.5 m. It scores 31.5 IoU and 20.3 mIoU, at 0.34 s per frame on an RTX 3090.
+
+Read scores with care. Label pipelines and visibility masks differ, so mIoU does not compare across benchmarks. Voxel mIoU also punishes a thin wall predicted one voxel too deep as a complete miss. RayIoU, introduced with SparseOcc (ECCV 2024), casts rays and scores the first surface hit; SparseOcc reports 34.0 RayIoU at 17.3 frames/s.
+
+### Occupancy forecasting
+
+OccWorld predicts 3 s of future occupancy from 2 s of history with a transformer over scene tokens. Given ground-truth input, its mIoU is 25.8, 15.1 and 10.5 at 1, 2 and 3 s. Copying the current frame forward scores 14.9, 10.5 and 8.5. Always compare with that persistence baseline: most voxels are static, and the advantage shrinks to 2 points by 3 s. From cameras the 3 s score falls to 6.2. Cam4DOcc standardizes the camera-only task and scores movable objects separately.
+
+### Elevation and traversability maps for legged robots
+
+Each cell stores a height and variance updated with a Kalman filter, plus layers for slope, roughness and an upper bound for occluded ground. The GPU implementation from ETH Zurich processes a 43,000-point scan in 6.9 ms on a Jetson Xavier for a 10 × 10 m map at 4 cm. Leg-odometry height drift creates false steps, so the pipeline shifts the map to match each new scan.
+
+- **Value of the map.** ANYmal's perceptive controller climbed steps up to 30.5 cm, while the blind baseline began failing at 20 cm.
+- **When the map lies.** Snow, tall vegetation and reflective surfaces give wrong heights. The controller learned to discount the map and fall back on proprioception.
+- **Overhangs.** One height per cell cannot represent a low ceiling. In the Gallant humanoid study, a height-map policy succeeded 5.3% of the time under ceilings in simulation, against 97.1% with a 32 × 32 × 40 LiDAR voxel grid at 5 cm.
+- **Traversability.** Geometry marks tall grass as an obstacle. Wild Visual Navigation learns traversable appearance from the robot's own walking in under 5 minutes.
+
+**Defaults:** ESDF at 2–5 cm for indoor robots with a GPU, OctoMap or UFOMap on a CPU, an elevation map for outdoor legged robots, and a local voxel grid when overhead clearance matters. Navigation use is covered in [perception for mobile navigation](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md).
 
 ## Core Technical Ideas
 
@@ -144,6 +205,12 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **Occupancy leaves the car.** [Humanoid Occupancy](https://arxiv.org/abs/2507.20217) (July 2025) defines a multimodal occupancy system and panoramic dataset for humanoids. [OneOcc](https://arxiv.org/abs/2511.03571) (CVPR 2026) predicts semantic occupancy for legged robots from one panoramic camera and compensates for gait motion.
+- **Fewer calibration requirements.** [OccAny](https://arxiv.org/abs/2603.23502) (CVPR 2026) predicts metric urban occupancy from uncalibrated images.
+- **Open point:** these systems report geometric and semantic scores. Few papers measure how occupancy errors change collision rates on a robot.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -166,7 +233,7 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -199,9 +266,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [OctoMap project page and paper, Autonomous Robots 2013](https://octomap.github.io/)
+- [Voxblox: Incremental 3D Euclidean Signed Distance Fields for On-Board MAV Planning, IROS 2017](https://arxiv.org/abs/1611.03631)
+- [nvblox technical details, NVIDIA Isaac ROS documentation](https://nvidia-isaac-ros.github.io/concepts/scene_reconstruction/nvblox/technical_details.html)
+- [FASTER: Fast and Safe Trajectory Planner for Navigation in Unknown Environments, IEEE T-RO 2022](https://arxiv.org/abs/2001.04420)
+- [Occ3D: A Large-Scale 3D Occupancy Prediction Benchmark, NeurIPS 2023](https://arxiv.org/abs/2304.14365)
+- [OccWorld: Learning a 3D Occupancy World Model for Autonomous Driving, ECCV 2024](https://arxiv.org/abs/2311.16038)
+- [Elevation Mapping for Locomotion and Navigation using GPU, IROS 2022](https://arxiv.org/abs/2204.12876)
+- [Gallant: Voxel Grid-based Humanoid Locomotion and Local-navigation, CVPR 2026](https://arxiv.org/abs/2511.14625)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

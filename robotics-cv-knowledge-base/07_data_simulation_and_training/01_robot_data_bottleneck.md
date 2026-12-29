@@ -1,8 +1,8 @@
 # Robot Data Bottleneck
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Robot Data Bottleneck must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Robot Data Bottleneck must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Overview](00_overview.md), [Teleoperation and Demonstrations](02_teleoperation_and_demonstrations.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -148,27 +148,36 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-**Scale.** Company-reported real-robot data scales grew by an order of magnitude between 2024 and 2026:
+**Scale.** Company-reported real-world manipulation data now runs from tens of thousands to hundreds of thousands of hours. The figures mix robot hours with hours recorded from people, so they are not directly comparable:
 
-- Physical Intelligence: more than 10,000 hours behind the π0.5 checkpoints.
-- Ant Group's LingBot-VLA: about 20,000 hours.
-- Generalist AI: more than 270,000 hours for GEN-0 and more than 500,000 hours for GEN-1, collected with distributed human-operated devices.
+- Physical Intelligence: more than 10,000 hours of robot data behind the `openpi` base checkpoints.
+- Ant Group: about 20,000 hours of robot data for LingBot-VLA (January 2026). LingBot-VLA 2.0 (July 2026) reports about 60,000 hours, of which 50,000 are robot trajectories and 10,000 are egocentric human video.
+- Generalist AI: more than 270,000 hours for GEN-0 and more than 500,000 hours for GEN-1. Generalist says its base models are pretrained without robot data, on recordings from low-cost wearable devices worn by people.
 
 **Data collection beyond lab teleoperation**
 
 - **UMI-style handheld grippers.** RDT2 uses more than 10,000 hours of enhanced-UMI data.
-- **Egocentric human video**, used by Physical Intelligence, Figure's Project Go-Big, 1X and Tesla.
+- **Egocentric human video**, used by Physical Intelligence, Figure's Project Go-Big and 1X, and reportedly by Tesla.
 - **Consumer deployment with remote "expert" teleoperation for unknown tasks.** This is 1X NEO's announced model, with preorders since October 2025.
-- **Factory pilots that double as data engines.** Tesla says its first Optimus production units go to an internal "Optimus Academy" for data collection, not to customers (Q2 2026 update).
+- **Factory pilots that double as data engines.** Tesla said in its Q2 2026 update that initial Optimus builds will be used in its "Optimus Academy" for training-data collection and further development.
 
 The bottleneck has shifted from raw hours to labeled outcomes, failure and recovery coverage, and comparable metadata across collectors.
+
+**Update: October to December 2026**
+
+- **Open human video at scale.** NVIDIA released [100,000 hours of egocentric video](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K) under CC-BY-4.0, part of the 402,730 hours used to pretrain GR00T 2.
+- **Crowd collection.** Figure's [Index](https://www.figure.ai/news/introducing-index) app (August 2026) reported 264,000 downloads and 16 million videos.
+- **Data from working robots.** Figure's [400-robot fleet](https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale) uploads experience every five minutes for reinforcement learning.
+- **Less compute per result.** Generalist says [GEN-1.6](https://generalistai.com/blog/gen-1.6) beats its predecessor with 1.4% of the compute. The evidence is mostly validation error.
+
+**Sources:** [openpi](https://raw.githubusercontent.com/Physical-Intelligence/openpi/main/README.md) · [LingBot-VLA](https://arxiv.org/abs/2601.18692) · [LingBot-VLA 2.0](https://arxiv.org/abs/2607.06403) · [RDT2](https://arxiv.org/abs/2602.03310) · [Project Go-Big (Figure)](https://www.figure.ai/news/project-go-big) · [NEO launch (1X)](https://www.1x.tech/discover/neo-home-robot)
 
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
@@ -182,6 +191,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 
@@ -217,8 +227,8 @@ This topic sits between sensing and control. It depends on the foundations in `0
 ## Further Reading
 
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

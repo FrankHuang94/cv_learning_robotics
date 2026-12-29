@@ -1,8 +1,8 @@
 # Robot Perception Overview
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Robot Perception Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Robot Perception Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Geometry and Coordinate Frames](01_geometry_and_coordinate_frames.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,77 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For robot perception overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### What the perception stack delivers
+
+A robot's perception stack turns sensor streams into a few quantities that planners and controllers read:
+
+- **Ego state:** pose, velocity and gravity direction, needed at 100 to 1000 Hz.
+- **Metric geometry:** depth, free space and collision surfaces, at 10 to 60 Hz.
+- **Object state:** identity, 6D pose or mask, joint angle of a door or drawer, at 1 to 30 Hz.
+- **Contact state:** force, slip and touch, at 30 Hz to 1 kHz.
+
+Every one of these needs four labels: a reference frame, a timestamp, a unit and an uncertainty. A pose without a frame or a capture time cannot be used safely by a controller, however accurate it is.
+
+### Sensors and what each one is bad at
+
+| Sensor | Typical rate | Main contribution | Characteristic weakness |
+|---|---|---|---|
+| RGB camera | 30-60 Hz | Texture and semantics at low cost | No metric scale from one view, motion blur |
+| Stereo or RGB-D | 30-90 Hz | Dense metric range near the robot | Error grows with distance, fails on glass and dark metal |
+| LiDAR | 10-20 Hz | Centimetre range error at tens of metres | Sparse on small objects |
+| IMU | 200-1000 Hz | Motion between frames, gravity direction | Bias, position drift within seconds |
+| Joint encoders | 500-1000 Hz | Precise relative arm pose | Blind to link flex and base motion |
+| Force and tactile | 30-1000 Hz | Contact that cameras cannot see | Local, available only after touch |
+
+The weaknesses hardly overlap, which is the practical reason robots carry several sensors. [Sensor Fusion](06_sensor_fusion.md) covers how to combine them.
+
+### A worked error budget
+
+Consider a pick from 0.6 m with a small-baseline stereo camera. The values below are illustrative assumptions; the stereo row uses the vendor's 0.08 px subpixel figure for a RealSense D435.
+
+| Source | Assumption | Position error |
+|---|---|---|
+| Stereo noise | 0.08 px disparity noise | 1.4 mm |
+| Intrinsic calibration bias | 0.05 px disparity bias | 0.8 mm |
+| Hand-eye rotation | 0.5 degrees at 0.6 m | 5.2 mm |
+| Hand-eye translation | direct offset | 2.0 mm |
+| Object pose estimate | network output | 3.0 mm |
+| Arm absolute accuracy | after kinematic calibration | 1.0 mm |
+
+The root sum of squares is
+
+```math
+\sigma_{\mathrm{total}}=\sqrt{1.4^2+0.8^2+5.2^2+2.0^2+3.0^2+1.0^2}\approx 6.6\ \mathrm{mm}.
+```
+
+Improving the pose network from 3 mm to 1 mm lowers the total only to 6.0 mm. Halving the hand-eye rotation error lowers it to 4.8 mm. If the object also moves at 0.1 m/s and 100 ms of latency is not compensated, that adds 10 mm and exceeds everything else in the table. Doing this arithmetic before choosing a model usually changes what a team works on.
+
+Two cautions apply. The formula assumes independent, zero-mean errors, while calibration errors are biases: they repeat on every trial and do not average out. The budget also covers position only; orientation needs its own.
+
+### Three ways to organise the stack
+
+- **Modular estimation.** Separate modules produce depth, pose and map, and a planner consumes them. It is the standard for drones, mobile bases and industrial picking, because each interface can be measured. Its weakness is that errors and lost information accumulate at the interfaces.
+- **Learned front end with a geometric back end.** Networks supply matches, depth or masks with a confidence, and an optimiser or filter enforces rigid motion and known calibration. This pattern dominates current visual SLAM and pose estimation research.
+- **End-to-end policy.** Images and proprioception map directly to actions. [Levine et al.](https://arxiv.org/abs/1504.00702) mapped raw images to motor torques with a 92,000-parameter network in 2015; current vision-language-action models are the large-scale descendants. No intermediate state is available for inspection.
+
+End-to-end policies still rest on classical foundations. They read encoder-based poses, their actions are tracked by a joint or impedance controller, and their latency has to be compensated. Some remove a dependency by design: [UMI](https://arxiv.org/abs/2402.10329) expresses observations and actions relative to the current gripper pose, so no camera-to-base calibration is needed.
+
+What is settled: state estimation for flying and driving robots is geometric and probabilistic, with learned components inside. What is contested: whether manipulation policies need explicit depth and calibrated cameras once they have enough data. Published comparisons differ in camera placement, data volume and tasks, so they do not yet decide the question.
+
+### Perception as an action
+
+A robot can choose its next measurement. Moving a wrist camera from 0.6 m to 0.3 m cuts stereo noise by a factor of four and halves the effect of hand-eye rotation error. A second viewpoint resolves many occlusions that no single-image network can. [Bajcsy, Aloimonos and Tsotsos](https://arxiv.org/abs/1603.02729) review this idea, called active perception. It is often cheaper than a better model.
+
+### Sensible defaults and reading order
+
+1. Fix frame and timestamp conventions before writing any model code: [Geometry and Coordinate Frames](01_geometry_and_coordinate_frames.md).
+2. Calibrate, then verify in millimetres at the working distance: [Camera Models Calibration](02_camera_models_calibration.md).
+3. Choose the depth sensor by surface material and range: [Depth Stereo RGB-D](03_depth_stereo_rgbd.md).
+4. Add motion and state estimation with covariances: [Motion and Temporal Perception](04_motion_and_temporal_perception.md) and [State Estimation and Uncertainty](05_state_estimation_and_uncertainty.md).
+5. Measure end-to-end latency on the real robot: [Real Time Constraints](07_real_time_constraints.md).
+6. Log raw sensor data with hardware timestamps from the first day. Processed logs cannot be re-estimated later.
 
 ## Core Technical Ideas
 
@@ -199,9 +269,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [State Estimation for Robotics (Barfoot), 2nd edition draft PDF](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf)
+- [Computer Vision: Algorithms and Applications (Szeliski), 2nd edition](https://szeliski.org/Book/)
+- [Past, Present, and Future of SLAM, IEEE T-RO 2016](https://arxiv.org/abs/1606.05830)
+- [Revisiting Active Perception, 2016](https://arxiv.org/abs/1603.02729)
+- [End-to-End Training of Deep Visuomotor Policies, 2015](https://arxiv.org/abs/1504.00702)
+- [Universal Manipulation Interface, 2024](https://arxiv.org/abs/2402.10329)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 研究术语表
 
-> **英文原文：** [Research Glossary](../../robotics-cv-knowledge-base/12_meta/00_research_glossary.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 研究笔记需要明确的定义、阅读顺序、更新规则和可证伪的问题，才能在领域变化中保持有用。评估研究术语表，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Research Glossary](../../robotics-cv-knowledge-base/12_meta/00_research_glossary.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 研究笔记需要明确的定义、阅读顺序、更新规则和可证伪的问题，才能在领域变化中保持有用。  
 > **相关章节：** [博士生阅读路线](01_reading_path_for_phd_student.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,149 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就研究术语表而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+术语按领域分组，组内按英文字母顺序排列。每个条目给出该词在本数据库中的含义，并在常被误用时指出易错点。
+
+### 几何与标定
+
+- **基线（Baseline，立体视觉）。** 立体相机对中两个相机中心之间的距离。深度误差随距离的平方增长，并随基线增大而减小。*易错点*：在实验中，“baseline”指对比方法；两者同时出现时，请写明“立体基线”。
+- **光束法平差（Bundle adjustment）。** 联合优化相机位姿与三维点，使重投影误差最小。*易错点*：残差低并不能证明度量尺度正确，因为单目解在任何尺度下拟合得同样好。
+- **坐标系（Coordinate frame）。** 数值所参照的一个原点和三条轴，例如相机、工具或机器人基座坐标系。*易错点*：大多数集成缺陷都是把正确的数值放进了错误的坐标系，因此应把坐标系写进变量名。
+- **视差（Disparity）。** 同一点在校正后的左右图像之间的水平像素偏移。深度等于焦距乘以基线再除以视差。
+- **外参（Extrinsics）。** 两个传感器之间，或传感器与机器人之间的刚体变换。*易错点*：必须说明方向（相机到基座，还是基座到相机）。
+- **手眼标定（Hand-eye calibration）。** 让机器人以多个位姿观察固定目标，从中估计相机与机器人之间的变换。*易错点*：如果所有旋转共用一条轴，沿该轴的平移就无法确定。
+- **齐次变换（Homogeneous transform）。** 同时保存旋转与平移的 4×4 矩阵，使坐标系的串联变成矩阵乘法。
+- **内参（Intrinsics）。** 单个相机的焦距、主点和镜头畸变。*易错点*：它们会随分辨率、裁剪、变焦和重新对焦而改变。
+- **位姿（Pose）。** 位置与姿态的合称，刚体有六个自由度。*易错点*：“human pose”通常指关节位置，是另一种量。
+- **重投影误差（Reprojection error）。** 检测到的点与其估计三维位置的投影之间的像素距离。*易错点*：标定图像上的亚像素数值几乎不能说明工作空间其他位置的精度。应在留出位姿上以毫米为单位检验。
+- **卷帘快门（Rolling shutter）。** 图像各行依次曝光。因此运动中的相机看到的是弯曲的场景，这会使假设单一曝光时刻的位姿估计产生偏差。
+- **SE(3) 与 SO(3)（SE(3) and SO(3)）。** 刚体运动群与旋转群。*易错点*：对旋转矩阵或欧拉角做加法或求平均会离开该群；应在流形上求平均。
+- **时间偏移（Time offset）。** 两个传感器的时钟或曝光时刻之间的延迟。在 1 rad/s 的旋转下，10 ms 的偏移看起来就像 0.6 度的姿态误差。
+
+相关笔记：[几何与坐标系](../02_robot_perception_foundations/01_geometry_and_coordinate_frames.md)、[相机模型与标定](../02_robot_perception_foundations/02_camera_models_calibration.md)。
+
+### 状态估计与建图
+
+- **绝对轨迹误差（Absolute trajectory error, ATE）。** 将估计轨迹与真实轨迹对齐后的位置均方根误差。*易错点*：要说明所用的对齐方式。单目结果在对齐时使用自由的尺度因子，不能与立体结果直接比较。
+- **一致性（Consistency）。** 当估计器的协方差与其实际误差相符时，称其一致。常用检验是归一化估计误差平方（NEES），其均值应等于状态维数。
+- **数据关联（Data association）。** 判定哪个测量属于哪个路标、物体或轨迹。*易错点*：一个错误匹配造成的损害可能超过许多带噪声的匹配，因此需要鲁棒损失或门限。
+- **退化（Degeneracy）。** 传感器无法约束某个方向的情形，例如 LiDAR 处在光滑的长走廊中。
+- **漂移（Drift）。** 仅测量相对运动时，随距离或时间累积的误差，通常以行驶距离的百分比给出。
+- **因子图（Factor graph）。** 节点是未知状态、边是测量的图。求解它可得到最可能的状态；大多数现代 SLAM 后端采用这种形式。
+- **回环检测（Loop closure）。** 识别曾经到过的地点，并加入该约束以消除漂移。*易错点*：一次错误的回环可能使整张地图弯曲。
+- **地图坐标系与里程计坐标系（Map frame and odometry frame）。** 按 ROS 约定，地图坐标系长期准确但可能跳变，里程计坐标系平滑但会漂移。*易错点*：在地图坐标系中运行局部控制器会引起抖动。
+- **可观性（Observability）。** 状态究竟能否从现有测量中恢复。只有一个相机而没有其他传感器时，度量尺度不可观。
+- **占据栅格（Occupancy grid）。** 由单元格组成的地图，每个单元格带有被占据的概率。*易错点*：“未知”与“自由”不同；把两者合并的规划器会撞上未见过的障碍物。
+- **里程计（Odometry）。** 由车轮、图像、LiDAR 或惯性数据估计的相对运动，没有全局参照。
+- **相对位姿误差（Relative pose error, RPE）。** 在固定距离或时间间隔上的轨迹误差。它衡量漂移，而 ATE 衡量全局精度。
+- **SLAM（Simultaneous localization and mapping）。** 即时定位与建图：同时估计机器人位姿和地图，通常带有回环检测。*易错点*：没有回环检测或地图重用的系统属于里程计。
+- **TSDF 与 ESDF（TSDF and ESDF）。** 存储到最近表面的有符号距离的体素网格。截断场（TSDF）把深度图像融合成表面。欧氏场（ESDF）给出用于碰撞检查的真实距离。*易错点*：离开表面后，TSDF 的数值不是有效的间隙。
+- **视觉惯性里程计（Visual-inertial odometry, VIO）。** 由相机和惯性单元得到的里程计。平台加速度足够大时，加速度计使度量尺度变得可观。
+
+相关笔记：[状态估计与不确定性](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md)、[SfM、SLAM 与视觉里程计](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md)。
+
+### 识别与接地
+
+- **物体 6D 位姿（6D object pose）。** 已知物体相对于相机的旋转与平移。*易错点*：对称物体有多个同样正确的位姿，因此误差指标必须考虑对称性。
+- **可供性（Affordance）。** 物体或地点允许特定机器人执行的动作，例如“此处可抓取”或“可拉开”。*易错点*：它取决于夹爪和可达范围，因此为人手制作的标签对机器人可能不成立。
+- **平均精度（Average precision, AP）。** 精确率-召回率曲线下的面积，对类别取平均；按 COCO 惯例，还对 0.50 到 0.95 的重叠阈值取平均。
+- **接地（Grounding）。** 把词语与感知到的场景中某个具体区域、物体或位置联系起来。*易错点*：在图像中正确接地之后，仍需求出度量的三维位置。
+- **实例分割与语义分割（Instance and semantic segmentation）。** 语义分割为每个像素给出类别。实例分割还会区分单个物体，而这是抓取所需要的。
+- **开放词汇（Open-vocabulary）。** 类别集合在测试时以文本给出。*易错点*：这并不意味着模型会说“都不是”。许多模型在物体不存在时也会返回最佳匹配。
+- **开放世界（Open-world）。** 训练集之外的物体和情形会出现，系统必须能够察觉。
+- **场景图（Scene graph）。** 以物体为节点，以“在……上”或“在……内”等关系为边。*易错点*：一旦有东西移动，这些关系就会过时。
+- **跟踪（Tracking）。** 随时间保持目标的身份或位姿。*易错点*：每帧重新检测会丢失身份，即使每个框都正确。
+
+相关笔记：[6D 位姿](../03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md)、[可供性检测](../03_core_robotics_cv_problems/03_affordance_detection.md)、[开放词汇机器人感知](../05_multimodal_perception/04_open_vocabulary_robot_perception.md)。
+
+### 操作与接触
+
+- **导纳控制（Admittance control）。** 控制器测量力并给出运动指令。它适合装有力传感器的高刚度位置控制机械臂。
+- **对踵抓取（Antipodal grasp）。** 两指抓取中，两接触点的连线位于两个摩擦锥之内，因此夹紧即可握住物体。
+- **间隙（Clearance）。** 配合零件之间的空隙。它决定插入所要求的精度。
+- **柔顺性（Compliance）。** 在受力时让位的能力，可由弹簧、软指或控制实现。它吸收视觉无法消除的位置误差。
+- **力封闭（Force closure）。** 接触能够抵抗任意方向的外部力旋量。*易错点*：它假设摩擦已知且夹持力足够。
+- **阻抗控制（Impedance control）。** 控制器测量运动并给出力指令，使机械臂表现得像弹簧和阻尼器。*易错点*：它与导纳控制互为对应，两个名称常被弄反。
+- **行走操作（Loco-manipulation）。** 行走或平衡参与到任务之中的操作。
+- **非抓取式操作（Non-prehensile manipulation）。** 不抓取物体而使其移动，例如推、倾斜或滑动。
+- **滑移（Slip）。** 接触处的相对运动。从剪切或振动中及早发现滑移，就能在物体掉落前加大夹持力。
+- **工具中心点（Tool center point, TCP）。** 末端执行器上被指令控制位姿的参考点。*易错点*：更换手指后不更新它，会使每次抓取都发生偏移。
+- **视觉伺服（Visual servoing）。** 直接以图像误差或位姿误差闭合控制回路。基于图像的伺服比基于位置的伺服更能容忍标定误差。
+- **视触觉感知（Visuotactile sensing）。** 把相机图像与触觉结合起来。*易错点*：它也用来称呼内含相机的触觉传感器，例如 GelSight，因此要说明所指。
+- **力旋量（Wrench）。** 作用于一点的三个力和三个力矩。*易错点*：数值随参考点改变。
+
+相关笔记：[抓取感知](../03_core_robotics_cv_problems/04_grasp_perception.md)、[视触觉学习](../05_multimodal_perception/02_visuotactile_learning.md)、[闭环机器人视觉](../08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md)。
+
+### 策略学习
+
+- **动作分块（Action chunking）。** 策略预测一段未来动作，并在再次观察之前执行其中一部分或全部。分块越长，运动越平滑，反应越慢。*易错点*：预测长度和执行长度要分别报告。
+- **动作空间（Action space）。** 策略输出的内容，例如关节位置、末端执行器运动或力矩，以及所用的坐标系。*易错点*：它改变时结果也会改变，因此比较时必须一致。
+- **动作词元化（Action tokenization）。** 通过分箱或压缩，把连续动作转换为供自回归模型使用的离散符号。
+- **行为克隆（Behavior cloning, BC）。** 从示范中的观测到动作的监督学习。
+- **闭环与开环（Closed-loop and open-loop）。** 闭环执行中，新观测会修正运动。*易错点*：“开环评估”往往指与记录动作之间的误差，它对真实成功率的预测力很差。
+- **协变量偏移（Covariate shift）。** 策略自身的小误差把它带到示范从未覆盖的状态，在那里误差会增大。
+- **跨具身（Cross-embodiment）。** 在身体不同的机器人之间训练或迁移。*易错点*：要说明目标机器人是否出现在训练数据中。
+- **DAgger（Dataset Aggregation）。** 一种算法：运行当前策略，请专家为其到达的状态给出正确动作，再用合并后的数据重新训练。
+- **扩散策略（Diffusion policy）。** 以观测为条件、通过逐步去除噪声来生成动作序列的策略。首字母大写时，指 Chi 等人 2023 年的方法。
+- **具身形态（Embodiment）。** 机器人的身体：关节、手、传感器及其安装位置和控制接口。
+- **流匹配（Flow matching）。** 训练网络预测把噪声带到数据的速度场。基于它的策略在运行时只需很少的积分步数。
+- **策略（Policy）。** 从观测（可能还包括记忆和目标）到动作的映射。
+- **本体感觉（Proprioception）。** 对机器人自身关节、力和运动的感知。*易错点*：策略可能从关节状态中记住轨迹而忽略相机；可通过移动物体来检验。
+- **滚动时域（Receding horizon）。** 规划或预测若干步，执行前几步，然后用新观测重复。
+- **系统 1 与系统 2（System 1 and System 2）。** 快速运动策略与慢速推理模型协同工作。*易错点*：这两个标签是来自心理学的比喻。应报告实际频率。
+- **时间集成（Temporal ensembling）。** 对不同时刻做出的重叠动作预测取平均。*易错点*：对两个有效但不同的动作取平均，可能得到无效动作。
+- **视觉-语言-动作模型（Vision-language-action model, VLA）。** 建立在预训练视觉语言模型之上、输出机器人动作的策略。*易错点*：该词也被用来指任何语言条件策略，因此要写明主干和训练数据。
+
+相关笔记：[扩散策略与动作生成](../06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md)、[VLA 模型架构](../06_vla_and_embodied_foundation_models/01_vla_model_architectures.md)。
+
+### 世界模型
+
+- **动作条件（Action-conditioned）。** 预测取决于所采取的动作。*易错点*：没有动作输入的视频模型无法比较两个候选动作。
+- **复合误差（Compounding error）。** 把预测作为输入反馈时，单步的小误差会不断增大。应报告误差随预测时域的变化。
+- **逆动力学模型（Inverse dynamics model）。** 推断两次观测之间动作的网络。它可以为视频添加近似的动作标签。
+- **潜在动力学（Latent dynamics）。** 在学习得到的紧凑空间中做预测，以代替像素。
+- **模型利用（Model exploitation）。** 优化器找到的动作看起来很好，只是因为模型在那里出错了。
+- **模型预测控制（Model predictive control, MPC）。** 反复通过模型优化一小段动作序列，并执行其最前面的部分。
+- **世界动作模型（World action model）。** 联合预测未来观测与动作的模型。该词在 2026 年随 DreamZero 等系统而流行。
+- **世界模型（World model）。** 预测观测或状态如何变化的模型，通常以动作为条件。*易错点*：该词涵盖视频生成器、潜在预测器、仿真器，甚至三维地图。应说明预测目标、时域和动作输入。
+
+相关笔记：[面向机器人的世界模型](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md)、[世界模型与 VLA 之争](../10_frontier_2024_2026/05_world_model_vs_vla.md)。
+
+### 数据与评估
+
+- **自主（Autonomous）。** 试验期间没有任何影响机器人的人工输入。*易错点*：远程协助、重置和重启常常没有写进描述。
+- **置信区间（Confidence interval）。** 例如在 95% 的重复实验中会包含真实成功率的范围。20 次试验成功 18 次时，Wilson 区间为 70-97%。
+- **联合训练（Co-training）。** 用选定的混合权重，在仿真与真实数据等多个数据源上同时训练一个模型。
+- **示范（Demonstration）。** 一次任务的示例记录，通常通过遥操作、手持夹爪或人类视频获得。*易错点*：除小时数外，还应给出任务、场景和操作员的数量。
+- **分布偏移（Distribution shift）。** 测试条件不同于训练条件。要指明不同的因素。
+- **域随机化（Domain randomization）。** 在仿真中改变纹理、光照、质量或摩擦，使现实看起来只是又一种变化。
+- **泛化（Generalization）。** 在训练中未出现的条件下的性能。*易错点*：不说明轴向（例如新物体、新场景、新任务或新机器人），这个词就没有内容。
+- **人工干预（Intervention）。** 改变自主运行结果的人为动作。应报告每小时或每项任务的干预次数。
+- **数据泄漏（Leakage）。** 测试集的信息进入训练，例如同一片段的相邻帧同时出现在两个划分中。
+- **执行轨迹（Rollout）。** 策略在仿真、现实或世界模型中的一次执行。
+- **仿真到现实差距（Sim-to-real gap）。** 从仿真转到机器人时的性能损失。它由外观、动力学、感知和时序几部分组成。
+- **SPL（Success weighted by path length）。** 按路径长度加权的成功率：每次成功计为最短路径长度除以最短路径与实际路径中较长者。*易错点*：它忽略时间和碰撞。
+- **成功率（Success rate）。** 成功次数除以全部试验次数。*易错点*：缺少试验次数、成功判定规则和重置流程时，它几乎没有意义。
+- **零样本（Zero-shot）。** 在没有任何来自目标任务或场景的训练数据的情况下测试。*易错点*：提示、在目标场景上标定，或预训练中含有相似任务，都可能削弱这一主张。
+
+相关笔记：[评估与基准](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md)、[仿真到现实与域随机化](../07_data_simulation_and_training/05_sim2real_and_domain_randomization.md)。
+
+### 硬件与部署
+
+- **精度与重复性（Accuracy and repeatability）。** 重复性是返回同一示教位姿时的离散程度。精度是绝对坐标下到指令位姿的距离。*易错点*：数据手册通常给出重复性，而视觉引导的运动取决于精度。
+- **控制频率（Control frequency）。** 指令更新的频率。*易错点*：策略频率、插值频率和电机回路频率可相差 100 倍。应逐一报告。
+- **末端执行器（End effector）。** 机械臂末端的装置：夹爪、吸盘或手。
+- **端到端延迟（End-to-end latency）。** 从光到达传感器到产生相应运动的时间。*易错点*：模型推理时间只是其中一部分。
+- **抖动（Jitter）。** 延迟在各周期之间的变化。控制回路受抖动的影响往往大于受恒定延迟的影响。
+- **负载（Payload）。** 机器人在额定性能内能够承载的重量。*易错点*：夹爪和相机也计入其中，且负载随伸展距离下降。
+- **实时（Real time）。** 结果总在截止时间之前到达。*易错点*：“平均每秒 30 帧”没有说明最坏情况。
+- **RGB-D 相机（RGB-D camera）。** 输出与同一视角对齐的彩色和深度的相机，原理为立体视觉、结构光或飞行时间。
+- **安全额定（Safety-rated）。** 按照安全标准设计并认证达到规定可靠性等级的功能。*易错点*：仅凭高准确率并不能使人员检测器达到安全额定。
+- **遥操作（Teleoperation）。** 人远程控制机器人，用于采集数据或作为后备手段。*易错点*：视频应说明是否使用了遥操作。
+- **吞吐量（Throughput）。** 单位时间内完成的任务数，并计入失败和重试所耗的时间。*易错点*：它与延迟是两回事；流水线处理会提高吞吐量，也可能增加延迟。
+
+相关笔记：[传感器套件](../09_robot_platforms_and_hardware/04_sensor_suites.md)、[算力、延迟与部署](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md)、[实时性约束](../02_robot_perception_foundations/07_real_time_constraints.md)。
 
 ## 核心技术思想
 
@@ -89,7 +231,7 @@
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| PRISMA | 2020 | 综述规范 | 提供透明的文献筛选规范 |
+| PRISMA 2020 | 2021 | 综述规范 | 提供透明的文献筛选规范 |
 | Semantic Scholar | 2015 | 文献图谱 | 支持引用追溯 |
 | Connected Papers | 2020 | 文献发现工具 | 梳理相邻文献 |
 | Zotero | 2006 | 文献管理工具 | 维护来源元数据与快照 |
@@ -135,9 +277,16 @@
 
 ## 延伸阅读
 
+- [Modern Robotics: Mechanics, Planning, and Control (Lynch and Park)](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
+- [REP 105: Coordinate Frames for Mobile Platforms (ROS)](https://reps.openrobotics.org/rep-0105/)
+- [A micro Lie theory for state estimation in robotics, 2018](https://arxiv.org/abs/1812.01537)
+- [Camera Calibration and 3D Reconstruction (OpenCV documentation)](https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html)
+- [On Evaluation of Embodied Navigation Agents (defines SPL), 2018](https://arxiv.org/abs/1807.06757)
+- [A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger), AISTATS 2011](https://arxiv.org/abs/1011.0686)
+- [World Action Models are Zero-shot Policies (DreamZero), 2026](https://arxiv.org/abs/2602.15922)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

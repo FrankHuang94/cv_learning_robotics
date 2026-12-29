@@ -1,9 +1,9 @@
 # 空间推理瓶颈
 
-> **英文原文：** [Spatial Reasoning Bottlenecks](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/07_spatial_reasoning_bottlenecks.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估空间推理瓶颈，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Spatial Reasoning Bottlenecks](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/07_spatial_reasoning_bottlenecks.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“空间推理瓶颈”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [占据与世界表示](06_occupancy_and_world_representation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -107,6 +107,12 @@
 
 这些基准仍以问答为主。上文的核心批评依然成立：很少有评测通过可达性或实际执行的操作来验证空间问题的答案。
 
+**更新：2025 年下半年至 2026 年**
+
+- **度量 3D 定位是薄弱环节。** 在 [BOP-Refer](https://arxiv.org/abs/2611.34862)（2026 年 11 月）上，17 个视觉语言模型中的最佳者在 2D 上的平均精度达到 72.6%，在 3D 上为 12.4%。主要原因是度量深度有误。
+
+**来源：** [VSI-Bench](https://arxiv.org/abs/2412.14171) · [Cambrian-S](https://arxiv.org/abs/2511.04670) · [ERQA (Gemini Robotics report)](https://arxiv.org/abs/2503.20020) · [RoboBrain 2.0](https://arxiv.org/abs/2507.02029) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -127,7 +133,8 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
+| VSI-Bench | 视频空间推理 | 问答准确率 | 基于视频的 5,000 多个关于布局、距离与尺寸的问题 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -161,8 +168,8 @@
 ## 延伸阅读
 
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

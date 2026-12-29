@@ -1,8 +1,8 @@
 # Spatial Reasoning Bottlenecks
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Spatial Reasoning Bottlenecks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Spatial Reasoning Bottlenecks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Occupancy and World Representation](06_occupancy_and_world_representation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -166,6 +166,12 @@ These models report large gains on such benchmarks.
 
 The benchmarks remain mostly question answering. The core critique above stands: few evaluations verify a spatial answer through reachability or executed manipulation.
 
+**Update: later 2025 and 2026**
+
+- **Metric 3D grounding is the weak point.** In [BOP-Refer](https://arxiv.org/abs/2611.34862) (November 2026) the best of 17 vision-language models reached 72.6% average precision in 2D and 12.4% in 3D. The main cause was wrong metric depth.
+
+**Sources:** [VSI-Bench](https://arxiv.org/abs/2412.14171) · [Cambrian-S](https://arxiv.org/abs/2511.04670) · [ERQA (Gemini Robotics report)](https://arxiv.org/abs/2503.20020) · [RoboBrain 2.0](https://arxiv.org/abs/2507.02029) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -186,7 +192,8 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
+| VSI-Bench | video spatial reasoning | question-answering accuracy | Over 5,000 questions on layout, distance, and size from video |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -220,8 +227,8 @@ This topic sits between sensing and control. It depends on the foundations in `0
 ## Further Reading
 
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

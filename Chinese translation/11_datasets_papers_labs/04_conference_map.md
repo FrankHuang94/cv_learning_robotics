@@ -1,9 +1,9 @@
 # 会议地图
 
-> **英文原文：** [Conference Map](../../robotics-cv-knowledge-base/11_datasets_papers_labs/04_conference_map.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。评估会议地图，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Conference Map](../../robotics-cv-knowledge-base/11_datasets_papers_labs/04_conference_map.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。  
 > **相关章节：** [开源生态](03_open_source_ecosystem.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,63 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就会议地图而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 会议
+
+日期来自 2026-12-29 打开的官方页面。“周期”给出通常的截稿月份和会议月份。
+
+| 会议 | 侧重 | 周期与下一届 | 规模与录用率 |
+|---|---|---|---|
+| [CVPR](https://cvpr.thecvf.com/Conferences/2027/Dates) | 计算机视觉；如今列出具身视觉与物理 AI | 11 月到 6 月。2027：论文截止 2026 年 11 月 16 日；西雅图，6 月 20 日至 24 日 | 2026：16092 篇中录用 4089 篇，约 25% |
+| [ICCV](https://iccv.thecvf.com/Conferences/2027/Dates) | 计算机视觉，奇数年 | 3 月到 10 月。2027：登记 3 月 4 日，论文 3 月 11 日；香港，10 月 3 日至 7 日 | 未核对 |
+| [ECCV](https://eccv.ecva.net/) | 计算机视觉，偶数年 | 3 月到 9 月。2026 年在马尔默，9 月 8 日至 12 日；下一届为 2028 年 | 未核对 |
+| [3DV](https://3dvconf.github.io/2027/) | 三维视觉，规模小，单一会场 | 8 月到次年春季。2027：塞萨洛尼基，4 月 6 日至 9 日 | 未核对 |
+| [ICRA](https://2027.ieee-icra.org/) | 机器人学全领域 | 9 月到次年 5 月或 6 月。2027：论文已于 2026 年 9 月 16 日截止；首尔，5 月 24 日至 28 日 | 2026：投稿 5088 篇，录用率约 38%（录用率来自二手来源） |
+| [IROS](https://2027.ieee-iros.org/) | 机器人学全领域，偏系统与应用 | 3 月到 9 月或 10 月。2027：佛罗伦萨，9 月 27 日至 10 月 1 日；论文截止日期尚未公布 | 2026：1900 篇以上投稿论文入选 |
+| [RSS](https://roboticsconference.org/information/cfp/) | 机器人科学 | 2027：扩展摘要 2026 年 12 月 4 日，终稿 4 月 16 日；雅典，7 月 6 日至 11 日 | 规模小；页面未公布录用率 |
+| [CoRL](https://www.corl.org/) | 机器人学习 | 5 月到 11 月。2026：奥斯汀，11 月 9 日至 12 日；该站点尚未公布 2027 年信息 | 2026：2094 篇中录用 687 篇，33%（投稿数来自组织者的社交媒体帖子） |
+| [Humanoids](https://2026.ieee-humanoids.org/) | 人形机器人硬件、控制与交互 | 7 月到 11 月或 12 月。2026：圣克拉拉，12 月 6 日至 9 日；2027 年计划在欧洲、中东或非洲举办 | 2026：338 篇中录用 130 篇，38.5% |
+| [NeurIPS](https://neurips.cc/Conferences/2026) | 机器学习 | 5 月到 12 月。2027 年页面尚未上线 | 2025：21575 篇中录用 5290 篇，24.5%；2026 年投稿 30709 篇 |
+| [ICML](https://icml.cc/Conferences/2027/Dates) | 机器学习 | 1 月到 7 月或 8 月。2027：摘要 1 月 14 日，论文 1 月 22 日；里约热内卢，7 月 31 日至 8 月 6 日 | 2026：23918 篇中录用 6352 篇，26.6%（媒体报道） |
+| [ICLR](https://iclr.cc/Conferences/2027/Dates) | 表示学习 | 9 月到次年 4 月或 5 月。2027：论文已于 2026 年 9 月 25 日截止；旧金山，4 月 26 日至 30 日 | 2026：19525 篇中录用 5357 篇，27% |
+
+### 期刊
+
+| 期刊 | 特点 | 时间 |
+|---|---|---|
+| [RA-L](https://www.ieee-ras.org/publications/ra-l/) | 短论文；录用后可在 ICRA、IROS 及其他 RAS 会议上报告 | 滚动投稿；六个月内给出最终决定 |
+| [T-RO](https://www.ieee-ras.org/publications/t-ro/) | 长篇、完整的方法，带理论或充分实验 | 滚动投稿；可选会议报告 |
+| [IJRR](https://journals.sagepub.com/home/ijr) | 长篇存档论文，以及 KITTI、EuRoC 等数据集论文 | 滚动投稿 |
+| [Science Robotics](https://www.science.org/journal/scirobotics) | 具有广泛兴趣、演示有力的成果 | 滚动投稿，先由编辑筛选 |
+
+### 审稿人期待什么
+
+- **CVPR、ICCV、ECCV、3DV。** 清晰的技术思想、公开基准上的比较、消融。CVPR 审稿指南指出，未超过最佳数值本身不是拒稿理由。真实机器人实验有帮助，但很少是必需的。来自机器人领域的审稿人常因机器人论断缺乏闭环证据而给低分。
+- **ICRA、IROS、RA-L。** 可运行的系统或在硬件上验证的方法、诚实的基线和视频。渐进但扎实的工作可以被接受。
+- **RSS。** 关于机器人的科学论断，并由分析或决定性实验支持。2027 年采用新流程。作者先提交六页扩展摘要，受邀论文会收到一份书面的补充要求清单。征稿启事说明不会因负面实验结果而拒稿。
+- **CoRL。** 学习加机器人核心问题。2026 年征稿启事鼓励真实机器人实验，或提供仿真结果可以迁移的有力证据，并要求包含局限性一节。缺乏机器人侧重的投稿将不经评审直接退回。
+- **NeurIPS、ICML、ICLR。** 具有普遍性的学习见解、多个环境、多个随机种子和统计。接受仿真。纯机器人系统不太适合。
+- **Humanoids（会议）。** 硬件细节、平衡与全身控制、人机交互。平台类论文能获得良好曝光。
+- **T-RO、IJRR。** 完整性：证明或大量试验、与多种方法比较、长期测试。
+- **Science Robotics。** 此前未展示过的能力，并有非专业读者也能理解的定量证据。
+
+### 规划一年
+
+各截止日期构成一条链：9 月的 ICRA 和 ICLR，11 月的 CVPR，12 月的 RSS，1 月的 ICML，3 月的 IROS 和 ICCV，5 月的 NeurIPS 和 CoRL，8 月的 3DV。由此有两点实际推论：
+
+1. **从机器人时间倒推。** 包含数百次试验和两个基线的真实机器人研究需要数周不间断的硬件使用时间。先确定这段时间，再选择会议。
+2. **准备第二个去处。** ICRA 拒稿在 1 月底通知，赶得上 IROS。CVPR 拒稿在 2 月底通知，赶得上 ICCV。CoRL 拒稿大约在 ICRA 截稿前后通知。这些会议都不允许同一篇论文同时在别处评审。
+
+RA-L 适合在两个截止日期之间完成的项目，因为它全年接收投稿，并且仍提供会议报告机会。
+
+### 不到场也能跟进
+
+CVPR 和 ICCV 的论文可在 CVF 网站免费获取，CoRL 和 ICML 的论文在 Proceedings of Machine Learning Research，ICLR 在 OpenReview（附审稿意见），RSS 在其论文集网站。阅读十篇录用和十篇拒稿的 ICLR 论文的审稿意见，是了解审稿人如何论证的最快方法。
+
+### 仍有争议
+
+投稿量增长过快，录用结果带有噪声。NeurIPS 投稿一年增长 42%，CoRL 接近增至三倍。预印本、代码和视频如今在评审之前就传播成果。就职业发展而言，在机器人领域，少数完整、可复现的论文比一长串论文更有分量。对投资者而言，录用只说明某一论断由几位志愿者检查过，这弱于独立复现。
 
 ## 核心技术思想
 
@@ -87,14 +143,14 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-**奖项与亮点，2025 年中至 2026 年 10 月**
+**奖项与亮点，2025 年中至 2026 年 7 月**
 
 - **CoRL 2025（首尔）**
-  - 最佳论文：UniFP（面向足式移动操作的统一位置与力控制）与 Fabrica（双臂多零件装配）。
+  - 最佳论文：UniFP（面向足式行走操作的统一位置与力控制）与 Fabrica（双臂多零件装配）。
   - 最佳学生论文：VideoMimic（面向情境化人形机器人控制的视觉模仿）。
 - **NeurIPS 2025：** 举办了首届 BEHAVIOR Challenge。
 - **ICRA 2026（维也纳）**
-  - 最佳会议论文：OmniRetarget（据 IEEE RAS 的报道）。
+  - 最佳会议论文：OmniRetarget 与 SymSkill（共两个奖项）。OmniRetarget 还获得机器人操作与运动最佳论文奖。
   - 机器人学习最佳论文："Do You Know Where Your Camera Is?"
 - **CVPR 2026（丹佛）**
   - 最佳论文：D4RT。
@@ -106,14 +162,25 @@
 - **CVPR 2025：** 最佳论文授予前馈式多视图几何模型 VGGT。MegaSaM 与 Navigation World Models 获得荣誉提名。
 - **RSS 2026（悉尼）**
   - 杰出论文：FlashSAC（面向高维控制的快速、稳定离策略强化学习）。
-  - 杰出系统论文：NeuralActuator（据报道）。
-- **CoRL 2026：** 将于 2026 年 11 月 9–12 日在奥斯汀举行，晚于本快照时间。
+  - 杰出系统论文（为纪念 Seth Teller 而设）：NeuralActuator。杰出学生论文：Muninn。
+
+**CoRL 2026 与 NeurIPS 2026**
+
+- **CoRL 2026（奥斯汀，11 月 9–12 日）**
+  - 最佳论文：SuperMimic，依据为[第一作者主页](https://qiayuanl.github.io/)。最佳学生论文：RoboTTT，依据为[实验室论文列表](https://ut-austin-rpl.github.io/publications/)。截至 12 月 29 日，官方页面仍只列出入围论文。
+  - [官方名单](https://2026.corl.org/program/accepted-papers)共有 687 篇录用论文，其中 21 篇为口头报告，72 篇为 spotlight。
+  - 会议期间举办了 2026 年 BEHAVIOR Challenge。
+- **NeurIPS 2026（12 月）**
+  - [主会 30,709 篇投稿中有 7,899 篇被录用](https://blog.neurips.cc/2026/12/04/reflections-on-the-neurips-2026-main-track-review-process/)。五篇最佳论文中没有一篇是机器人论文。
+  - [HABIT](https://arxiv.org/abs/2606.31682) 是一个在有人在场的情况下录制的操作数据集，在 Evaluations and Datasets（评估与数据集）赛道获得亚军（runner-up）。
+
+**来源：** [CoRL 2025 awards](https://2025.corl.org/program/awards) · [ICRA Best Conference Paper Award (IEEE RAS)](https://www.ieee-ras.org/awards-recognition/conference-awards/ieee-icra-best-conference-paper-award/) · [ICRA Best Paper on Robot Learning (IEEE RAS)](https://www.ieee-ras.org/awards-recognition/conference-awards/ieee-icra-best-paper-award-on-robot-learning/) · [CVPR 2026 best papers](https://cvpr.thecvf.com/Conferences/2026/News/Best_Papers) · [CVPR 2025 best papers](https://cvpr.thecvf.com/Conferences/2025/News/Awards_Press) · [CVPR 2026 Embodied AI workshop](https://embodied-ai.org/cvpr2026/) · [RSS 2025 awards](https://roboticsconference.org/2025/program/awards/) · [RSS 2026 awards](https://roboticsconference.org/2026/program/awards/) · [ICCV Marr Prize list (CVF)](https://www.thecvf.com/?page_id=413) · [CoRL 2026](https://www.corl.org/)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| Papers with Code | 2018 | 索引 | 关联方法、代码与基准 |
+| Papers with Code | 2018 | 索引 | 关联方法、代码与基准；2025 年 7 月关停，2026 年 5 月在 paperswithcode.co 重新上线 |
 | Hugging Face LeRobot | 2024 | 开放生态 | 统一数据集、策略与硬件接口 |
 | Open X-Embodiment | 2023 | 社区数据集 | 协调跨机构的机器人数据 |
 | ROS 2 | 2017 | 中间件 | 面向生产的通信与工具链 |
@@ -159,9 +226,17 @@
 
 ## 延伸阅读
 
+- [CVPR 2026 reviewer guidelines](https://cvpr.thecvf.com/Conferences/2026/ReviewerGuidelines)
+- [CoRL call for papers](https://www.corl.org/contributions/call-for-papers)
+- [RSS 2027 call for papers (two-stage process)](https://roboticsconference.org/information/cfp/)
+- [ICRA 2027 call for papers](https://2027.ieee-icra.org/contribute/call-for-icra-2027-papers-now-accepting-submissions/)
+- [RA-L information for reviewers](https://www.ieee-ras.org/publications/ra-l/ra-l-information-for-reviewers/)
+- [ICLR 2026 fact sheet](https://media.iclr.cc/Conferences/ICLR2026/ICLR2026_Fact_Sheet.pdf)
+- [NeurIPS 2025 review process reflections](https://blog.neurips.cc/2025/09/30/reflections-on-the-2025-review-process-from-the-program-committee-chairs/)
+- [CVPR 2026 closing news with submission statistics](https://cvpr.thecvf.com/Conferences/2026/News/Closing)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

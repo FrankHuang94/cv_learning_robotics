@@ -1,8 +1,8 @@
 # Bimanual and Dexterous Tasks
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Bimanual and Dexterous Tasks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Bimanual and Dexterous Tasks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Perception for Mobile Navigation](02_perception_for_mobile_navigation.md), [Long Horizon Task Execution](04_long_horizon_task_execution.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,62 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For bimanual and dexterous tasks, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Types of two-handed coordination
+
+The [taxonomy of Krebs and Asfour](https://h2t.iar.kit.edu/pdf/Krebs2022.pdf) (RA-L 2022) separates uncoordinated from coordinated actions, then splits the coordinated ones by coupling and symmetry.
+
+| Type | Example | What must be controlled |
+|---|---|---|
+| Uncoordinated | Each arm picks its own object | Collision between arms |
+| Loosely coupled | One hand holds a door while the other loads | Timing and shared space |
+| Tightly coupled, asymmetric | One hand holds a jar, the other turns the lid | Pose of one hand relative to the other |
+| Tightly coupled, symmetric | Both hands lift a tray or use a rolling pin | Relative pose and internal force |
+
+For tight coupling the useful variable is the relative pose of the two grippers:
+
+```math
+{}^{L}T_{R} = \left({}^{B}T_{L}\right)^{-1}\,{}^{B}T_{R}
+```
+
+When both hands grasp a rigid object, part of the applied force does no work and only squeezes it. With a combined stiffness of 5,000 N/m, a relative error of 2 mm adds 10 N of squeeze. At least one arm should therefore be compliant. Perception must also cover the pose of the object in each hand, which the fingers hide.
+
+### Hand morphology
+
+A parallel-jaw gripper has one degree of freedom, is strong and easy to teleoperate, and changes a grasp only by putting the object down or using the other hand. Multi-finger hands can reorient objects in the palm. The [Shadow Dexterous Hand](https://shadowrobot.com/dexterous-hand-series/) has 20 actuated and 4 coupled degrees of freedom driven by tendons. The Allegro and LEAP hands have 16 motors in four fingers; [LEAP](https://arxiv.org/abs/2309.06440) can be built for about 2,000 US dollars. More joints bring weaker fingers, more calibration, more self-occlusion and harder teleoperation, so grippers still dominate deployed systems.
+
+### In-hand reorientation: a short history
+
+| System | Setup | Reported result |
+|---|---|---|
+| [OpenAI Dactyl](https://arxiv.org/abs/1808.00177), 2018 | Shadow Hand, policy from simulation | Median of 13 consecutive goals with motion capture, 11.5 with vision, trials capped at 50; 0 without randomization |
+| [OpenAI Rubik's Cube](https://arxiv.org/abs/1910.07113), 2019 | Same hand, automatic domain randomization, sensors inside the cube | Hard scramble finished in 20% of 10 trials; about 13,000 years of simulated experience |
+| [DeXtreme](https://arxiv.org/abs/2210.13702), 2022 | Allegro Hand, three RGB cameras | Best run 112 goals; daily medians 12 to 20.5; policy trained in 2.5 days |
+| [Visual Dexterity](https://arxiv.org/abs/2211.11744), 2023 | One depth camera, hand facing down | Within 0.4 rad in 81% of tests on training shapes and 45% on new ones; one hard shape dropped in 56% of trials |
+
+The work shows that reinforcement learning with randomization transfers to real hands and that compute needs fell sharply. It also shows wide spread between trials, and dropping is still common. Later systems add touch, for example [RotateIt](https://arxiv.org/abs/2309.09979), because fingers block the camera exactly when contact matters.
+
+### Imitation on two arms: the ALOHA line
+
+[ACT](https://arxiv.org/abs/2304.13705) (RSS 2023) learned from 50 demonstrations per task (100 for one) at 50 Hz, on arms with 5 to 8 mm accuracy. It reached 96% on slotting a battery and 92% on putting on a shoe, and only 20% on threading a velcro tie. Predicting chunks of 100 actions instead of one raised average success from 1% to 44% in the ablation, because fewer decisions leave less room for compounding error.
+
+[Mobile ALOHA](https://arxiv.org/abs/2401.02117) (2024) found that co-training with static two-arm data lifted "call elevator" from 0% to 95%. [ALOHA Unleashed](https://arxiv.org/abs/2410.13126) (2024) scaled to 26,000 demonstrations over five tasks: 70 to 75% on hanging a shirt, 40 to 70% on tying laces, and 40% on inserting three gears. Success on hard tasks grew with data and then flattened. With crumpled shirts, 2,164 demonstrations gave 0% and 6,493 gave 70%, the same as 8,658.
+
+### Contact-rich assembly
+
+- **[IndustReal](https://arxiv.org/abs/2305.17110)** (RSS 2023) transferred policies from simulation for parts with 0.5 to 0.6 mm clearance. With up to 2 mm of position noise it fully inserted pegs in 76.7% of trials and gears in 92.5%. Failures came from slip in the gripper and from wedging.
+- **[AutoMate](https://arxiv.org/abs/2407.08028)** (2024) covers 100 assemblies and reports 84.5 to 86.5% real-world success over 20 of them.
+- **[HIL-SERL](https://arxiv.org/abs/2410.21845)** (2024) trains on the real robot with human corrections. It reports 100% over 100 trials on tasks such as RAM insertion after 1 to 2.5 hours in most cases (6 hours for a timing belt). The imitation baselines averaged 49.7%. Each policy covers one task and one setup.
+
+### Why precision stays hard
+
+1. Errors of several millimetres from calibration, grasp and arm exceed sub-millimetre clearances; see the error budget in [Perception for Manipulation](01_perception_for_manipulation.md).
+2. The first grasp propagates. ACT's authors note that a few millimetres at the first grasp became more than 10 mm at insertion.
+3. Contact is stiff and switches on and off, so small position errors cause large force changes.
+4. Demonstrations average over human variation, while a tight fit accepts only a narrow band.
+
+Compliance and force feedback at the last millimetre are settled practice. It is contested whether more demonstrations, real-world reinforcement learning or better touch sensing closes the remaining gap. A sensible start is two compliant arms with grippers, wrist cameras, chunked imitation from 50 to 200 demonstrations, and reinforcement learning only for the one or two precise steps.
 
 ## Core Technical Ideas
 
@@ -147,21 +202,29 @@ is not an analysis.
 
 **Dexterous and bimanual capability is now reported in longer, more realistic runs.** All results below are company-reported.
 
-- **Physical Intelligence π\*0.6:** multi-hour espresso making, laundry folding and box assembly.
+- **Physical Intelligence π\*0.6:** all-day espresso making, hours of laundry folding and factory box assembly, according to the company's blog.
 - **Dyna Robotics:** more than 24 hours of continuous napkin folding at above 99% success.
 - **ByteDance GR-3** (July 2025): long-horizon bimanual mobile tasks.
 - **Gemini Robotics 2** (July 2026) reports per-task dexterity rates:
   - 92% for unscrewing a light bulb;
-  - about 40% for opening a Ziploc bag;
-  - 44% for handling a trash bag.
+  - 40% on the Ziplock-bag task, which DeepMind describes as sealing the bag;
+  - 44% for tying a trash bag.
 
 These figures illustrate both progress and how task-dependent reliability remains.
 
 **Hardware and sensing**
 
 - Figure 03 added palm cameras and tactile fingertips.
-- Microsoft's Rho-alpha (January 2026) feeds tactile signals through a separate action expert.
-- OmniRetarget generates interaction-preserving humanoid loco-manipulation data from human motion. IEEE RAS coverage reports it as ICRA 2026's Best Conference Paper.
+- Microsoft's Rho-alpha (January 2026) adds tactile sensing. According to a Microsoft researcher, those signals bypass the vision-language model and go directly to the action expert.
+- OmniRetarget generates interaction-preserving humanoid loco-manipulation data from human motion. It received one of two ICRA 2026 Best Conference Paper Awards.
+
+**Update: October to December 2026**
+
+- **Reinforcement learning on the robot** raised three contact-rich insertion tasks in GR00T 2 [from 40-76% to 88-96% success](https://research.nvidia.com/labs/gear/gr00t-2/).
+- **Dexterous hands gain more from human video than grippers.** [DexWLA](https://arxiv.org/abs/2612.35449) reports gains 2.4 times larger, and 65% zero-shot success on ten real tasks.
+- **Tactile pretraining.** [LingBot-Touch](https://technology.robbyant.com/lingbot-touch) (November 2026) releases tactile encoders trained on 4,983 hours from three sensor types.
+
+**Sources:** [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [GR-3 (ByteDance)](https://arxiv.org/abs/2507.15493) · [Gemini Robotics 2 (DeepMind)](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/) · [Figure 03 (Figure)](https://www.figure.ai/news/introducing-figure-03) · [Rho-alpha (Microsoft Research)](https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/) · [OmniRetarget](https://arxiv.org/abs/2509.26633) · [ICRA Best Conference Paper Award (IEEE RAS)](https://www.ieee-ras.org/awards-recognition/conference-awards/ieee-icra-best-conference-paper-award/)
 
 ## Key Systems / Methods / Papers
 
@@ -181,6 +244,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | CALVIN | long-horizon manipulation | completed instruction chains | Stresses memory and sequencing |
 | Habitat | embodied navigation | SPL, success | Scalable navigation evaluation |
 | ManiSkill | simulated manipulation | task success | Standardized contact-rich tasks |
+| RoboTwin 2.0 | simulated bimanual manipulation | task success | Fifty dual-arm tasks on five embodiments with domain randomization |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -213,9 +277,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [A Bimanual Manipulation Taxonomy, RA-L 2022](https://h2t.iar.kit.edu/pdf/Krebs2022.pdf)
+- [Learning Dexterous In-Hand Manipulation, 2018](https://arxiv.org/abs/1808.00177)
+- [DeXtreme: Transfer of Agile In-hand Manipulation from Simulation to Reality, 2022](https://arxiv.org/abs/2210.13702)
+- [Visual Dexterity: In-Hand Reorientation of Novel and Complex Object Shapes, Science Robotics 2023](https://arxiv.org/abs/2211.11744)
+- [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ACT and ALOHA), 2023](https://arxiv.org/abs/2304.13705)
+- [ALOHA Unleashed: A Simple Recipe for Robot Dexterity, 2024](https://arxiv.org/abs/2410.13126)
+- [IndustReal: Transferring Contact-Rich Assembly Tasks from Simulation to Reality, RSS 2023](https://arxiv.org/abs/2305.17110)
+- [Precise and Dexterous Robotic Manipulation via Human-in-the-Loop Reinforcement Learning (HIL-SERL), 2024](https://arxiv.org/abs/2410.21845)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

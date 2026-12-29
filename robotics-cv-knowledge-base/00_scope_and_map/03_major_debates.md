@@ -1,8 +1,8 @@
 # Major Debates
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence. Major Debates must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence.  
 > **Related Sections:** [Field Map](02_field_map.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,62 @@ Robotics CV is best understood as estimation for intervention. A representation 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For major debates, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Each entry gives the strongest case on both sides, the best available evidence, and the experiment that would change minds. Results are author-reported unless noted.
+
+### 1. Modular pipeline or end-to-end policy?
+
+- **For modular.** Modules can be tested, reused without task data, and bounded by a planner. [Gervet et al.](https://arxiv.org/abs/2212.00922) searched for objects in six unfamiliar homes: a modular learned system succeeded 90% of the time, while an end-to-end policy fell from 77% in simulation to 23% on the robot. [OK-Robot](https://arxiv.org/abs/2401.12202) reached 58.5% on pick-and-drop in ten homes with no training.
+- **For end-to-end.** Nobody can write down the state of a half-folded shirt. [ACT](https://arxiv.org/abs/2304.13705) learned tasks such as slotting a battery at 80-90% success from ten minutes of demonstrations, and [π0.5](https://arxiv.org/abs/2504.16054) carried out multi-stage cleaning in homes absent from its training data.
+- **What would settle it.** One robot, one set of unseen homes and one data budget, with each side tuning its own system and logging the cause of every failure. The answer probably splits by task: modular for navigation, learned for contact.
+
+### 2. Explicit 3D input or RGB images?
+
+- **For 3D.** Depth removes viewpoint ambiguity. Across 125 simulated tasks, [Zhu et al.](https://arxiv.org/abs/2402.02500) found that point clouds often beat RGB and RGB-D, including under changed viewpoints. [DP3](https://arxiv.org/abs/2403.03954) handled most of 72 simulated tasks with ten demonstrations each.
+- **For RGB.** Depth sensors fail on glass, shiny metal and thin parts, and most large robot datasets and pretrained encoders are RGB. [OpenVLA](https://arxiv.org/abs/2406.09246) and π0.5 generalize from images alone, and [RoboArena](https://arxiv.org/abs/2506.18123) evaluators observed that current image-based policies cope with varied viewpoints and backgrounds.
+- **What would settle it.** A data-scaling curve for matched 2D and 3D policies on real robots, evaluated at new camera poses. If the 3D advantage shrinks to zero as data grows, 3D is a sample-efficiency tool.
+
+### 3. Simulation or real demonstrations?
+
+- **For simulation.** Labels and resets are free. Locomotion is largely solved this way: a controller trained in simulation took ANYmal on a [2.2 km mountain hike without a fall](https://arxiv.org/abs/2201.08117). [IndustReal](https://arxiv.org/abs/2305.17110) transferred assembly at 83-99% success over 600 trials.
+- **For real data.** Contact with soft or varied household objects is hard to simulate, and scenes are costly to build. [Lin et al.](https://arxiv.org/abs/2410.18647) reached about 90% success in new environments with 32 real environments and 50 demonstrations in each.
+- **Current synthesis.** [Co-training](https://arxiv.org/abs/2503.24361) on both improved real performance by 38% on average.
+- **What would settle it.** An exchange rate: how many simulated hours replace one real hour at equal real success, reported per task class.
+
+### 4. Does human video teach robots to act?
+
+- **For.** Human video is cheap and varied. [EgoMimic](https://arxiv.org/abs/2410.24221) found one extra hour of hand data more valuable than one extra hour of robot data. [Kareer et al.](https://arxiv.org/abs/2512.22414) report that transfer from human video appears once robot pretraining is diverse enough, nearly doubling performance on settings seen only in human data.
+- **Against.** Video carries no forces and the wrong hand. [Burns et al.](https://arxiv.org/abs/2312.12444) found that encoders pretrained on manipulation video did not reliably survive small changes in lighting or texture. The positive results also depend on hand tracking or large robot datasets.
+- **What would settle it.** An ablation with a fixed robot dataset, adding human video in steps, tested on contact-heavy tasks as well as pick-and-place.
+
+### 5. More demonstrations or learning from experience?
+
+- **For demonstrations.** Imitation is stable and predictable. Success rises with the diversity of data, and [TRI](https://arxiv.org/abs/2507.05331) found in blind trials that multitask pretraining cuts the task data needed by a factor of 3-5.
+- **For experience.** Demonstrations contain few failures, so policies do not learn to recover. [π\*0.6](https://arxiv.org/abs/2511.14759) used autonomous attempts and corrections to roughly halve failure rates on its hardest tasks. [HIL-SERL](https://arxiv.org/abs/2410.21845) reached near-perfect success on single tasks after 1-2.5 hours of real-robot reinforcement learning.
+- **What would settle it.** Equal operator hours spent on either new demonstrations or corrected attempts, compared by failure rate above 95% success, where the two should differ most.
+
+### 6. Why do diffusion and flow policies work?
+
+- **Standard view.** They represent several valid actions at once, where regression averages them. [Diffusion Policy](https://arxiv.org/abs/2303.04137) improved on earlier methods by 46.9% on average over 12 tasks.
+- **Challenge.** [Pan et al.](https://arxiv.org/abs/2512.01809) find that the gain comes from iterative computation with intermediate supervision. Their two-step regression policy matches flow policies on common benchmarks.
+- **What would settle it.** Tasks with measured multimodality, comparing one-step, few-step and generative heads with the same backbone. The practical stake is inference delay.
+
+### 7. Is touch necessary?
+
+- **For.** The gripper hides the contact. [3D-ViTac](https://arxiv.org/abs/2410.24091) and [Reactive Diffusion Policy](https://arxiv.org/abs/2503.02881) outperform vision-only baselines on fragile and contact-rich tasks. In [Amazon's stowing robot](https://arxiv.org/abs/2505.04572), contact measurements cut the average bias in estimated free space from 36 mm to 0.15 mm, although the spread stayed near 35-40 mm.
+- **Against.** Tactile skins wear out and vary between units. ACT slots batteries with cameras only, and IndustReal deliberately avoided force/torque sensors because of cost, noise and fragility.
+- **What would settle it.** The same policy with touch removed and with touch replaced by a recording from another trial, tested over thousands of contacts so that sensor wear is included.
+
+### 8. Can simulated evaluation replace real trials?
+
+- **For.** [SIMPLER](https://arxiv.org/abs/2405.05941) shows strong correlation between simulated and real policy performance on common setups, and [THE COLOSSEUM](https://arxiv.org/abs/2402.08191) finds that perturbations in simulation and reality have correlated effects (R² of 0.614).
+- **Against.** Gervet et al. found that failure causes differ between simulation and reality. A correlation measured on weak policies may not hold among strong ones, where the ranking matters.
+- **What would settle it.** Preregistered simulator predictions of rankings among policies above 80% real success, checked by blind trials in the style of RoboArena.
+
+### Related debates with their own notes
+
+[Generalist versus Specialist](../06_vla_and_embodied_foundation_models/07_generalist_vs_specialist.md) and [World Model versus VLA](../10_frontier_2024_2026/05_world_model_vs_vla.md) are treated separately. Two points are close to settled: learned visual features beat hand-designed ones for recognition, and hard safety limits belong in a separate verified layer whatever the policy.
 
 ## Core Technical Ideas
 
@@ -194,9 +249,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [Point Cloud Matters: Rethinking the Impact of Different Observation Spaces on Robot Learning, NeurIPS 2024](https://arxiv.org/abs/2402.02500)
+- [Sim-and-Real Co-Training: A Simple Recipe for Vision-Based Robotic Manipulation, 2025](https://arxiv.org/abs/2503.24361)
+- [Emergence of Human to Robot Transfer in Vision-Language-Action Models, 2025](https://arxiv.org/abs/2512.22414)
+- [A Careful Examination of Large Behavior Models for Multitask Dexterous Manipulation, 2025](https://arxiv.org/abs/2507.05331)
+- [Much Ado About Noising: Dispelling the Myths of Generative Robotic Control, 2025](https://arxiv.org/abs/2512.01809)
+- [Stow: Robotic Packing of Items into Fabric Pods, 2025](https://arxiv.org/abs/2505.04572)
+- [Evaluating Real-World Robot Manipulation Policies in Simulation (SIMPLER), 2024](https://arxiv.org/abs/2405.05941)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

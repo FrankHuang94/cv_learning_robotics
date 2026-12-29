@@ -1,8 +1,8 @@
 # Timeline Overview
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. Timeline Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning.  
 > **Related Sections:** [Classical Robot Vision](01_classical_robot_vision.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,70 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For timeline overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Dated timeline, 1961 to 2026
+
+Dates are the year a system ran, a paper appeared at its venue, or a preprint was posted. Where several events share a year, months are given.
+
+| Year | Milestone | Why it changed robot vision |
+|---|---|---|
+| 1961 | Unimate starts work at a General Motors plant in Ewing Township, New Jersey | Arms replaying taught positions made money with no camera, so vision had to compete with fixtures |
+| 1963 | Lawrence Roberts's MIT thesis, "Machine perception of three-dimensional solids" | Treated an image as a projection of 3D models that software could fit |
+| 1966 | MIT AI Memo 100, "The Summer Vision Project" | Planned a significant part of a visual system for one summer; the problem took decades |
+| 1966-1972 | Shakey at SRI | Joined a TV camera, a symbolic planner and a mobile base in one loop |
+| 1973-1976 | Freddy II at Edinburgh | Used a video camera to locate wooden parts and assemble toy cars and boats |
+| 1979 | CONSIGHT-I at General Motors | Vision-controlled transfer of parts from a moving conveyor |
+| 1980 | Hans Moravec's Stanford Cart thesis | Visual obstacle avoidance at about one meter every 10 to 15 minutes |
+| 1981 | RANSAC (Fischler and Bolles) and Lucas-Kanade registration | Robust fitting and gradient tracking, still inside most visual odometry |
+| 1985 | Occupancy grids from sonar (Moravec and Elfes) | A map that stores belief per cell and fuses noisy ranges |
+| 1986-1987 | VaMoRs drives itself, up to 96 km/h by 1987 | Dickmanns showed that a motion model plus prediction makes road vision real-time |
+| 1987 | Tsai camera calibration; Weiss, Sanderson and Neuman on visual feedback control | Off-the-shelf cameras became metric; vision entered the servo loop |
+| 1988 | ALVINN (Pomerleau, NIPS) | A small neural network maps road images to steering |
+| 1989 | Tsai-Lenz hand-eye calibration | A closed procedure for the camera-to-gripper transform |
+| 1992 | Espiau, Chaumette and Rives on visual servoing; Besl and McKay publish ICP | Image error became a control law; 3D shapes could be registered automatically |
+| 1995 | No Hands Across America | CMU's Navlab 5 steers 2797 of 2849 miles by video |
+| 1999 | SIFT (Lowe, ICCV) | Features that match across scale and viewpoint |
+| 2000 | Zhang's planar calibration | Anyone with a printed checkerboard can calibrate |
+| 2003 | Davison's single-camera SLAM (ICCV) | Real-time localization and mapping from one moving camera |
+| 2004 | Spirit and Opportunity land on Mars | Stereo visual odometry becomes flight software |
+| 2005 | Stanley wins the DARPA Grand Challenge (October 8) | Laser labels train a road-appearance model online |
+| 2006 | Saxena and colleagues, grasping novel objects (NIPS) | Learned grasp points, trained on synthetic images, work on real objects |
+| 2007 | PTAM; Boss wins the DARPA Urban Challenge | Parallel tracking and bundle adjustment; perception in traffic |
+| 2008 | FAB-MAP | Place recognition with an explicit probability of "new place" |
+| 2010 | ROS 1.0 (January); Kinect (November 4) | Shared software and a consumer depth camera |
+| 2011 | Point Cloud Library; KinectFusion; LINEMOD | Dense depth gets a toolbox, real-time mapping and template pose estimation |
+| 2012 | AlexNet; KITTI | Learned features win recognition; driving gets a benchmark |
+| 2013 | Lenz, Lee and Saxena on deep grasp detection (January); R-CNN (November) | Deep features reach grasping and object detection |
+| 2015 | First Amazon Picking Challenge; end-to-end visuomotor policies; ORB-SLAM | Field test of perception; pixels to torques; complete feature SLAM |
+| 2016 | Google trains grasping on more than 800,000 attempts | Robots label their own data at scale |
+| 2017 | Domain randomization; Dex-Net 2.0; PointNet | Synthetic training transfers; networks read point sets directly |
+| 2018 | QT-Opt; OpenAI's in-hand manipulation | Large-scale vision-based reinforcement learning on hardware |
+| 2020 | NeRF | Scenes as differentiable radiance fields |
+| 2021 | CLIP (February); Isaac Gym (August); CLIPort (September) | Language-aligned features, GPU simulation, and CLIP features inside a manipulation policy |
+| 2022 | SayCan (April); RT-1 (December) | Language-model planning; one transformer for over 700 instructions |
+| 2023 | Diffusion Policy, ACT with ALOHA, Segment Anything, RT-2, 3D Gaussian Splatting, Open X-Embodiment | Generative action heads, cheap bimanual data, the first model named a VLA, pooled robot data |
+| 2024 | UMI, DROID, OpenVLA (June), π0 (October) | Open weights and data; flow matching on a vision-language backbone |
+| 2025 | Gemini Robotics, GR00T N1, π0.5, π\*0.6 | Heterogeneous co-training, then reinforcement learning after deployment |
+| February 2026 | DreamZero, a "world action model" | Video prediction competes with language models as the pretrained backbone |
+| August 19, 2026 | Unitree lists in Shanghai at CNY 341.7 billion | A public market prices humanoids; by September 9 the shares were 39% below the first close |
+| October 2026 | RoboJEPA | Reports scaling laws for a latent world model across 12 embodiments |
+
+### Five inflection points
+
+**1981 to 2000: images become measurements.** RANSAC tolerated bad matches, Tsai and Zhang made calibration routine, and SIFT supplied matches. After this, a robot could state a camera pose with an error bar.
+
+**2003 to 2007: estimation becomes real-time.** Davison filtered camera and map together. PTAM split tracking from mapping and ran batch optimization on keyframes, which handled thousands of points. That split is still the standard SLAM architecture.
+
+**2010 to 2011: depth becomes cheap.** Kinect sold eight million units in its first 60 days. Within a year it had a library and a dense real-time mapper, and tabletop manipulation moved from color images to point clouds.
+
+**2012 to 2018: features are learned, then behavior.** ImageNet pretraining replaced hand-built descriptors. Robots then ran for months to label grasps, which showed that supervision was the scarce input.
+
+**2021 to 2024: semantics arrive pretrained.** CLIP and vision-language models brought object and instruction knowledge that no robot dataset contained. Diffusion and flow heads turned those features into smooth, multimodal action sequences.
+
+### How to read the table
+
+Lags are long and irregular. RANSAC and gradient tracking date from 1981, and real-time mapping from one camera arrived between 2003 and 2007. ALVINN mapped images to steering 27 years before end-to-end visuomotor policies ran on real arms. In both cases the missing ingredients were compute and data. When judging a 2026 method, ask which input has recently become cheap, because that has predicted past transitions better than novelty of the idea. This reading is an interpretation, and it suffers from survivorship: the table omits ideas whose enabling input never came.
 
 ## Core Technical Ideas
 
@@ -160,7 +223,7 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| KITTI | autonomous driving perception | ATE, AP | Standardized real mobile perception |
+| KITTI | autonomous driving perception | relative pose error, AP | Standardized real mobile perception |
 | NYU Depth V2 | indoor RGB-D | depth error, mIoU | Supported indoor geometry and semantics |
 | ImageNet | visual pretraining | top-1 | Supplied transferable visual features, though not embodied supervision |
 
@@ -195,9 +258,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Roberts, Machine Perception of Three-Dimensional Solids, MIT PhD thesis 1963](https://dspace.mit.edu/handle/1721.1/11589)
+- [Papert, The Summer Vision Project, MIT AI Memo 100, 1966](https://dspace.mit.edu/handle/1721.1/6125)
+- [SRI International, Shakey the Robot (project history)](https://www.sri.com/hoi/shakey-the-robot/)
+- [Moravec, Obstacle Avoidance and Navigation in the Real World by a Seeing Robot Rover, Stanford 1980](https://frc.ri.cmu.edu/~hpm/project.archive/robot.papers/1975.cart/1980.html.thesis/)
+- [Thrun et al., Stanley: The Robot that Won the DARPA Grand Challenge, Journal of Field Robotics 2006](http://robots.stanford.edu/papers/thrun.stanley05.pdf)
+- [Krizhevsky et al., ImageNet Classification with Deep Convolutional Neural Networks, NIPS 2012](https://papers.nips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf)
+- [Open X-Embodiment: Robotic Learning Datasets and RT-X Models, 2023](https://arxiv.org/abs/2310.08864)
+- [RoboJEPA: Scaling Robotic Latent World Models, 2026](https://arxiv.org/abs/2610.10515)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

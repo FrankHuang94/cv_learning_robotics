@@ -1,9 +1,9 @@
 # 跨具身数据集
 
-> **英文原文：** [Cross Embodiment Datasets](../../robotics-cv-knowledge-base/07_data_simulation_and_training/03_cross_embodiment_datasets.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估跨具身数据集，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Cross Embodiment Datasets](../../robotics-cv-knowledge-base/07_data_simulation_and_training/03_cross_embodiment_datasets.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“跨具身数据集”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [遥操作与示范](02_teleoperation_and_demonstrations.md)、[仿真平台](04_simulation_platforms.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,61 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就跨具身数据集而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+公开的机器人数据集在机器人、传感器、采集规则和许可证上各不相同。选择哪一个，主要取决于其动作、相机和条款是否符合你的用途。下列规模来自各数据集论文。许可证于 2026 年 12 月在项目页面或 Hugging Face 页面上核对。
+
+### 比较
+
+| 数据集 | 规模 | 机器人、场景与传感器 | 许可证 |
+|---|---|---|---|
+| Open X-Embodiment（2023） | 由 60 个数据集汇集的超过 100 万条轨迹 | 22 种具身形态，34 个实验室；以 RGB 为主，相机配置各异 | 发布版为 CC BY 4.0；需逐一核对各组成部分 |
+| DROID（2024） | 76,000 条轨迹，350 小时 | 13 家机构使用同一种 Franka 配置，564 个场景；三个立体相机 | CC BY 4.0 |
+| BridgeData V2（2023） | 60,096 条轨迹，其中 9,731 条由脚本生成 | WidowX 250，24 个玩具厨房和桌面场景；RGB，部分有深度，5 Hz | CC BY 4.0 |
+| RH20T（2023） | 约 110,000 个序列，每个都配有人类视频 | 4 种机械臂组成 7 种配置；RGB-D、力-力矩、音频 | 分为两部分：CC BY-SA 4.0 部分和非商业部分 |
+| AgiBot World（2025） | 1,001,552 条轨迹，2,976 小时 | 100 多台同一型号的双臂移动机器人，106 个场景；部分带灵巧手和触觉 | CC BY-NC-SA 4.0（论文） |
+| Galaxea Open-World（2025） | 100,000 条轨迹，500 小时 | 一种移动双臂机器人，11 个地点的 50 个场景；带子任务标签 | CC BY-NC-SA 4.0 |
+| RoboMIND（2024） | 107,000 条轨迹，305 小时，另有 5,000 条带标注的失败轨迹 | Franka、UR5e、AgileX 双臂、天工人形机器人；部分为仿真 | Apache 2.0 |
+| RoboCOIN（2025） | 超过 180,000 条示范，421 个任务 | 15 种双臂平台，16 个环境 | Apache 2.0 |
+
+RoboMIND 2.0（2025 年 12 月）把该系列扩展到六种具身形态上的 310,000 条双臂轨迹，其中有 12,000 条触觉轨迹。
+
+对于商业用途，AgiBot World、Galaxea 以及部分 RH20T 的非商业条款是第一道筛选条件。集合上的宽松标签不能取代其中某个组成数据集的条款。
+
+### 不同用途的选择
+
+- **低成本机械臂上的语言条件桌面策略：** BridgeData V2。它规模小、一致性好，且已被充分了解。
+- **单一机器人的场景多样性：** DROID，需先过滤。
+- **双臂与移动操作：** 研究用途选 AgiBot World 或 Galaxea；在意许可证时选 RoboCOIN 或 RoboMIND。
+- **接触与力：** RH20T。
+- **跨机器人预训练：** Open X-Embodiment 的加权子集。Octo 使用了其中 25 个数据集，RT-X 使用了 12 个。
+
+### 两种存储格式
+
+RLDS 把每条轨迹存为 TensorFlow 记录中的一串时间步。Open X-Embodiment 和 DROID 的主要发布版都使用它。它在大规模下能很好地流式读取，同时把你绑定在 `tf.data` 上。按照定义，一条轨迹最后一步的动作和奖励是无效的，粗心的加载器会拿它们来训练。
+
+LeRobotDataset v3 用 Parquet 存储低维信号，用 MP4 存储相机数据，每个文件包含许多条轨迹，索引放在元数据中。它原生支持 PyTorch，可以从 Hugging Face Hub 流式读取，对小团队更方便。它的图像经过视频压缩，对策略训练没有问题，对光度或深度相关工作则较差。
+
+两者之间的转换正是错误进入的地方。应当至少对十条轨迹用肉眼检查帧数、帧率、动作与观测之间的偏移，以及轨迹边界。
+
+### 已知问题
+
+- **相同的数字代表不同的动作。** 在 Open X-Embodiment 中，七个动作值可能是绝对值、相对值或速度，而且各数据集的末端执行器坐标系没有对齐。
+- **夹爪极性相反。** Octo 把每个数据集都映射为 1 表示张开、0 表示闭合。π0 的 openpi 代码则用 0 表示张开、1 表示闭合。符号弄错会得到一个接近动作正确却从不抓取的策略。
+- **空动作。** 原始的 BridgeData V2 在每条示范的第一步都记录了全零动作，在其上训练的 OpenVLA 在测试时会停住不动，直到删除这些时间步。DROID 包含许多空闲步，openpi 的作者报告称过滤它们能显著改进策略。
+- **相机外参。** DROID 的作者于 2025 年 4 月发布了 36,000 条轨迹的改进标定。在把其余轨迹的原始外参用于 3D 策略之前，应将其视为近似值。
+- **语言标签。** BridgeData V2 的指令由众包人员事后撰写。DROID 在 2024 年 12 月获得了更大规模的标注发布，为 95% 的成功轨迹各提供三条指令。较旧的副本不含这些内容。
+- **规模对价值的预测能力很弱。** OpenVLA 给 DROID 10% 的权重，并在训练的最后三分之一将其移除，因为模型没有拟合它。在 Re-Mix 中，学习得到的权重比均匀权重高 38%。
+
+### 合并数据集之前
+
+1. 把动作转换为同一种定义和同一种夹爪符号，并把两者写入元数据。
+2. 转换之后，按数据集分别计算归一化统计量。
+3. 对抽样轨迹，把投影后的末端执行器位置叠加到图像上。这能在几分钟内暴露坐标系和标定错误。
+4. 删除空闲步和重复数据。
+5. 分别在加入和不加入新数据集的情况下训练，并且只在目标机器人上评测。
+
+加入其他机器人的影响在[具身形态扩展问题](../06_vla_and_embodied_foundation_models/10_embodiment_scaling_questions.md)中讨论。
 
 ## 核心技术思想
 
@@ -93,22 +147,30 @@
 - **AgiBot 的数据集与 Genie Sim 工具链。**
 - Hugging Face Hub 上的 **LeRobot 社区数据集**。
 - **BEHAVIOR-1K 挑战赛数据：** 10,000 条遥操作示范，超过 1,200 小时。
-- **开源 VLA 背后的多具身预训练语料：**
+- **开放 VLA 背后的多具身预训练语料：**
   - LingBot-VLA：约 20,000 小时，来自九种双臂机器人。
   - RDT2：UMI 人类示范，旨在零样本迁移到未见过的机械臂。
 
 **持续存在的可比性问题**
 
-不同来源在动作约定、相机布局、成功标签和许可协议上各不相同。例如，Galaxea 曾多次更改其许可协议。
+不同来源在动作约定、相机布局、成功标签和许可协议上各不相同。例如，Galaxea 在 2026 年把其模型仓库从 Apache-2.0 改为非商业社区许可，其数据集卡片标注的则是 CC BY-NC-SA 4.0。
 
-具身感知的模型组件是在吸收异构性，而非消除它。例子包括 X-VLA 的软提示、GR00T 的具身模块，以及 π 式的动作专家。
+针对具身形态设计的模型组件只是吸收了异构性，并没有消除它。例子包括 X-VLA 的软提示、GR00T 的具身模块，以及 π 式的动作专家。
+
+**更新：2026 年 10 月至 12 月**
+
+- **[NVIDIA Human-1M-100K](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K)：** 100,000 小时第一人称人类视频，CC-BY-4.0 许可。
+- **[Qwen-RobotManip](https://arxiv.org/abs/2606.17846)** 表明，仅靠开放来源就能汇集约 38,100 小时的数据。
+- **[ZETA](https://arxiv.org/abs/2609.02546)** 在受控条件下测量了向 14 种留出具身形态的零样本迁移。
+
+**来源：** [Galaxea dataset and G0](https://arxiv.org/abs/2509.00576) · [Galaxea dataset card](https://huggingface.co/datasets/OpenGalaxea/Galaxea-Open-World-Dataset) · [BEHAVIOR Challenge 2025](https://behavior.stanford.edu/challenge/archive/2025/index.html) · [LingBot-VLA](https://arxiv.org/abs/2601.18692) · [RDT2](https://arxiv.org/abs/2602.03310) · [X-VLA](https://arxiv.org/abs/2510.10274)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -122,6 +184,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -156,9 +219,17 @@
 
 ## 延伸阅读
 
+- [Open X-Embodiment: Robotic Learning Datasets and RT-X Models, ICRA 2024](https://arxiv.org/abs/2310.08864)
+- [DROID: A Large-Scale In-The-Wild Robot Manipulation Dataset, RSS 2024](https://arxiv.org/abs/2403.12945)
+- [DROID project page with calibration and annotation updates](https://droid-dataset.github.io/)
+- [BridgeData V2: A Dataset for Robot Learning at Scale, CoRL 2023](https://arxiv.org/abs/2308.12952)
+- [AgiBot World Colosseo, arXiv 2025](https://arxiv.org/abs/2503.06669)
+- [RoboMIND: Benchmark on Multi-embodiment Intelligence Normative Data, RSS 2025](https://arxiv.org/abs/2412.13877)
+- [LeRobotDataset v3.0 documentation](https://huggingface.co/docs/lerobot/lerobot-dataset-v3)
+- [RLDS format specification](https://github.com/google-research/rlds)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

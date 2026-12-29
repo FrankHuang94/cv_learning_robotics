@@ -1,9 +1,9 @@
 # 面向导航的语义建图
 
-> **英文原文：** [Semantic Mapping for Navigation](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估面向导航的语义建图，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Semantic Mapping for Navigation](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“面向导航的语义建图”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向操作的场景理解](05_scene_understanding_for_manipulation.md)、[第一人称（自我中心）感知](07_egocentric_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,71 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 度量地图回答自由空间在哪里，拓扑地图编码连通性，语义地图支持任务查询。开放词汇地图将与语言对齐的特征附着到 3D 位置上，但相似度既不意味着可通行，也不意味着物体当前仍然存在。长期运行的机器人需要变化检测、遗忘策略、来源追溯（provenance），并需要将情景记忆与语义记忆区分开来。
+
+## 专题内容
+
+### 地图的三个层次
+
+| 层次 | 存储内容 | 回答的问题 | 主要弱点 |
+|---|---|---|---|
+| 度量 | 占据或有符号距离，通常为 2 到 10 cm 的栅格 | 机器人能通过这里吗？ | 内存；回环检测后的变形 |
+| 拓扑 | 地点以及地点之间的连接 | 在建筑尺度上走哪条路线？ | 没有间隙信息 |
+| 语义 | 与位置绑定的标签、特征或物体节点 | 水壶在哪里？ | 错误或过时的标签 |
+
+能实际工作的机器人三者都用：拓扑搜索确定路线，度量层用于运动，语义层用于选择目标。
+
+### 3D 场景图
+
+3D 场景图把各层连成一个层次结构。Hydra 在线构建五层：语义网格、物体与智能体、地点、房间和建筑。当机器人认出曾经到过的区域时，Hydra 会同时校正所有层，因此物体会随着它们旁边的墙一起移动。
+
+开放词汇版本用特征和文字描述代替固定标签：
+
+- **ConceptGraphs** 把 2D 掩码融合成 3D 物体节点，并让语言模型提出关系。人工评审认为约 70% 的节点标签和 90% 的关系是正确的。
+- **HOV-SG** 组织楼层、房间和物体，并报告其地图比稠密的开放词汇地图小 75%。
+- **Clio** 利用信息瓶颈，根据任务清单决定保留哪些物体和区域。搬家时一架钢琴是一个物体，演奏时它是许多琴键。
+
+存储了一张图，并不意味着策略会使用它。2026 年 11 月的一篇预印本把每个回合的图换成另一个回合的图，并统计有多少答案发生变化。写成文本时，这种记忆在路线问题上带来 30 个点的提升。通过采用池化融合的图编码器输入时，它基本被忽略。
+
+### 语言地图
+
+VLMaps 和 CLIP-Fields 给地图的每个位置附上视觉语言特征，并按相似度回答查询 $`q`$：
+
+```math
+x^\star=\arg\max_x\ \cos\big(f(x),\,t(q)\big)
+```
+
+由此带来两个实际限制。
+
+- **内存：** 一个 512 维的半精度特征占 1 KB。以 5 cm 的分辨率覆盖 400 m² 的表面需要 160,000 个单元，约 160 MB。五百个物体节点只需要 0.5 MB。
+- **不存在的物体：** 最大值总是存在，即使物体并不存在。请用针对缺失物体的查询来校准阈值，并在存储的图像上用检测器确认最佳候选。
+
+稠密特征能保留分割器遗漏的小物体或形状怪异的物体。物体节点紧凑、可编辑，也便于交给规划器。对长期运行的机器人而言，物体节点是更常见的选择。
+
+### 保持地图最新
+
+家庭环境每天都在变化。DynaMem 随场景变化增删体素，报告在会移动的物体上取放成功率为 70%，而使用静态地图的系统为 30%。Khronos 把短期运动（例如有人走过）与长期变化（例如椅子被搬走）分开处理。
+
+请使用这条规则：只有当相机的视线穿过了物体原先占据的空间时，才删除该物体。“最近没看到”是较弱的证据，应当按与类别有关的速率降低置信度，杯子快，沙发慢。请为每个节点保存最后一次观测的时间。
+
+### 度量目标物体导航
+
+```math
+\mathrm{SPL}=\frac{1}{N}\sum_{i=1}^{N}S_i\,\frac{\ell_i}{\max(p_i,\ell_i)}
+```
+
+其中 $`S_i`$ 表示是否成功，$`\ell_i`$ 是最短路径长度，$`p_i`$ 是实际路径长度。ObjectNav 指南规定，只有当智能体自己发出 STOP、距物体约 1 m 以内，并且物体在视野中或可以进入视野时，才算成功。其作者列出了已知问题：刚好停在半径之外与一步未动得分相同，方差很大，原地转向没有代价。SoftSPL 用朝向目标的进展代替二元的成功判定。请同时报告两者，再加上到目标的距离。
+
+值得记住的证据：
+
+- **真实家庭：** Gervet 等人测得基于地图的模块化系统成功率为 90%，而一个在仿真中达到 77% 的端到端策略只有 23%。
+- **开放词汇：** HM3D-OVON 测试 379 个类别。使用显式地图的 VLFM 在已见和未见类别上都保持 32 到 35% 的成功率，而训练得到的端到端智能体在未见类别上出现下降。
+- **完整任务：** 在 OK-Robot 中，从记忆里检索到错误物体是最大的单一失败原因，占试验的 9.3%。
+
+### 默认选择
+
+用成熟的 SLAM 系统提供位姿，用占据地图或距离地图做运动，再加一个物体级语义层，其中保存图像裁剪、特征和时间戳。机器人的活动范围超过一个房间后，再加入房间层。除非查询针对部件或材质，否则不要构建稠密特征场。
+
+显式地图向真实建筑的迁移优于只在仿真中训练的策略，这一点已有定论。大型视频语言模型需要多少结构仍有争议，因为其中一些现在只凭图像历史就能导航。
 
 ## 核心技术思想
 
@@ -91,6 +156,12 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **能经受环境变化的地图。** [CROSS](https://arxiv.org/abs/2605.02227)（NeurIPS 2026）把每个视觉地点匹配都当作位姿假设来检验，通过之后才允许它改动地图。
+- **真实操作机器人上的场景图。** [FOUND-IT](https://arxiv.org/abs/2610.23622)（2026 年 10 月）用一台未标定的相机实时构建开放集 3D 场景图，并将其用于变化检测、跨多次会话的建图以及抓取。作者也报告了它的局限。
+- **根据短语查找物体。** [Locate 3D](https://arxiv.org/abs/2504.14151)（Meta，2025 年 4 月）直接在带位姿的 RGB-D 流中查找“沙发和灯之间的小咖啡桌”这样的物体。
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -99,6 +170,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 | SemanticFusion | 2017 | 语义 SLAM | 将 CNN 语义融合进稠密地图 |
 | VLMaps | 2023 | 语言地图 | 面向导航的语言索引空间地图 |
 
@@ -145,9 +217,17 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [Hydra: Real-time 3D Scene Graph Construction, RSS 2022](https://arxiv.org/abs/2201.13360)
+- [ConceptGraphs: Open-Vocabulary 3D Scene Graphs, 2023](https://arxiv.org/abs/2309.16650)
+- [Visual Language Maps for Robot Navigation, ICRA 2023](https://arxiv.org/abs/2210.05714)
+- [Clio: Task-Driven Open-Set 3D Scene Graphs, 2024](https://arxiv.org/abs/2404.13696)
+- [DynaMem: Dynamic Spatio-Semantic Memory, 2024](https://arxiv.org/abs/2411.04999)
+- [ObjectNav Revisited, 2020](https://arxiv.org/abs/2006.13171)
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [Do Embodied VLMs Actually Use Their Scene-Graph Memory?, 2026](https://arxiv.org/abs/2611.02056)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

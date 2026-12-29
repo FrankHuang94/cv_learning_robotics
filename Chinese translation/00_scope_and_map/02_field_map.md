@@ -1,9 +1,9 @@
 # 领域地图
 
-> **英文原文：** [Field Map](../../robotics-cv-knowledge-base/00_scope_and_map/02_field_map.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。评估领域地图，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Field Map](../../robotics-cv-knowledge-base/00_scope_and_map/02_field_map.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。  
 > **相关章节：** [什么算作机器人计算机视觉](01_what_counts_as_robotics_cv.md)、[主要争论](03_major_debates.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,69 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就领域地图而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 如何阅读这张地图
+
+每一行说明一个子领域把什么变成什么、如何计分、主要发表在哪里，以及由哪些笔记覆盖。四张表从几何一直排到决策。会议与期刊列表给出常见的发表去处，并非全部。缩写：ATE 为绝对轨迹误差，RPE 为相对位姿误差，AP 为平均精度，IoU 为交并比，SPL 为按路径长度加权的成功率。
+
+### 几何与状态
+
+| 子领域 | 输入 → 估计量 | 指标；发表去处 | 笔记 |
+|---|---|---|---|
+| 标定 | 标定板图像与关节读数 → 内参、外参、时间偏移 | 以像素计的重投影误差、以 mm 计的留出点误差；ICRA、IROS、RA-L | [坐标系](../02_robot_perception_foundations/01_geometry_and_coordinate_frames.md)、[标定](../02_robot_perception_foundations/02_camera_models_calibration.md) |
+| 深度与立体视觉 | 图像对、投影图案或飞行时间 → 度量深度 | 相对深度误差、坏点比例；CVPR、ICCV、RA-L | [深度](../02_robot_perception_foundations/03_depth_stereo_rgbd.md) |
+| 状态估计与融合 | IMU、相机、LiDAR、编码器 → 位姿、速度、协方差 | ATE、RPE、滤波器一致性；T-RO、IJRR、ICRA | [状态估计](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md)、[传感器融合](../02_robot_perception_foundations/06_sensor_fusion.md) |
+| 里程计与 SLAM | 图像或 LiDAR 数据流 → 轨迹与地图 | ATE、单位距离漂移；T-RO、ICRA、CVPR | [SfM、SLAM 与视觉里程计](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md) |
+| 场景表示 | 带位姿的图像或深度 → 网格、占据、辐射场、高斯泼溅 | 渲染用 PSNR，几何用 F 分数或占据 IoU；CVPR、ECCV、SIGGRAPH | [点云与网格](../04_3d_and_spatial_understanding/01_point_clouds_voxels_meshes.md)、[神经场景](../04_3d_and_spatial_understanding/03_neural_scene_representations.md)、[高斯泼溅](../04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics.md)、[占据](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md) |
+| 运动与动态场景 | 视频或事件 → 光流、点轨迹、4D 几何 | 端点误差、轨迹精度；CVPR、ICCV | [运动感知](../02_robot_perception_foundations/04_motion_and_temporal_perception.md)、[4D 场景](../04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding.md)、[事件相机](../05_multimodal_perception/06_event_cameras_and_high_speed_vision.md) |
+
+### 物体与语义
+
+| 子领域 | 输入 → 估计量 | 指标；发表去处 | 笔记 |
+|---|---|---|---|
+| 检测与分割 | RGB，可附带文本 → 边界框与掩码 | AP、掩码 IoU；CVPR、ICCV、NeurIPS | [目标检测](../03_core_robotics_cv_problems/01_object_detection_for_robotics.md)、[开放词汇](../05_multimodal_perception/04_open_vocabulary_robot_perception.md) |
+| 物体 6D 位姿 | RGB-D 加 CAD 模型或参考视图 → 旋转与平移 | BOP 平均召回率与 AP；CVPR、ICRA | [6D 位姿](../03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md) |
+| 可供性与语言接地 | 图像与指令 → 区域、点或可行动作 | 点或区域准确率、下游成功率；CoRL、RSS、CVPR | [可供性](../03_core_robotics_cv_problems/03_affordance_detection.md)、[语言接地](../05_multimodal_perception/03_language_grounded_perception.md) |
+| 语义建图与记忆 | 随时间采集的带位姿图像 → 物体地图或场景图 | 检索召回率、目标搜索的 SPL；ICRA、RSS、CoRL | [语义建图](../03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md)、[场景记忆](../05_multimodal_perception/05_documentation_of_scene_memory.md) |
+| 人体与第一人称感知 | 头部、腕部或外部视频 → 人体与手部姿态、意图 | 以 mm 计的关节位置误差、动作预期召回率；CVPR、HRI | [第一人称感知](../03_core_robotics_cv_problems/07_egocentric_perception.md)、[人机场景](../03_core_robotics_cv_problems/09_human_robot_scene_understanding.md) |
+
+### 物理交互
+
+| 子领域 | 输入 → 估计量 | 指标；发表去处 | 笔记 |
+|---|---|---|---|
+| 抓取感知 | 深度或点云 → 带评分的夹爪位姿 | 抓取成功率、每小时拾取次数；ICRA、RSS、CoRL | [抓取感知](../03_core_robotics_cv_problems/04_grasp_perception.md) |
+| 可变形物体 | 布料、绳索、袋子的图像 → 网格、关键点、动力学 | 展开覆盖率、每小时折叠次数、任务成功率；CoRL、ICRA | [可变形物体](../03_core_robotics_cv_problems/08_deformable_object_perception.md) |
+| 触觉与力 | 触觉图像、力旋量、关节力矩 → 接触区域、滑移、刚度 | 以 N 计的力误差、相对纯视觉的成功率增益；ICRA、RA-L、CoRL | [各模态](../05_multimodal_perception/01_rgb_depth_tactile_proprioception.md)、[视触觉](../05_multimodal_perception/02_visuotactile_learning.md) |
+| 导航感知 | 深度、地图、目标 → 自由空间、可通行性、路线 | 成功率、SPL、碰撞次数；ICRA、IROS、CoRL | [移动导航](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md) |
+
+### 决策、数据与系统
+
+| 子领域 | 输入 → 估计量 | 指标；发表去处 | 笔记 |
+|---|---|---|---|
+| 视觉运动策略 | 图像与机器人状态 → 动作块 | 带置信区间的成功率；CoRL、RSS | [动作生成](../06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md)、[闭环视觉](../08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md) |
+| 视觉-语言-动作模型 | 图像、机器人状态、指令 → 动作 | 留出任务与场景上的成功率；CoRL、RSS、ICLR | [VLA 模型架构](../06_vla_and_embodied_foundation_models/01_vla_model_architectures.md) |
+| 世界模型 | 观测与动作 → 未来观测或潜在状态 | 预测误差、规划成功率；NeurIPS、ICLR、CoRL | [世界模型](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md) |
+| 数据与评估 | 示范、资产、试验 → 训练集、策略排名 | 排名与真实试验的一致性；CoRL、RSS | [数据瓶颈](../07_data_simulation_and_training/01_robot_data_bottleneck.md)、[评估](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md) |
+| 实时系统 | 传感器、算力、网络 → 延迟与可用时间预算 | 第 95 与第 99 百分位延迟、每小时干预次数；ICRA、IROS、Science Robotics | [实时性约束](../02_robot_perception_foundations/07_real_time_constraints.md)、[算力](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md) |
+
+### 各部分如何相连
+
+**误差向下游传播。** 标定误差进入其下的每一个度量估计。用错误的时间偏移建出的地图，会把正确识别的物体放到错误的位置。抓取失败时，请按以下顺序检查：时间戳、外参、接触点处的深度、位姿或抓取评分、控制器。
+
+**两个回路以不同速度运行。** 慢回路（0.1-2 Hz）负责识别、建图和规划。快回路（20-1,000 Hz）负责跟踪、伺服和力控制。触觉、本体感觉和里程计位于快回路。语言模型位于慢回路。许多系统缺陷都源于把慢回路的结果当成新鲜数据使用。
+
+**边界正在移动。** [VGGT](https://arxiv.org/abs/2503.11651) 用一个网络预测相机、深度、点图和轨迹，合并了第一张表中的四行。[FoundationPose](https://arxiv.org/abs/2312.08344) 无需重新训练即可处理新物体。在示范足够多的任务上，视觉运动策略吸收了抓取和位姿估计。被吸收的各行，其指标仍可用于诊断。
+
+**有些行是孤立的。** 触觉感知和事件相机与策略类各行几乎没有共享数据集，因此那里的进展迁移缓慢。语义建图与操作之间的联系同样薄弱：[OK-Robot](https://arxiv.org/abs/2401.12202) 把现成的检测、导航和抓取模块连接起来，在十个家庭的拾取与投放任务上达到 58.5% 的成功率，作者强调集成细节才是主要经验。
+
+### 选择研究方向
+
+- **成熟且基线很强：** 静态场景 SLAM、已知物体检测、有 CAD 模型的刚体 6D 位姿。新工作需要更难的条件，例如动态场景或无标定。
+- **活跃且更替很快：** VLA 模型、世界模型、前馈式三维。新工作需要算力或一个尖锐的问题。
+- **开放且基准薄弱：** 接触感知、长期场景记忆、失效检测，以及评估本身。新工作可以定义测量方式。
+
+[研究问题清单](../12_meta/03_research_questions_backlog.md)为每一类列出了具体的起点。
 
 ## 核心技术思想
 
@@ -135,9 +197,15 @@
 
 ## 延伸阅读
 
+- [Computer Vision: Algorithms and Applications, 2nd ed. (Szeliski)](https://szeliski.org/Book/)
+- [Robotic Manipulation: Perception, Planning, and Control (Tedrake, MIT course notes)](https://manipulation.csail.mit.edu/)
+- [On Evaluation of Embodied Navigation Agents (defines SPL), 2018](https://arxiv.org/abs/1807.06757)
+- [BOP Challenge 2024 on Model-Based and Model-Free 6D Object Pose Estimation, 2025](https://arxiv.org/abs/2504.02812)
+- [OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
+- [VGGT: Visual Geometry Grounded Transformer, CVPR 2025](https://arxiv.org/abs/2503.11651)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

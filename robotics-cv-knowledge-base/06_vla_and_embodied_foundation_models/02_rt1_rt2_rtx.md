@@ -1,8 +1,8 @@
 # RT-1 RT-2 RT-X
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. RT-1 RT-2 RT-X must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. RT-1 RT-2 RT-X must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [VLA Model Architectures](01_vla_model_architectures.md), [OpenVLA Octo and Open Models](03_openvla_octo_and_open_models.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,11 +11,11 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-RT-1 introduced a Transformer policy trained on roughly 130,000 real-robot demonstrations spanning more than 700 tasks collected over 17 months on Everyday Robots hardware. Images and language were compressed with TokenLearner, and actions were discretized. Its contribution was empirical: scaling task and data diversity improved robustness and transfer within a relatively consistent embodiment and operating domain.
+RT-1 introduced a Transformer policy trained on roughly 130,000 real-robot demonstrations spanning more than 700 tasks collected over 17 months on Everyday Robots hardware. Language-conditioned image tokens were compressed with TokenLearner, and actions were discretized. Its contribution was empirical: scaling task and data diversity improved robustness and transfer within a relatively consistent embodiment and operating domain.
 
 RT-2 reframed robot control as vision-language-action modeling. It co-fine-tuned PaLI-X or PaLM-E-style vision-language backbones on web-scale vision-language tasks and robot trajectories, expressing actions as text-like tokens. This allowed semantic concepts from web data to influence robot behavior. It did not remove embodiment constraints: low-level action tokens, camera geometry, gripper behavior, and evaluation remained tied to the robot setup, and inference latency limited control granularity.
 
-Open X-Embodiment and RT-X shifted the scaling question from tasks on one fleet to heterogeneous experience across 22 embodiments and 60 datasets contributed by 21 institutions in the original release. RT-1-X and RT-2-X showed that co-training can improve many constituent datasets. Yet action normalization is not a universal interface: joint spaces, end-effector frames, control modes, horizons, grippers, and observation layouts differ. Cross-embodiment gains often transfer semantics and coarse manipulation priors more readily than precise dynamics.
+Open X-Embodiment and RT-X shifted the scaling question from tasks on one fleet to heterogeneous experience across 22 embodiments, pooling 60 existing datasets from 34 labs through a collaboration of 21 institutions in the original release. RT-1-X and RT-2-X showed that co-training can improve many constituent datasets. Yet action normalization is not a universal interface: joint spaces, end-effector frames, control modes, horizons, grippers, and observation layouts differ. Cross-embodiment gains often transfer semantics and coarse manipulation priors more readily than precise dynamics.
 
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
 
@@ -206,6 +206,13 @@ The research questions RT-X opened are still live, and they now appear in differ
   - Generalist AI's GEN-0 report (November 2025) claims power-law relations between pretraining data and post-training performance at more than 270,000 hours of real manipulation data. The figure is company-reported, not independently replicated.
 - **How should heterogeneous actions be normalized?** Action normalization remains unsolved as a universal interface. Recent open models still ship embodiment-specific heads, statistics or prompts.
 
+**Update: October to December 2026**
+
+- **[Gemini Robotics 2.5](https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence/)** (November 10, 2026) reports 30-100% higher success than earlier baselines, in relative terms and depending on the task. It also reports 96% success for part kitting by Apptronik Apollo 2 on Mercedes-Benz lines. The post gives no trial counts or intervention rates, and access is limited to partners.
+- **The embodied-reasoning role is moving to the general model.** Trade press reports that [Gemini 4 Hydrogen takes over from Gemini Robotics-ER 2](https://www.humanoidsdaily.com/news/gemini-4-hydrogen-robotics-antigravity-plugin).
+
+**Sources:** [Gemini Robotics (March 2025)](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/) · [Gemini Robotics On-Device](https://deepmind.google/blog/gemini-robotics-on-device-brings-ai-to-local-robotic-devices/) · [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/) · [Gemini Robotics 2](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/) · [X-VLA](https://arxiv.org/abs/2510.10274) · [GEN-0 (Generalist AI)](https://generalistai.com/blog/gen-0)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -216,10 +223,12 @@ The research questions RT-X opened are still live, and they now appear in differ
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -231,6 +240,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -271,10 +281,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Long Horizon Task Execution
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Long Horizon Task Execution must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Long Horizon Task Execution must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Bimanual and Dexterous Tasks](03_bimanual_and_dexterous_tasks.md), [Task and Motion Interface](05_task_and_motion_interface.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,72 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For long horizon task execution, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### The arithmetic of long tasks
+
+If a task needs $`n`$ steps in sequence, its success rate is the product of the step rates:
+
+```math
+P(\text{task}) = \prod_{i=1}^{n} p_i
+```
+
+| Success per step | 10 steps | 20 steps | 50 steps |
+|---|---|---|---|
+| 95% | 60% | 36% | 8% |
+| 98% | 82% | 67% | 36% |
+| 99% | 90% | 82% | 61% |
+| 99.9% | 99% | 98% | 95% |
+
+This assumes independent steps, which is optimistic. In the original [CALVIN](https://arxiv.org/abs/2112.03227) paper the best baseline completed the first instruction in 48.9% of chains. Independence would predict 2.8% for five in a row; the measured value was 0.08%. Each skill leaves the scene in a state the next one has rarely seen. The same effect exists inside a policy: [Ross et al.](https://arxiv.org/abs/1011.0686) show that the cost of behavior cloning can grow with the square of the horizon when the learner drifts away from expert states.
+
+Retrying changes the picture. Let $`d`$ be the probability that a failure is detected and can still be repaired. One retry gives
+
+```math
+p' = p + (1-p)\,d\,p
+```
+
+With $`p = 0.9`$ and $`d = 0.8`$, a step rises to 0.972, and a 20-step task from 12% to 57%. Detecting failures is usually cheaper than making every skill almost perfect.
+
+### Who decides the next step
+
+| Sequencer | Strength | Weakness |
+|---|---|---|
+| State machine | Simple, easy to certify | Transitions multiply as recovery cases are added |
+| Behavior tree | Modular; retries and fallbacks are explicit | Needs a reliable condition check for every branch |
+| Symbolic planner (PDDL) | Finds new orders, respects preconditions | Needs a complete symbolic state |
+| Language model | Handles open instructions and unusual cases | May propose infeasible steps |
+| Policy that predicts its own subtask | One model, trained end to end | Hard to inspect; learns only demonstrated orders |
+
+A [behavior tree](https://arxiv.org/abs/2005.05842) sends a tick from the root at a fixed rate, and each node returns success, failure or running. Because conditions are checked again on every tick, the tree reacts when an earlier result is undone. Nav2 uses this structure.
+
+Language models need external checks. In [Valmeekam et al.](https://arxiv.org/abs/2305.15771) (NeurIPS 2023), GPT-4 produced executable plans in about 12% of cases on average across planning domains. [SayCan](https://arxiv.org/abs/2204.01691) scored candidate skills with learned value functions and chose correct sequences for 84% of 101 instructions; it executed 74%. For its long-horizon group the figures were 73% and 47%. Newer models plan better, and execution is now more often the bottleneck. [π0.5](https://arxiv.org/abs/2504.16054) (2025) predicts a subtask in text before acting and performed cleaning behaviors of 10 to 15 minutes in homes absent from training.
+
+### Knowing when a step is finished
+
+A step can end too early, leaving a false state, or never end. Useful signals are:
+
+- **Predicate checks:** object in the gripper, door angle above a threshold, item inside the bin.
+- **Timeouts:** a limit such as two to three times the median duration of successful runs.
+- **Progress estimates:** [Generative Value Learning](https://arxiv.org/abs/2411.04549) asks a vision-language model to order shuffled frames by progress, which avoids the trivial answer that later frames are always better.
+- **Policy consistency:** [Sentinel](https://arxiv.org/abs/2410.04640) (CoRL 2024) detects erratic behavior from disagreement between successive action chunks and uses a slower vision-language model to find stalled progress. In a real test with 20 rollouts it reached 95% detection accuracy.
+
+[Inner Monologue](https://arxiv.org/abs/2207.05608) shows the value of feedback. Over 120 real evaluations, with and without human disturbances, SayCan alone completed 30.8%. Adding success detection gave 48.7%, and adding object recognition as well gave 60.4%. The object feedback was supplied by humans.
+
+### Recovery and memory
+
+Recovery should escalate: repeat the skill, change the grasp or viewpoint, undo to a known state, replan, then ask for help. Skill chaining methods such as [T-STAR](https://arxiv.org/abs/2111.07999) and [Sequential Dexterity](https://arxiv.org/abs/2309.00987) reduce failures at the joints by training skills to end in states from which the next can start.
+
+Memory matters once different moments look the same. On the [BEHAVIOR-1K](https://arxiv.org/abs/2403.09227) trash-collection task, adding three steps of observation history raised success from 42% to 63%, because the robot must know which places it has already cleaned. A minimal record holds completed steps, the last seen location and time of each object, and the number of failed attempts per step.
+
+### What benchmarks show
+
+- **[FurnitureBench](https://arxiv.org/abs/2305.12821)** (RSS 2023): real assembly lasting 60 to 230 s. Neither imitation nor offline reinforcement learning joined a single pair of parts in the full task; insertion alone succeeded in 0 to 20% of trials.
+- **BEHAVIOR-1K** (2024 paper): end-to-end reinforcement learning scored 0% on three household activities, while policies choosing among action primitives exceeded 40%. On a real robot the learned policy scored 0%, and an ideal action sequence chosen by a human reached about 22%.
+
+These results predate current VLA models, and scores have risen since. The structural lesson holds: abstraction shortens the horizon, and low-level reliability sets the ceiling.
+
+**Default choice:** a behavior tree or short program as the backbone, learned skills as leaves, a check after every step, and a language model for interpreting requests and unusual failures. Report success per step as well as per task, together with the number of retries.
 
 ## Core Technical Ideas
 
@@ -151,9 +216,18 @@ is not an analysis.
 - **Helix 02** demonstrated a four-minute, 61-action dishwasher sequence without resets.
 - **Gemini Robotics-ER 2** (July 2026) adds real-time video understanding, progress tracking and multi-robot coordination.
 
-**Evaluation evidence is less flattering.** The BEHAVIOR Challenge 2025 winner reached only about 26% partial-credit Q-score across 50 household tasks.
+**Evaluation evidence is less flattering.** The BEHAVIOR Challenge 2025 winner reached only about 26% partial-credit Q-score across 50 simulated household tasks.
 
-Reports of "8-hour autonomous shifts" (Figure, May 2026) circulated mainly through secondary coverage. They should be treated as unverified until intervention and reset accounting is published.
+In May 2026 Figure livestreamed Figure 03 robots sorting packages, planned as an 8-hour shift and, by press accounts, extended to about 200 hours. The "no failures" statement is the CEO's. Minor errors such as dropped packages were reported, and no independent audit or intervention log was found.
+
+**Update: October to December 2026**
+
+- **Longer memory.** [RoboTTT](https://arxiv.org/abs/2607.15275) completes a five-minute, ten-stage assembly that no baseline finishes.
+- **Program-writing agents.** The winner of the [2026 BEHAVIOR Challenge](https://arxiv.org/abs/2612.35965) completed 48.2% of 100 simulated household tasks by combining generated programs with learned policies.
+- **Task length as a metric.** Physical Intelligence measures the task length at which progress falls to half, and reports [almost seven minutes for π1](https://hol.org/blog/physical-intelligence-pi1).
+- **Real factory work.** Boston Dynamics reports [98% completed part sequences and one intervention about every 20 minutes](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/) for Atlas in a one-week test.
+
+**Sources:** [MEM](https://arxiv.org/abs/2603.03596) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Gemini Robotics ER 2](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-robotics-er-2/) · [BEHAVIOR 2025 winning entry](https://arxiv.org/abs/2512.06951) · [Figure 200-hour run (heise, press)](https://www.heise.de/en/news/Figure-AI-demonstrates-robot-in-200-hour-work-deployment-11306832.html)
 
 ## Key Systems / Methods / Papers
 
@@ -208,9 +282,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger), AISTATS 2011](https://arxiv.org/abs/1011.0686)
+- [A Survey of Behavior Trees in Robotics and AI, 2020](https://arxiv.org/abs/2005.05842)
+- [Inner Monologue: Embodied Reasoning through Planning with Language Models, 2022](https://arxiv.org/abs/2207.05608)
+- [CALVIN: A Benchmark for Language-Conditioned Policy Learning for Long-Horizon Robot Manipulation Tasks, RA-L](https://arxiv.org/abs/2112.03227)
+- [FurnitureBench: Reproducible Real-World Benchmark for Long-Horizon Complex Manipulation, RSS 2023](https://arxiv.org/abs/2305.12821)
+- [BEHAVIOR-1K: A Human-Centered, Embodied AI Benchmark, 2024](https://arxiv.org/abs/2403.09227)
+- [Yell At Your Robot: Improving On-the-Fly from Language Corrections, 2024](https://arxiv.org/abs/2403.12910)
+- [Unpacking Failure Modes of Generative Policies: Runtime Monitoring of Consistency and Progress (Sentinel), CoRL 2024](https://arxiv.org/abs/2410.04640)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

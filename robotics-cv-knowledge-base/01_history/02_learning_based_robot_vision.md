@@ -1,8 +1,8 @@
 # Learning Based Robot Vision
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. Learning Based Robot Vision must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning.  
 > **Related Sections:** [Classical Robot Vision](01_classical_robot_vision.md), [RGB-D and 3D Perception](03_rgbd_and_3d_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,62 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For learning based robot vision, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Scope
+
+This note covers 1988 to about 2012, when learning entered robot vision with small models, designed features and little compute. Deep networks are covered in [Deep Robot Perception](04_deep_robot_perception.md). It is where distribution shift, cheap supervision and synthetic training images were first studied on robots.
+
+### Road following: ALVINN and what replaced it
+
+ALVINN (Pomerleau, NIPS 1988) was a three-layer network. Its 1217 inputs were a 30 by 32 video image, an 8 by 32 laser range image and one road-brightness feedback unit. It had 29 hidden units and 45 output units spread over steering curvature, so the answer was read from a peak of activity instead of a single number. It was trained on 1200 simulated road images and drove CMU's Navlab at 0.5 m/s along a 400 m wooded path.
+
+In 1995 Navlab 5 steered 2797 of 2849 miles (98.2%) from Pittsburgh to San Diego. The program was RALPH, which estimated road curvature and compared the current brightness profile across the road with a stored template to find the lane offset. The network came first, and a narrower engineered method took over for the long demonstration.
+
+### Why cloned policies drift
+
+A cloned policy is trained on states the expert visits and tested on states it causes. Let $`\epsilon`$ be its error rate on expert states, $`T`$ the horizon and $`J`$ the expected total cost with per-step cost at most 1. Ross and Bagnell showed that
+
+```math
+J(\hat\pi)\le J(\pi^{*})+T^{2}\epsilon ,
+```
+
+and that the bound is tight for some problems: one mistake early can spoil every later step. DAgger (posted 2010) runs the learner, asks the expert to label the states the learner reached, adds them to the dataset and retrains. Its guarantee grows close to linearly in $`T`$ when the expert can recover cheaply from the learner's mistakes. The price is an expert who labels states without controlling the robot, which is awkward for people. Later systems let the person take over and record the correction.
+
+### Letting one sensor label another
+
+Off-road driving supplied the era's best idea about data: a short-range, reliable sensor labels a long-range, ambiguous one.
+
+- **Stanley (2005).** Lasers found obstacles reliably to about 22 m, which was safe only up to 25 mph, and the team estimated that the race needed 35 mph. Pixels inside the laser-confirmed drivable area trained a mixture of Gaussians over color, updated online. Classifying the rest of the image extended the road map beyond 70 m.
+- **LAGR (DARPA's Learning Applied to Ground Robots).** Stereo was dependable only to 10 or 12 m, so planners drove "in a fog" into dead ends. Hadsell, LeCun and colleagues used stereo labels to train a classifier online over features from a deep network, and saw obstacles and paths from 5 m to beyond 100 m. It ran at 1 to 2 Hz beside an 8 to 10 Hz stereo avoidance loop, an early two-rate design.
+
+### Learned grasping and recognition
+
+| Problem | Features and learner | Reported result |
+|---|---|---|
+| Grasp point on novel objects (Saxena, 2006) | 459 edge, texture and color features; logistic regression; rendered training images | 87.5% grasp success on novel objects, 90% on familiar types |
+| Pedestrian detection (Dalal and Triggs, 2005) | Histograms of oriented gradients; linear SVM | More than ten times fewer false positives than the best Haar wavelet detector tested |
+| Place recognition (FAB-MAP, 2008) | Visual words with a tree model of co-occurrence | 48% and 37% recall at 100% precision on two outdoor datasets |
+| Grasp rectangle (Jiang and colleagues, 2011) | Oriented rectangle in an RGB-D image; learned ranking | Representation later used by the Cornell dataset and early deep detectors |
+
+Saxena's system predicted where to grasp directly from image patches and triangulated the point from two or more views, with no object model and no pose estimate. It skipped reconstruction, the step on which classical systems had failed. FAB-MAP made a different point. In mapping, a wrong loop closure can destroy the map, so the useful metric is recall at 100% precision, and the model must be able to say "I have not been here."
+
+### What failed
+
+- **Features set the ceiling.** With 459 numbers per patch, more data stopped helping early. Each new sensor or object class needed new feature design.
+- **Small, private datasets.** Results came from tens of objects and one laboratory, so methods could not be compared.
+- **Appearance shortcuts.** Color models trained online failed when obstacle and road shared a color. The LAGR authors cite this fragility as the reason for learning features.
+- **Planar grasping.** The rectangle representation assumes a top-down approach, and neither points nor rectangles account for the hand colliding with clutter.
+
+### What survives
+
+- **Correction data.** Human takeover during deployment, now used in post-training of large policies, is DAgger with a more natural interface.
+- **Discretized action outputs.** Predicting a distribution over bins reappears in RT-1 and RT-2, which use 256 bins per action dimension.
+- **Cross-sensor labels.** Lidar-labeled camera networks and depth-supervised image models apply the Stanley recipe at larger scale.
+- **Two-rate control.** A slow, far-seeing model above a fast, local loop is now the common layout for large models on robots.
+- **Bag-of-words retrieval.** ORB-SLAM (2015) uses it for relocalization and loop detection.
+
+A useful habit from the period is to plot closed-loop cost against horizon. If success falls much faster than per-step accuracy predicts, collect corrections from the learner's own states before collecting more expert demonstrations.
 
 ## Core Technical Ideas
 
@@ -160,7 +215,7 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| KITTI | autonomous driving perception | ATE, AP | Standardized real mobile perception |
+| KITTI | autonomous driving perception | relative pose error, AP | Standardized real mobile perception |
 | NYU Depth V2 | indoor RGB-D | depth error, mIoU | Supported indoor geometry and semantics |
 | ImageNet | visual pretraining | top-1 | Supplied transferable visual features, though not embodied supervision |
 
@@ -195,9 +250,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Pomerleau, ALVINN: An Autonomous Land Vehicle in a Neural Network, NIPS 1988](https://papers.nips.cc/paper/1988/hash/812b4ba287f5ee0bc9d43bbf5bbe87fb-Abstract.html)
+- [Ross, Gordon and Bagnell, A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger), 2010](https://arxiv.org/abs/1011.0686)
+- [Saxena et al., Robotic Grasping of Novel Objects, NIPS 2006](https://papers.nips.cc/paper_files/paper/2006/hash/22722a343513ed45f14905eb07621686-Abstract.html)
+- [Thrun et al., Stanley: The Robot that Won the DARPA Grand Challenge, Journal of Field Robotics 2006](http://robots.stanford.edu/papers/thrun.stanley05.pdf)
+- [Hadsell et al., Learning Long-Range Vision for Autonomous Off-Road Driving, Journal of Field Robotics 2009](http://yann.lecun.com/exdb/publis/pdf/hadsell-jfr-09.pdf)
+- [Cummins and Newman, FAB-MAP: Probabilistic Localization and Mapping in the Space of Appearance, IJRR 2008](https://www.robots.ox.ac.uk/~mobile/Papers/IJRR_2008_FabMap.pdf)
+- [Dalal and Triggs, Histograms of Oriented Gradients for Human Detection, CVPR 2005](https://lear.inrialpes.fr/people/triggs/pubs/Dalal-cvpr05.pdf)
+- [No Hands Across America home page, Carnegie Mellon 1995](https://www.cs.cmu.edu/~tjochem/nhaa/nhaa_home_page.html)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

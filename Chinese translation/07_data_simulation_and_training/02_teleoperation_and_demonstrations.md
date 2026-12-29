@@ -1,9 +1,9 @@
 # 遥操作与示范
 
-> **英文原文：** [Teleoperation and Demonstrations](../../robotics-cv-knowledge-base/07_data_simulation_and_training/02_teleoperation_and_demonstrations.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估遥操作与示范，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Teleoperation and Demonstrations](../../robotics-cv-knowledge-base/07_data_simulation_and_training/02_teleoperation_and_demonstrations.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“遥操作与示范”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [机器人数据瓶颈](01_robot_data_bottleneck.md)、[跨具身数据集](03_cross_embodiment_datasets.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,58 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就遥操作与示范而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+当记录下来的动作经过回放或模仿能够重现所记录的结果时，一条示范才是有用的。各种采集接口在接近这一目标的程度、速度和成本上各不相同。
+
+### 接口比较
+
+| 接口 | 速度与成本 | 保真度 | 动作标签 |
+|---|---|---|---|
+| 主从臂（ALOHA、GELLO） | ALOHA：整套双臂工作站低于 20,000 美元；GELLO 控制器：低于 300 美元 | 高；操作员能感受到关节限位，但几乎感受不到接触力 | 主臂关节位置，精确 |
+| VR 手柄或手部跟踪（DROID、Open Teach） | 头显约 300–500 美元 | 中等；需经过逆运动学，没有力反馈 | 末端执行器位姿或速度，精确 |
+| 外骨骼（AirExo、DexUMI） | AirExo 约 600 美元；DexUMI 比遥操作快 3.2 倍 | 整条手臂或手指的动作；需要图像编辑来遮去人体 | 编码器关节角 |
+| 手持夹爪（UMI） | 73 美元的打印件加 298 美元的相机套件；比 3D 鼠标快 3 倍以上 | 在其动作捕捉测试中平均跟踪误差为 6.1 mm 和 3.5° | 由 SLAM 得到的相对末端执行器路径 |
+| 带手部跟踪的人类视频（EgoMimic） | 一小时 1,400 条示范，机器人上为 135 条 | 最低；存在位姿噪声和遮挡，没有夹爪状态 | 估计得到，需要重定向 |
+
+在 GELLO 的研究中，12 人在一个双臂工作站上完成了五个任务。平均成功率为 GELLO 92%、VR 手柄 72%、3D 鼠标 63%。动觉示教由人用手推动机械臂，在 2025 年的一项比较（ICRA）中给出了最干净的数据。它很累人，而且每条轨迹都必须回放，因此用户不愿将其用于大规模采集。
+
+精密双臂工作选择主从臂，需要在许多地点之间搬动的机器人选择 VR，追求地点多样性选择手持夹爪，多指手选择外骨骼。
+
+### 会改变数据的细节
+
+- **记录主臂，而不是从臂。** 对于位置控制的机械臂，接触力来自指令关节与实测关节之间的差值。ALOHA 正因如此使用主臂关节作为动作。用从臂位置训练，会教策略只接触而不施压。
+- **遥操作频率。** 当控制回路从 50 Hz 降到 5 Hz 时，ALOHA 操作员的用时增加了 62%。
+- **手持设备数据需要过滤。** UMI 的 SLAM 需要视觉纹理，当抽屉或门占满视野时会失败。路径还必须符合目标机械臂的关节限位。
+- **停顿。** 操作员会停下来思考，而在空闲步上训练的策略会学会停住不动。应删除后续动作块大部分空闲的时间步，openpi 代码对 DROID 就是这样处理的。
+
+### 操作员差异
+
+人与人在技能和策略上都有差异，后者更难处理。在 robomimic（CoRL 2021）中，在数据集规模相同的情况下，用较好操作员的数据在仿真 Square 任务上训练的循环策略达到 66%，用较差操作员的数据则为 39%。2025 年 AgiBot World 的一项研究发现，专家之间运动速度的差异相当于一个策略无法解释的隐藏模式；消除这种歧义带来 15% 的提升，该研究认为这相当于预训练数据增加到 2.5 倍。
+
+对于小数据集，应为每个任务约定一种策略、一种抓取方式和一个目标时长，只改变场景。对于大型预训练集，策略多样性可以接受，而微调数据仍应保持一致。
+
+### 质量控制
+
+1. 每次采集后开环回放几条轨迹。如果机器人无法重复自己的录制，说明时间戳或动作定义有误。
+2. 将指令位置与实测位置画在一起。恒定的延迟应当校正；变化的延迟意味着消息丢失。
+3. 剔除或裁剪包含空闲开头、交接错误或未标注失败的轨迹。把失败轨迹保存在单独的划分中。
+4. 不要用验证损失选择检查点。在 robomimic Square 上，最好的检查点得分 80.7%，验证损失最低的检查点得分 2.7%。
+5. 数据充足时要做筛选。Demo-SCORE 从策略执行中学习哪些示范不可靠，成功率提高了 15–35 个百分点。CUPID 用不到三分之一的数据就在 robomimic 上达到了最先进扩散策略的水平。
+
+### DAgger 与干预数据
+
+行为克隆在专家访问的状态上训练，却在策略访问的状态上接受测试。当每步误差为 $`\epsilon`$、时域为 $`T`$ 时，最坏情况下的代价按 $`O(\epsilon T^2)`$ 增长。DAgger（2011）运行策略，请专家为访问到的状态标注，再重新训练，在其假设下把代价降到 $`O(\epsilon T)`$。
+
+在不控制机器人的情况下标注动作，对人来说很别扭。在 HG-DAgger（ICRA 2019）中，人在一旁观察并在需要时接管，只有接管片段会作为专家数据加入。BC-Z 展示了其价值：在轨迹数相同的情况下，把一半示范换成 HG-DAgger 数据，使一个任务的成功率从 27% 提高到 53%，八个任务的成功率从 23% 提高到 47%。
+
+干预数据的实用规则：
+
+- 在每一步存储当时由谁控制，否则数据无法加权。
+- 降低接管前几秒的权重或将其删除，因为其中包含错误。Sirius（RSS 2023）把这部分权重设为零，并提高纠正片段的权重。
+- 对于接触丰富的任务，干预还可以为机器人上的强化学习提供起点。HIL-SERL（2024）报告，在 1–2.5 小时训练后，其大多数任务的成功率接近完美。
+
+合理的安排是先采集 50 条示范，训练一个基线策略，再进行两到三轮干预，然后才采集更多示范。
 
 ## 核心技术思想
 
@@ -90,7 +141,7 @@
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -106,10 +157,12 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 | DROID | 遥操作采集的操作 | 下游任务成功率 | 操作员与环境多样 |
 | RH20T | 多模态操作 | 策略成功率 | 大规模多传感器真实机器人数据 |
+| AgiBot World | 大规模操作 | 策略成功率 | 覆盖 217 个任务的一百多万条轨迹 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -142,9 +195,17 @@
 
 ## 延伸阅读
 
+- [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ALOHA), RSS 2023](https://arxiv.org/abs/2304.13705)
+- [GELLO: A General, Low-Cost, and Intuitive Teleoperation Framework for Robot Manipulators, IROS 2024](https://arxiv.org/abs/2309.13037)
+- [Universal Manipulation Interface, RSS 2024](https://arxiv.org/abs/2402.10329)
+- [What Matters in Learning from Offline Human Demonstrations for Robot Manipulation (robomimic), CoRL 2021](https://arxiv.org/abs/2108.03298)
+- [A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger), AISTATS 2011](https://arxiv.org/abs/1011.0686)
+- [HG-DAgger: Interactive Imitation Learning with Human Experts, ICRA 2019](https://arxiv.org/abs/1810.02890)
+- [Robot Learning on the Job (Sirius), RSS 2023](https://arxiv.org/abs/2211.08416)
+- [How to Train Your Robots? The Impact of Demonstration Modality on Imitation Learning, ICRA 2025](https://arxiv.org/abs/2503.07017)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

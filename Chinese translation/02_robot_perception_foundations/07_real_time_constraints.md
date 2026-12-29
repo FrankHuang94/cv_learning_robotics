@@ -1,9 +1,9 @@
 # 实时性约束
 
-> **英文原文：** [Real Time Constraints](../../robotics-cv-knowledge-base/02_robot_perception_foundations/07_real_time_constraints.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估实时性约束，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Real Time Constraints](../../robotics-cv-knowledge-base/02_robot_perception_foundations/07_real_time_constraints.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“实时性约束”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [传感器融合](06_sensor_fusion.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,86 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就实时性约束而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 延迟、吞吐量与抖动
+
+**延迟** 是一个动作所依据信息的年龄。**吞吐量** 是每秒得到多少个结果。流水线式网络可以在 200 ms 延迟下以 30 Hz 运行，而机器人依据的仍是旧数据。**抖动** 是延迟的变化。恒定的延迟可以建模和补偿，不可预测的延迟则不行。实时系统在最坏情况下也能满足截止时间；平均速度快是另一个目标。
+
+### 从曝光到运动的预算算例
+
+本例包括一台 30 Hz 的 USB 相机、一个通过局域网运行在工作站上的视觉-语言-动作策略，以及一台位置控制的机械臂。策略一项取 [Black 等人](https://arxiv.org/abs/2506.07339) 报告的 76 ms，即 $`\pi_{0.5}`$ 在 RTX 4090 上以五个去噪步运行的结果；他们报告的网络延迟为 10 到 20 ms。100 ms 的机械臂滞后是 [UMI 论文](https://arxiv.org/abs/2402.10329) 中给出的数值。其余各行为假设值。
+
+| 阶段 | 假设 | 时间 |
+|---|---|---|
+| 曝光中点到曝光结束 | 10 ms 曝光 | 5 ms |
+| 传感器读出与 USB 传输 | 1280 x 720 YUV，1.8 MB | 10 ms |
+| 驱动、拷贝、消息传递 | 跨越一次进程边界 | 3 ms |
+| 缩放、归一化、上传 | 三台相机 | 5 ms |
+| 策略推理 | 论文报告值 | 76 ms |
+| 网络往返 | 有线局域网 | 15 ms |
+| 等待下一个控制周期 | 20 ms 周期的一半 | 10 ms |
+| 机械臂跟随指令 | 论文报告值 | 100 ms |
+| 合计 | | 224 ms |
+
+以 0.2 m/s 运动的物体在这段时间内移动 45 mm。事件发生后，平均还要等待 17 ms 才有下一帧。如果机器人先执行完一个 0.5 s 的动作分块再看下一眼，对意外的反应可能需要 0.7 s。
+
+策略速度加倍只节省 38 ms。预测机械臂滞后并提前发送指令，可以在不增加计算的情况下挽回 100 ms 中的大部分。
+
+### 为什么缓慢的感知会限制控制
+
+纯延迟 $`\tau`$ 会减少反馈回路的相位。在穿越频率 $`f_c`$ 处，损失为
+
+```math
+\Delta\varphi=360^{\circ}\, f_c\,\tau.
+```
+
+若可以让出 30 度，100 ms 的延迟把回路带宽限制在 0.8 Hz，5 ms 的延迟则允许 17 Hz。这就是接触由本地的力回路或阻抗回路来稳定、而视觉为其设定目标的原因。
+
+| 层级 | 典型频率 | 错过截止时间的后果 |
+|---|---|---|
+| 固件中的电机电流环 | 10-40 kHz | 驱动器故障 |
+| 关节力矩或阻抗控制 | 1 kHz | 保护性停机、振动 |
+| 状态估计输出 | 100-1000 Hz | 反馈过时、失稳 |
+| 轨迹与全身控制 | 50-500 Hz | 跟踪误差 |
+| 视觉策略、动作分块 | 推理 1-50 Hz，动作 10-50 Hz | 停顿或过时的运动 |
+| 语言规划器 | 0.1-2 Hz | 任务变慢，保持不动则无危险 |
+
+Franka 接口以 [1 kHz](https://frankarobotics.github.io/docs/overview.html) 运行，其 [文档](https://frankarobotics.github.io/docs/troubleshooting.html) 要求从读取状态到写入指令的时间不超过 500 µs。相比之下，ROS 2 的控制器管理器 [默认为 100 Hz](https://control.ros.org/rolling/doc/ros2_control/controller_manager/doc/userdoc.html)，必须有意识地调高。
+
+### 异步推理与动作分块
+
+预测一段未来动作，可以把慢速策略与快速控制器解耦。[ACT](https://arxiv.org/abs/2304.13705) 以 50 Hz 预测 100 步。[Diffusion Policy](https://arxiv.org/abs/2303.04137) 发现，在其大多数任务上 8 步的执行长度最好，并在 UR5 上把 10 Hz 指令插值到 125 Hz。更长的执行会掩盖延迟，也会放慢反应。
+
+运行方式有三种：
+
+- **同步：** 停止、推理、运动。对准静态任务而言简单且安全，但有明显停顿。
+- **朴素异步：** 边运动边推理，就绪后切换。新分块是根据旧状态规划的，因此运动会在接缝处跳变。
+- **带条件的异步：** [实时分块（real-time chunking）](https://arxiv.org/abs/2506.07339) 固定推理期间将要执行的动作，并生成与之匹配的其余动作。它可以容忍 200 ms 的注入延迟。[后续版本](https://arxiv.org/abs/2512.05964) 把这种条件化移到训练阶段，消除了运行时开销。
+
+这一切都依靠时间戳。应丢弃执行时间已过的动作，并把每个观测流与最慢的那个对齐。UMI 关闭延迟匹配后，抛掷任务的成功率从 87.5% 降到 57.5%。
+
+### ROS 2、DDS 与内核
+
+- **消息大小。** [Kronauer 等人](https://arxiv.org/abs/2101.02074) 发现，负载超过 64 KB 的 UDP 分片大小后，ROS 2 延迟随负载增长，且相对于原始 DDS 的开销最高达 50%。原始图像远大于此，因此应把相机驱动与预处理放在同一进程中，使用进程内或共享内存传输。
+- **服务质量。** [传感器数据配置](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Quality-of-Service-Settings.rst) 使用尽力而为的投递和较短的队列。用于控制时，队列长度应为一：最新的消息才是有用的消息。
+- **执行器。** 标准的 ROS 2 执行器（executor）不提供对回调顺序的显式控制。在同一执行器中，一个耗时的图像回调可能延误一个短的控制回调。应把它们分到优先级不同的线程中。
+- **内核。** PREEMPT_RT 已在 [6.12 版进入 Linux 主线](https://kernelnewbies.org/Linux_6.12)（2024 年 11 月）。它为实时线程的调度延迟设定上界。对于 GPU 队列、缺页或你自己循环中的内存分配，它不起作用。
+- **部署位置。** 把 1 kHz 回路放在隔离的 CPU 核心或单独的控制器上，锁定内存，固定 CPU 频率，并且不在回路内写日志。
+
+### 如何测量
+
+1. **相机延迟：** 按 UMI 所述，拍摄一个以二维码显示当前时间的屏幕，再做减法。
+2. **执行器延迟：** 发送正弦指令，记录实测运动，用互相关求出时移。
+3. **软件链路：** 对其做跟踪。[ros2_tracing](https://arxiv.org/abs/2201.00393) 平均每条消息增加 0.0033 ms。
+4. **调度：** 在 GPU、磁盘和网络满载的情况下运行 `cyclictest` 数小时。
+5. **报告** 中位数、第 95 和第 99 百分位数以及最大值，并在真实任务中记录错过截止时间的次数。
+
+对于感知模块，应在结果到达的时刻评估精度。[Li 等人（ECCV 2020）](https://arxiv.org/abs/2005.10420) 对检测做了这样的评估：一旦允许世界在推理期间继续运动，一个精确的检测器从 38.0 AP 降到 6.2 AP。改用更快的模型并加入跟踪与预测后，结果提高到 17.8。
+
+### 默认选择
+
+为每条消息标注采集时间，为每条指令标注执行时间。补偿测得的恒定延迟，用超时限制可变延迟，并规定策略迟到时机器人该做什么：保持位置、减速，或执行完一个安全的分块。硬件选择见 [算力、延迟与部署](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md)。
 
 ## 核心技术思想
 
@@ -142,9 +221,16 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [Real-Time Execution of Action Chunking Flow Policies, NeurIPS 2025](https://arxiv.org/abs/2506.07339)
+- [Towards Streaming Perception, ECCV 2020](https://arxiv.org/abs/2005.10420)
+- [How Fast Is Too Fast? The Role of Perception Latency, IEEE RA-L 2019](https://infoscience.epfl.ch/record/265878)
+- [Latency Analysis of ROS2 Multi-Node Systems, 2021](https://arxiv.org/abs/2101.02074)
+- [ros2_tracing, IEEE RA-L 2022](https://arxiv.org/abs/2201.00393)
+- [Linux kernel documentation: real-time preemption](https://docs.kernel.org/core-api/real-time/index.html)
+- [ros2_control controller manager](https://control.ros.org/rolling/doc/ros2_control/controller_manager/doc/userdoc.html)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

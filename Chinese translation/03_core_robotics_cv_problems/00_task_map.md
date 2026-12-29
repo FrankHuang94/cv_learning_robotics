@@ -1,9 +1,9 @@
 # 任务地图
 
-> **英文原文：** [Task Map](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/00_task_map.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估任务地图，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Task Map](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/00_task_map.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“任务地图”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向机器人的目标检测](01_object_detection_for_robotics.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,64 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就任务地图而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+下表中的每个感知任务都把一类状态交给一个使用方。设计系统时请先看“使用方”一列，找出它需要的状态，再选择任务。
+
+### 任务、输出与使用方
+
+| 任务 | 输出状态 | 使用方 | 主要指标 |
+|---|---|---|---|
+| [面向机器人的目标检测](01_object_detection_for_robotics.md) | 掩码或边界框、类别或短语、实例 ID | 目标选择；为位姿与抓取模型裁剪输入 | AP、HOTA、每次查询不存在物体时的误检数 |
+| [位姿估计与 6D 位姿](02_pose_estimation_and_6d_pose.md) | SE(3) 中的物体坐标系，最好带多个假设 | 抓取查表、插入、放置 | ADD-S、BOP 的 AR 与 AP、以 mm 计的最大表面误差 |
+| [可供性检测](03_affordance_detection.md) | 接触区域、运动方向 | 技能选择、运动生成 | 热力图相似度、所提交互的成功率 |
+| [抓取感知](04_grasp_perception.md) | 夹爪位姿、开口宽度、得分 | 运动规划器的目标集合 | 不同摩擦水平下的 AP、每小时抓取次数 |
+| [面向操作的场景理解](05_scene_understanding_for_manipulation.md) | 支撑、容纳、关节状态、被遮挡的形状 | 任务规划器、碰撞检测器 | 关系准确率、关节误差、非模态 IoU |
+| [面向导航的语义建图](06_semantic_mapping_for_navigation.md) | 地图坐标系中带标签的地点与物体 | 全局规划器、语言查询 | SPL、检索召回率、变化检测 F1 |
+| [第一人称（自我中心）感知](07_egocentric_perception.md) | 头部与手部位姿、可见工作空间 | 策略输入、动作重定向、遥操作 | 世界坐标系下的关节误差、策略成功率 |
+| [可变形物体感知](08_deformable_object_perception.md) | 关键点、网格或粒子、拓扑 | 折叠、线缆与袋子类技能 | 覆盖率、关键点误差 |
+| [人机场景理解](09_human_robot_scene_understanding.md) | 人体位置、距离、意图 | 安全控制器、交接规划器 | 漏检率、延迟 |
+| [机器人感知中的失效模式](10_failure_modes_in_robot_perception.md) | 故障标志及其原因 | 监督器、恢复行为 | 提前量、误报率 |
+
+### 从任务推导需求
+
+1. 列出每一个接触事件，写下它能容忍的位置误差与角度误差。
+2. 把容差分配给标定、感知和机器人。对于相互独立的随机误差，再加上相对速度 $`v`$ 下的延迟 $`\Delta t`$，容差 $`\delta`$ 必须满足下面的不等式。
+3. 选择能够承载该容差的输出状态。选定目标只需要一个边界框；插入则需要位姿，或直接看到孔位。
+4. 由速度项确定更新频率，由错误动作的代价与再看一次的代价之比确定工作阈值。
+5. 规定估计缺失时机器人的行为，并测试这一分支。
+
+```math
+\delta \ \ge\ \sqrt{e_{\mathrm{cal}}^2+e_{\mathrm{perc}}^2+e_{\mathrm{robot}}^2}\;+\;v\,\Delta t
+```
+
+### 完整示例：装载洗碗机
+
+这里的几何尺寸仅作示意。一个直径 260 mm、边缘厚 6 mm 的盘子要放进 12 mm 宽的碗篮槽位，两侧各留 3 mm。
+
+| 步骤 | 所需状态 | 容差 | 感知方案 |
+|---|---|---|---|
+| 找到脏盘子 | 掩码、实例数量 | 整个物体 | 开放词汇分割，并测试物体不存在的情形 |
+| 从一摞盘子中取出 | 盘沿位姿、哪个盘子在最上面 | 沿接近方向约 5 mm | 腕部深度加支撑顺序 |
+| 拉出碗篮 | 把手位姿、滑动轴 | 柔顺机械臂下约 10 mm | 把手检测器，通过运动修正滑动轴 |
+| 放入槽位 | 空闲槽位、槽位位姿、盘子在手中的位姿 | 3 mm 与 0.7° | 腕部近距离观察，接触引导的运动 |
+| 验证 | 盘子到位、夹爪已空 | 是或否 | 动作后的图像、夹爪开口宽度 |
+
+放置步骤的误差预算：
+
+- 手眼误差 1.5 mm、感知误差 2 mm、机器人误差 0.5 mm，平方和开根号为 2.5 mm，留给其他一切因素的只有 0.5 mm。
+- 0.7° 的旋转误差会让盘子的远端边缘移动 3 mm，单独一项就用尽全部容差。
+- 因此，用固定相机做开环放置处于临界状态。两项改动可以解决：抓取之后在近距离重新测量槽位和盘子，并让碗篮的齿条引导柔顺的机械臂。
+
+有三条结论可以推广到其他任务。容差最紧的那次接触决定传感器的安放位置。物体在手中的位姿必须在抓取之后测量，因为夹爪闭合会移动物体。检测器通常是人们最先优化的组件，而它在这里的容差最宽松。
+
+### 可靠性逐级相乘
+
+五个步骤各为 98% 时，每个盘子的成功率为 90%。没有恢复机制时，连续十二个盘子全部成功的概率是 30%。OK-Robot 用真实模块测到了这一效应：在十个杂乱家庭中，其取放成功率为 58.5%，清理杂物后为 82.4%。验证与重试带来的收益通常高于检测器精度再提升一个点。
+
+### 存在争议之处
+
+端到端策略可以跳过大部分中间状态；对于示范充足的短任务，往往也应当跳过。当工作单元必须接受审计、容差小于几毫米，或机器人必须能回答“物体不在这里”时，显式状态仍是常见选择。许多现有系统把两者结合起来：用显式状态做搜索、规划与安全，用学习到的策略完成最后几厘米。
 
 ## 核心技术思想
 
@@ -99,6 +156,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -141,9 +199,14 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [BOP benchmark task definitions](https://bop.felk.cvut.cz/tasks/)
+- [GraspNet project and benchmark](https://graspnet.net/)
+- [On Evaluation of Embodied Navigation Agents, 2018](https://arxiv.org/abs/1807.06757)
+- [OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
+- [Decomposing the Generalization Gap in Imitation Learning for Visual Robotic Manipulation, 2023](https://arxiv.org/abs/2307.03659)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

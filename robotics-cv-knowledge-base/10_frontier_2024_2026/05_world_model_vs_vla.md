@@ -1,8 +1,8 @@
 # World Model vs VLA
 
-> **Last Updated:** 2026-10-18
-> **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. World Model vs VLA must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Frontier  
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. World Model vs VLA must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Spatial Intelligence](04_spatial_intelligence.md), [Robotics CV Open Problems](06_robotics_cv_open_problems.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -23,7 +23,7 @@ The likely convergence is hierarchical: a VLA proposes goals or action chunks, a
 
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
 
-World models learn p(z_{t+1}|z_t,a_t) or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.
+World models learn $`p(z_{t+1}\mid z_t,a_t)`$ or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.
 
 ## Core Technical Ideas
 
@@ -161,20 +161,30 @@ is not an analysis.
 
 World action models predict future observations and actions jointly. Examples are:
 
-- NVIDIA's DreamZero, the basis of the GR00T N2 preview;
+- NVIDIA's DreamZero, the precursor of GR00T 2;
 - Cosmos 3;
-- 1X's video-plus-inverse-dynamics world model;
 - Unitree's UnifoLM-WMA-0.
 
-In these systems action learning becomes partly an inverse-dynamics problem on imagined futures.
+1X's January 2026 world model is a two-stage relative: a 14B video model imagines the rollout and a separately trained inverse-dynamics model recovers the actions.
 
-**Latent-predictive alternatives keep the separation.** V-JEPA 2-AC, RoboJEPA and AMI Labs plan in representation space rather than pixels, and keep a distinct planner.
+In all of these systems action learning becomes partly an inverse-dynamics problem on imagined futures.
+
+**Latent-predictive alternatives keep the separation.** V-JEPA 2-AC and RoboJEPA plan in representation space rather than pixels and keep a distinct planner. AMI Labs says it is building in the same direction.
 
 **Accountability.** The distinction argued above, architectural accountability, still applies. Joint models should report:
 
 - how much of their competence comes from the video prior versus action data;
 - control rate (DreamZero reports 7 Hz closed-loop);
 - whether imagined rollouts are checked against reality before execution.
+
+**Update: October to December 2026**
+
+- **The first controlled comparison favors world action models, with conditions.** With matched backbones, action experts and data, the world action model [won 62 of 114 simulated tasks, with 20 ties](https://arxiv.org/abs/2612.41454). Its lead was 1.05 points on LIBERO and 9.08 points on the perturbed LIBERO-Pro. In real tasks it scored 78% against 72%.
+- **The benefit needs video supervision.** The same model trained without it was worse than the VLA in all six settings.
+- **Coupling matters more than content.** [Nine variants with equally readable video features](https://arxiv.org/abs/2612.21654) differ widely out of distribution, and the best still reaches only about 14% there.
+- **A new third option.** General multimodal models that control the robot directly are now competitive on simple tasks and fail as contact demands rise.
+
+**Sources:** [DreamZero](https://arxiv.org/abs/2602.15922) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [1X world model](https://www.1x.tech/discover/world-model-self-learning) · [UnifoLM-WMA-0 (Unitree)](https://raw.githubusercontent.com/unitreerobotics/unifolm-world-model-action/main/README.md) · [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [RoboJEPA](https://arxiv.org/abs/2610.10515) · [AMI Labs](https://amilabs.xyz/)
 
 ## Key Systems / Methods / Papers
 
@@ -185,11 +195,12 @@ In these systems action learning becomes partly an inverse-dynamics problem on i
 | Gemini Robotics | 2025 | VLA | Extended a multimodal model toward dexterous physical action |
 | Helix | 2025 | humanoid VLA | Demonstrated asynchronous semantic and 200 Hz control |
 | pi0.5 | 2025 | VLA | Targeted unseen-home generalization with heterogeneous co-training |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
 | V-JEPA 2 | 2025 | latent world model | Self-supervised video model with action-conditioned planning |
 | Helix 02 | 2026 | humanoid VLA | Adds a 1 kHz learned whole-body controller beneath the 200 Hz policy |
 | Cosmos 3 | 2026 | world foundation model | Open model unifying physical reasoning, video generation, and actions |
+| GR00T 2 | 2026 | world action model | Predicts future video and actions together across grippers, hands, and humanoids |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -242,10 +253,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

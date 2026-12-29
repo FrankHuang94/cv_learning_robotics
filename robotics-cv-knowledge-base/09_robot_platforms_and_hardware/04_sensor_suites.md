@@ -1,8 +1,8 @@
 # Sensor Suites
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Sensor Suites must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Sensor Suites must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Mobile Robots and Navigation Stacks](03_mobile_robots_and_navigation_stacks.md), [Compute Latency and Deployment](05_compute_latency_and_deployment.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,61 @@ Hardware is part of the learning problem. Camera placement trades field of view 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Fusion should be reliability-aware rather than simple concatenation. RGB contributes texture and semantics; depth or LiDAR adds range; tactile and force reveal local contact; proprioception supplies kinematic context; IMU stabilizes motion estimation. Calibration, timestamp error, unequal sampling rates, and missing modalities can dominate network architecture. Training with modality dropout and explicit uncertainty is therefore essential.
+
+## Topic Notes
+
+### Choosing a camera
+
+**Shutter.** A global shutter exposes all rows at once. A rolling shutter reads rows in sequence, so rotation at $`\omega`$ shears the image by about $`f\,\omega\,t_r`$ pixels over readout time $`t_r`$. With $`f = 600`$ px, 1 rad/s and 30 ms the shear is 18 pixels. Use global shutter on wrists, heads and vehicles. Rolling shutter is acceptable for a static scene camera, and usually has better low-light quality per dollar.
+
+**Field of view and resolution** trade against each other through the focal length in pixels, $`f = W / (2\tan(\mathrm{HFOV}/2))`$. An object of size $`s`$ at distance $`Z`$ covers $`f s / Z`$ pixels. A 5 mm screw head at 0.5 m seen by a 640-pixel, 87-degree camera covers 3.4 pixels, too few for reliable detection. Many policies downsample to 224 pixels, which makes this three times worse. Move the camera closer or crop before buying megapixels.
+
+**Baseline.** Stereo depth noise is $`\sigma_Z = Z^2 \sigma_d / (fB)`$. Doubling the baseline halves the noise and roughly doubles the minimum distance. Wrist cameras need short baselines, navigation needs long ones.
+
+**Exposure, sync and link.** Fix exposure and white balance when training policies. Hardware trigger all cameras that feed one estimate. USB is convenient on a bench. GMSL links suit moving robots with long cables.
+
+### Placement patterns
+
+- **External, fixed.** Stable background and one calibration. Arms occlude the scene. DROID uses two adjustable ZED 2 cameras beside the arm, plus a ZED Mini on the wrist.
+- **Wrist.** Close view of contact, small depth error, strong motion. Offset it so that both fingertips and the object below them are visible.
+- **Top-down.** Best for bins and trays.
+- **Head stereo.** Human-like view that matches teleoperation headsets and egocentric video.
+- **ALOHA layout.** Two wrist cameras, one front, one top, all ordinary webcams at 480 by 640. It remains the common starting point for bimanual learning.
+
+### Sensors compared
+
+Manufacturer figures, checked 2026-12-29:
+
+| Sensor | Key specifications | Good for | Weak point |
+|---|---|---|---|
+| RealSense D405 (stereo) | 7 to 50 cm, 87 by 58 degrees, global shutter, up to 90 fps, 60 g | Wrist, close grasping | No projector: needs texture |
+| RealSense D435 (active stereo) | 50 mm baseline, under 2% error at 2 m | General indoor use | Noise beyond 2 to 3 m |
+| RealSense D455 (active stereo) | 95 mm baseline, 0.6 to 6 m, under 2% at 4 m, IMU | Mobile bases | Blind close up |
+| ZED X (passive stereo) | 120 mm baseline, 2 x 1920 by 1200 at 60 fps, global shutter, GMSL2, IP67 | Outdoor, vehicles, humanoid heads | Depth computed on the host GPU |
+| Orbbec Femto Bolt (time of flight) | 0.25 to 5.46 m, up to 120 degrees, error under 11 mm + 0.1% | Indoor scenes, blank walls | Sunlight, multipath in corners |
+| Livox Mid-360 (LiDAR) | 360 by 59 degrees, 40 m at 10% reflectivity, 265 g | Mapping, legged robots | Sparse, non-repeating pattern |
+| Ouster OS1, Rev8 (LiDAR) | 90 m at 10%, 45 degrees vertical, up to 128 channels | Outdoor vehicles | Cost, size |
+| GelSight Mini (optical tactile) | 8 MP camera, 25 fps | Texture, slip, fine geometry | Slow, gel wears |
+| ATI Mini45 (six-axis force/torque) | ±580 N lateral, ±20 Nm, 92 g | Insertion, polishing | Drift, overload |
+| Bosch BMI088 (IMU) | Gyro noise 0.014 deg/s/√Hz, offset ±1 deg/s | Drones, legged robots | Bias must be estimated |
+
+### What each modality measures
+
+- **Active stereo** projects infrared texture, so it works on blank walls. The pattern is weak in sunlight and vanishes on black or shiny surfaces.
+- **Time of flight** measures phase or arrival time. Its noise grows more slowly with distance than stereo. Light that bounces twice bends inside corners.
+- **Structured light** (industrial 3D cameras) reaches sub-millimeter accuracy on static parts and needs a still scene.
+- **Glass and clear plastic** defeat all three. Learned stereo or depth completion helps; see [depth, stereo and RGB-D](../02_robot_perception_foundations/03_depth_stereo_rgbd.md).
+- **Tactile.** Camera-based gels give images of the contact patch and suit pretrained vision networks. Meta's Digit 360 research fingertip reports spatial features down to 7 µm and normal-force resolution near 1 mN. Magnetic skins such as AnySkin are thin and replaceable, with far lower spatial detail.
+- **Force/torque.** Put the sensor between wrist and tool, subtract the tool's gravity load as the arm rotates, and re-zero often.
+- **IMU.** Integrating white gyro noise $`N`$ for time $`t`$ gives an angle error $`N\sqrt{t}`$: 0.11 degrees after one minute for the BMI088. An uncorrected 1 deg/s offset gives 60 degrees in the same minute. Bias estimation matters far more than noise.
+
+### Settled and contested
+
+Settled: wrist cameras help manipulation policies, and an IMU helps any moving camera. Contested: whether policies need depth input at all. Several strong VLAs use RGB only, since depth sensors fail on shiny and clear objects and pretrained encoders expect RGB. Explicit depth still wins for collision avoidance and for small datasets.
+
+### Starter kit
+
+One global-shutter stereo camera for the scene, one close-range camera on each wrist, joint encoders, and a wrist force/torque sensor if the task has insertion. Add LiDAR when the base moves, and tactile when slip or fit is the failure you observe.
 
 ## Core Technical Ideas
 
@@ -198,9 +253,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [RealSense: tuning depth cameras for best performance](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance)
+- [Stereolabs: how stereo depth works and its limits](https://docs.stereolabs.com/docs/development/zed-sdk/modules/depth-sensing)
+- [GelSight: High-Resolution Robot Tactile Sensors for Estimating Geometry and Force, Sensors 2017](https://doi.org/10.3390/s17122762)
+- [Digitizing Touch with an Artificial Multimodal Fingertip (Digit 360), 2024](https://arxiv.org/abs/2411.02479)
+- [AnySkin: Plug-and-play Skin Sensing for Robotic Touch, 2024](https://arxiv.org/abs/2409.08276)
+- [Livox Mid-360 specifications](https://www.livoxtech.com/mid-360/specs)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

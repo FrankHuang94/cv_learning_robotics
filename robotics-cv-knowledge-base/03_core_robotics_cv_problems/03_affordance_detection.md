@@ -1,8 +1,8 @@
 # Affordance Detection
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Affordance Detection must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Affordance Detection must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Pose Estimation and 6D Pose](02_pose_estimation_and_6d_pose.md), [Grasp Perception](04_grasp_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -13,7 +13,7 @@ The robotics-first question is not whether a model can describe an image, but wh
 
 Affordances are action opportunities relative to an agent, not immutable object labels. A mug can be graspable at its handle, containable in its cavity, and pourable under a suitable orientation; the same regions may be unreachable from the current configuration. Gibson's ecological framing and later robotics work therefore imply a conditional function A(x, a, e): feasibility depends on scene state x, candidate action a, and embodiment e.
 
-Three formulations dominate. Object-level classification predicts verbs such as openable or sit-able, but loses contact geometry. Dense affordance segmentation predicts pixels or points associated with grasping, cutting, supporting, or traversing, but often treats labels as static. Action-conditioned scoring evaluates candidate interactions and is closest to control, yet requires expensive demonstrations or simulation. Modern VLMs improve semantic proposals and novel-object transfer, while methods such as Where2Act, VAT-Mart, and ActAfford expose 3D interaction points and trajectories. The unresolved issue is grounding linguistic plausibility in force closure, articulation, reachability, and post-contact state.
+Three formulations dominate. Object-level classification predicts verbs such as openable or sit-able, but loses contact geometry. Dense affordance segmentation predicts pixels or points associated with grasping, cutting, supporting, or traversing, but often treats labels as static. Action-conditioned scoring evaluates candidate interactions and is closest to control, yet requires expensive demonstrations or simulation. Modern VLMs improve semantic proposals and novel-object transfer, while methods such as Where2Act, VAT-Mart, and AdaAfford expose 3D interaction points and trajectories. The unresolved issue is grounding linguistic plausibility in force closure, articulation, reachability, and post-contact state.
 
 ## Core Technical Ideas
 
@@ -151,6 +151,14 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **[Affogato](https://arxiv.org/abs/2506.12009)** (ECCV 2026) generates 750,000 3D affordance heatmaps with language queries automatically and adds 5,000 test pairs checked by people.
+- **[AFUN](https://arxiv.org/abs/2606.02551)** (June 2026) predicts a functional mask and the 3D motion after contact from one RGB-D view and a task description. It reports 23.9 points higher mean gIoU than baselines on eight test sets.
+- **Direction:** affordance prediction is moving from labelled part categories to language-conditioned contact regions plus motion. Published results are still mostly offline scores, with few physical trials.
+
+**Sources:** [UniRAP](https://arxiv.org/abs/2610.29768)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -159,6 +167,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 | DETR | 2020 | detector | Set prediction without hand-designed anchors |
 | OWL-ViT | 2022 | open-vocabulary detector | Text-conditioned long-tail detection |
 | Where2Act | 2021 | 3D affordance | Interaction proposals for articulated objects |
@@ -173,7 +182,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | YCB-Video | 6D object pose | ADD-S, AUC | Tests cluttered tabletop pose |
 | GraspNet-1Billion | 6-DoF grasping | AP under friction thresholds | Large-scale cluttered grasp evaluation |
 | BEHAVIOR-1K | interactive household tasks | task success | Evaluates state changes and long-horizon perception |
-| AffordanceNet | object affordance segmentation | mIoU | Dense part-level affordance labels |
+| 3D AffordanceNet | point-cloud affordance estimation | mAP, AUC, aIoU | About 23k shapes with point-wise labels for 18 affordances |
 | PartNet-Mobility | articulated interaction | pose and part metrics | 3D articulated object structure |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
@@ -208,8 +217,8 @@ This topic sits between sensing and control. It depends on the foundations in `0
 ## Further Reading
 
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

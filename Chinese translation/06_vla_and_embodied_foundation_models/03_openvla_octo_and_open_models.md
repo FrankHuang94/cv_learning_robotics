@@ -1,9 +1,9 @@
 # OpenVLA、Octo 与开放模型
 
-> **英文原文：** [OpenVLA Octo and Open Models](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/03_openvla_octo_and_open_models.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估OpenVLA、Octo 与开放模型，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [OpenVLA Octo and Open Models](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/03_openvla_octo_and_open_models.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“OpenVLA、Octo 与开放模型”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [RT-1、RT-2 与 RT-X](02_rt1_rt2_rtx.md)、[pi0、GR00T 与 Helix](04_pi0_gr00t_helix.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -115,7 +115,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 **开放或部分开放的模型**
 
 - **SmolVLA**（Hugging Face，2025 年 6 月，arXiv 2506.01844）：一个 450M 参数的 VLA，配有流匹配动作专家，基于不到 30,000 条社区回合数据训练。
-- Physical Intelligence `openpi` 仓库中的 **π0、π0-FAST 与 π0.5 检查点**（2025 年 9 月发布 π0.5 权重与 PyTorch 移植版，Apache-2.0 许可）。
+- Physical Intelligence `openpi` 仓库中的 **π0、π0-FAST 与 π0.5 检查点**（2025 年 9 月发布 π0.5 权重与 PyTorch 移植版；代码采用 Apache-2.0 许可，仓库中还附有 Gemma 条款）。
 - **X-VLA**（0.9B，ICLR 2026）。
 - **RDT2**（清华大学；权重于 2025 年 9 月发布，论文 arXiv 2602.03310，ICML 2026）。它基于 10,000 多小时 UMI 式人类示范数据训练，提供残差 VQ 变体与流匹配变体。
 - **Galaxea G0** 及 Galaxea Open-World Dataset（500 多小时的移动双臂数据）。
@@ -135,9 +135,22 @@ LeRobot v0.6.0（2026 年 7 月）新增了：
 
 **仍然封闭或参差不齐之处**
 
-- 最大规模的数据仍由私有机器人队列主导：Generalist 报告 GEN-1 使用了超过 500,000 小时的数据，而 Physical Intelligence、Figure 和 Tesla 均未公开原始数据。
+- 最大规模的数据仍以私有采集为主：Generalist 报告 GEN-1 使用了超过 500,000 小时的数据，而 Physical Intelligence、Figure 和 Tesla 均未公开原始数据。
 - 同一模型家族内的许可证在非商用与 Apache-2.0 之间各不相同，因此需逐一核查每个检查点的许可证。
 - 开放模型之间的比较越来越多地使用相同的竞技场（RoboArena、RoboChallenge），而不再仅依赖已接近饱和的 LIBERO。
+
+**更新：2026 年 10 月至 12 月**
+
+- **[LeRobot v0.7.0](https://huggingface.co/blog/lerobot/lerobot-release-v070)**（2026 年 11 月）新增了四个世界动作模型和四个 VLA。其评估工具现在会报告 95% Wilson 区间。NVIDIA 已同意收购 Hugging Face，预计于 2027 年上半年完成交割。
+- **[MolmoAct 2](https://arxiv.org/abs/2605.02881)**（Ai2，2026 年 5 月）：公开全部代码、权重以及一个 720 小时的双臂数据集。
+- **[Xiaomi-Robotics-0](https://arxiv.org/abs/2602.12684)**（2026 年 2 月）：4.7B 参数，采用异步执行。
+- **[LingBot-VLA 2.0](https://technology.robbyant.com/lingbot-vla-v2)**（2026 年 7 月）：6B 参数，基于 50,000 小时机器人数据和 10,000 小时第一人称数据训练。
+- **[Qwen-RobotManip](https://arxiv.org/abs/2606.17846)**（2026 年 6 月）：约 38,100 小时数据，全部取自开放数据集与人类视频。
+- **[Optimist](https://maxsobolmark.com/optimist/)**（2026 年 12 月）：一个 14B 开放模型，先想象视频，再解码动作。
+- **[PEAR](https://arxiv.org/abs/2611.18562)**（2026 年 11 月）：通过仿真中的强化学习，将一个开放的 27B 视觉语言模型变成可直接控制机器人的控制器，在真实双臂机器人上的成功率为 60%。
+- **尚未开放：** 12 月 29 日时，GR00T 2 项目页面仍承诺代码将“在 12 月”发布，而在 Hugging Face 上未找到任何检查点。
+
+**来源：** [SmolVLA](https://arxiv.org/abs/2506.01844) · [X-VLA](https://arxiv.org/abs/2510.10274) · [RDT2](https://arxiv.org/abs/2602.03310) · [Galaxea dataset and G0](https://arxiv.org/abs/2509.00576) · [LingBot-VLA](https://arxiv.org/abs/2601.18692) · [MolmoAct (Ai2)](https://allenai.org/blog/molmoact) · [GR00T N1.7 model card](https://huggingface.co/nvidia/GR00T-N1.7-3B) · [LeRobot v0.6.0](https://huggingface.co/blog/lerobot-release-v060) · [GEN-1 (Generalist AI)](https://generalistai.com/blog/gen-1)
 
 ## 关键系统/方法/论文
 
@@ -149,10 +162,12 @@ LeRobot v0.6.0（2026 年 7 月）新增了：
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -164,6 +179,7 @@ LeRobot v0.6.0（2026 年 7 月）新增了：
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -204,10 +220,12 @@ LeRobot v0.6.0（2026 年 7 月）新增了：
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

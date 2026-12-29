@@ -1,8 +1,8 @@
 # Point Clouds Voxels Meshes
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Point Clouds Voxels Meshes must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Point Clouds Voxels Meshes must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Overview](00_overview.md), [SfM SLAM and Visual Odometry](02_sfm_slam_and_visual_odometry.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,67 @@ Spatial representations encode different invariants. Point clouds preserve measu
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For point clouds voxels meshes, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### What each format costs
+
+- **Point cloud.** A 640 × 480 depth frame is 307,200 points, or 3.7 MB as three 32-bit floats per point and about 110 MB/s at 30 Hz. A 64-beam LiDAR with 1,024 columns at 10 Hz produces 655,360 points/s.
+- **Dense voxels.** A 10 × 10 × 3 m room is 2.4 million voxels at 5 cm and 300 million at 1 cm. At 8 bytes per voxel (distance and weight) that is 19 MB and 2.4 GB.
+- **Mesh.** A closed triangle mesh has about two faces per vertex, so 100,000 vertices need roughly 3.6 MB for positions and indices. Storage is small; changing the topology when the scene changes is the expensive part.
+
+### Spatial index: KD-tree, voxel hash or octree
+
+| Structure | Lookup | Good at | Weak at |
+|---|---|---|---|
+| KD-tree | Logarithmic, exact nearest neighbor | Registration and normals on uneven density | Rebuilding as points stream in |
+| Voxel hash | Constant on average | Streaming fusion, GPU blocks, large scenes | One fixed resolution; collisions and block overhead |
+| Octree (OctoMap) | Proportional to tree depth | Large free regions, multi-resolution queries, explicit free space | Slower insertion, poor GPU fit |
+
+Published numbers show the trade. OctoMap stores a 44 × 18 × 3 m corridor at 5 cm in 42 MB against 79 MB for a dense grid, and a 292 × 167 × 28 m campus at 20 cm in 130 MB against 649 MB. With a 16-level tree, 1 cm voxels span 655 m. The ikd-Tree used by FAST-LIO2 inserts, deletes and rebalances incrementally, and used 4% of the running time of a static KD-tree in its authors' tests. Hashing in the style of Nießner et al. allocates blocks only near observed surfaces; nvblox uses 8 × 8 × 8 voxel blocks on the GPU.
+
+### Normals
+
+Take the 10–30 nearest neighbors of a point, or those within a radius, and compute their covariance. The eigenvector with the smallest eigenvalue is the normal, and the ratio of that eigenvalue to the sum of all three measures local curvature. The sign is arbitrary, so flip each normal toward the sensor. A small radius amplifies depth noise, while a large one rounds the edges a gripper needs. Remove flying pixels at depth discontinuities first, since they create false slanted surfaces between foreground and background.
+
+### Registration
+
+ICP alternates between matching points and solving for the transform $`T`$. Point-to-plane ICP minimizes the error along the target normal $`n_i`$:
+
+```math
+E_{\text{plane}}(T)=\sum_i \left(n_i^\top (T p_i - q_i)\right)^2
+```
+
+Generalized ICP (RSS 2009) gives both sides a local covariance $`C_i`$, which makes it a plane-to-plane method:
+
+```math
+E_{\text{GICP}}(T)=\sum_i d_i^\top \left(C_i^{q}+R\,C_i^{p}R^\top\right)^{-1} d_i,\qquad d_i=q_i-T p_i
+```
+
+- **Point-to-point** needs no normals. KISS-ICP adds a motion model, an adaptive match threshold and a robust kernel, and reports 0.50% translational drift on KITTI sequences 00–10. It runs at about 38 Hz with motion compensation and uses one parameter set across sensors.
+- **Point-to-plane and GICP** converge in fewer iterations on structured scenes. The small_gicp library is a good parallel implementation.
+- **Global registration** is required when the initial guess is poor. Match FPFH or learned descriptors, solve robustly, then refine with ICP. TEASER++ tolerates more than 99% outlier correspondences and runs in milliseconds.
+- **Degeneracy** is the main failure. In a tunnel or along a flat wall, one direction of $`T`$ is unconstrained and ICP slides without a large residual. Check the smallest eigenvalues of the normal matrix and let the IMU or wheel odometry hold that direction.
+
+### Learned backbones
+
+PointNet++ (2017) samples centers, groups neighbors in balls and applies a shared MLP with max pooling. Sparse convolution networks such as MinkowskiNet convolve only over occupied voxels. Point Transformer V3 (CVPR 2024) replaces neighbor search with space-filling-curve ordering, so attention covers 1,024 points per patch.
+
+| Backbone | ScanNet validation mIoU | nuScenes inference time | Memory |
+|---|---|---|---|
+| MinkUNet | 72.2 | 48 ms | 1.7 GB |
+| Point Transformer V2 | 75.4 | 146 ms | 12.3 GB |
+| Point Transformer V3 | 77.5 | 44 ms | 1.2 GB |
+
+These are the PTv3 authors' measurements. LitePT (CVPR 2026) reports matching or better accuracy on a range of tasks with 3.6 times fewer parameters and twice the speed.
+
+Segmentation rankings do not transfer to policy learning. In 3D Diffusion Policy's encoder ablation, a small MLP with max pooling averaged 78.3% success, while PointNet++, PointNeXt and Point Transformer trained from scratch stayed below 3%. The authors traced most of PointNet's own deficit to its T-Net and batch normalization layers.
+
+### Meshing
+
+- **Marching cubes** looks at the signs at the eight corners of each cell (256 cases, 15 up to symmetry) and interpolates the zero crossing. It needs a signed field and cannot represent structure thinner than about two voxels.
+- **Poisson reconstruction** solves for an indicator function whose gradient matches the oriented normals. It resists noise and produces closed surfaces, so trim regions with low sample density or the robot will plan around invented geometry.
+
+**Defaults:** voxel-hashed TSDF with marching cubes online; screened Poisson for clean offline object scans; voxel downsampling before any registration. Glass, polished metal and thin cables fail in every format because the depth sensor never measured them; see [depth, stereo and RGB-D](../02_robot_perception_foundations/03_depth_stereo_rgbd.md).
 
 ## Core Technical Ideas
 
@@ -164,7 +224,7 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -197,9 +257,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Generalized-ICP, RSS 2009](https://www.roboticsproceedings.org/rss05/p21.html)
+- [KISS-ICP: In Defense of Point-to-Point ICP, RA-L 2023](https://arxiv.org/abs/2209.15397)
+- [TEASER: Fast and Certifiable Point Cloud Registration, IEEE T-RO 2020](https://arxiv.org/abs/2001.07715)
+- [Real-time 3D Reconstruction at Scale using Voxel Hashing, ACM TOG 2013](https://niessnerlab.org/projects/niessner2013hashing.html)
+- [ikd-Tree: An Incremental K-D Tree for Robotic Applications, arXiv 2021](https://arxiv.org/abs/2102.10808)
+- [Point Transformer V3, CVPR 2024](https://arxiv.org/abs/2312.10035)
+- [LitePT: Lighter Yet Stronger Point Transformer, CVPR 2026](https://arxiv.org/abs/2512.13689)
+- [Poisson Surface Reconstruction, SGP 2006](https://hhoppe.com/proj/poissonrecon/)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

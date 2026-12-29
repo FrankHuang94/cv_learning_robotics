@@ -1,8 +1,8 @@
 # Generalist vs Specialist
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Generalist vs Specialist must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Generalist vs Specialist must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Levels of Generalization](08_levels_of_generalization.md), [Diffusion Policy and Action Generation](06_diffusion_policy_and_action_generation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -191,8 +191,8 @@ Evidence from 2025–2026 sharpens rather than settles the debate.
 
 **For the generalist side**
 
-- TRI's careful study of large behavior models (July 2025) found that fine-tuned multitask policies beat single-task specialists. They were also more robust to distribution shift and needed much less task data.
-- Physical Intelligence reports that one π0.7 model matches its own RL-fine-tuned π\*0.6 task specialists (April 2026, company report).
+- TRI's careful study of large behavior models (July 2025) found that fine-tuned multitask policies beat single-task specialists in aggregate, although many individual task comparisons were not statistically significant. They were also more robust to distribution shift and needed much less task data.
+- Physical Intelligence reports that one π0.7 model matches its own RL-fine-tuned π\*0.6 task specialists (April 2026, arXiv 2604.15483, authors' own evaluation).
 
 **For the specialist side**
 
@@ -201,6 +201,14 @@ Evidence from 2025–2026 sharpens rather than settles the debate.
 - Gemini Robotics 2's reported pickup success rates show how far broad generality remains from industrial reliability (company figures): 68.4% from tables, 45.7% from floors and 76.3% from shelves.
 
 The practical synthesis is "generalist initialization, specialist certification": shared pretraining for breadth, plus per-deployment data, RL and validation for reliability.
+
+**Update: October to December 2026**
+
+- **A third contender appeared: general multimodal models without robot training.** In [PhAIL](https://arxiv.org/abs/2612.16633), a set of 3,800 physical trials, zero-shot GPT-6.2 Astra completed 81.1% of tasks, world and video action models 61-68%, standard VLAs 37-52% and human teleoperators 95.6%.
+- **Speed reverses the ranking.** On the [live board](https://phail.ai/) of December 27 the leading language model finished 0.60 tasks per minute, against 2.92 for the best learned policy.
+- **Nobody has solved multi-step work.** Every autonomous system in PhAIL stays at or below 37% on multi-step tasks.
+
+**Sources:** [TRI large behavior model study](https://arxiv.org/abs/2507.05331) · [π0.7](https://arxiv.org/abs/2604.15483) · [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Gemini Robotics 2 (DeepMind)](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/)
 
 ## Key Systems / Methods / Papers
 
@@ -212,10 +220,12 @@ The practical synthesis is "generalist initialization, specialist certification"
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -227,6 +237,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -267,10 +278,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 必读论文
 
-> **英文原文：** [Must Read Papers](../../robotics-cv-knowledge-base/11_datasets_papers_labs/01_must_read_papers.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。评估必读论文，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Must Read Papers](../../robotics-cv-knowledge-base/11_datasets_papers_labs/01_must_read_papers.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。  
 > **相关章节：** [必知数据集](00_must_know_datasets.md)、[主要实验室与公司](02_major_labs_and_companies.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,84 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就必读论文而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+先读与你的项目匹配的主题，然后从其他每个主题各读一篇。各节从基础排到 2025 年初，之后的工作列在本笔记的更新部分。
+
+### 几何、标定与伺服
+
+- [A flexible new technique for camera calibration](https://doi.org/10.1109/34.888718)（Zhang，2000）。平面靶标方法，几乎是你将用到的所有标定工具的基础。
+- [A tutorial on visual servo control](https://doi.org/10.1109/70.538972)（Hutchinson、Hager、Corke，1996）。定义了基于图像和基于位置的视觉伺服，并说明各自何时稳定。
+- [KinectFusion](https://doi.org/10.1109/ISMAR.2011.6092378)（2011）。把深度实时稠密融合为有符号距离体；深度建图的范本。
+
+### SLAM 与状态估计
+
+- [Past, Present, and Future of SLAM](https://arxiv.org/abs/1606.05830)（Cadena 等，2016）。对该领域以及因子图观点最好的单篇综览。
+- [ORB-SLAM](https://arxiv.org/abs/1502.00956)（2015）。展示跟踪、建图和回环如何在一个系统中配合。ORB-SLAM3 将其扩展到惯性和多地图。
+- [LOAM](https://doi.org/10.15607/RSS.2014.X.007)（2014）。把 LiDAR 里程计拆分为快速粗略和慢速精细两步，这一思想沿用至今。
+- [VINS-Mono](https://arxiv.org/abs/1708.03852)（2017）。易读的紧耦合相机-IMU 估计器，并解释了初始化。
+- [DROID-SLAM](https://arxiv.org/abs/2108.10869)（2021）。在可微光束法平差中使用学习到的匹配；学习方法由此在困难序列上超过手工特征。
+
+### 三维表示与物体位姿
+
+- [PointNet](https://arxiv.org/abs/1612.00593)（2016）。直接在无序点上学习。
+- [NeRF](https://arxiv.org/abs/2003.08934)（2020）与 [3D Gaussian Splatting](https://arxiv.org/abs/2308.04079)（2023）。应成对阅读：先是隐式场，然后是可实时渲染的显式场。
+- [DUSt3R](https://arxiv.org/abs/2312.14132)（2023）。用一个输出点图的网络取代标定、匹配、三角化的链条。
+- [FoundationPose](https://arxiv.org/abs/2312.08344)（2023）。对训练中从未见过的物体进行 6D 位姿估计与跟踪。
+
+### 抓取与操作感知
+
+- [Robotic Grasping of Novel Objects using Vision](https://doi.org/10.1177/0278364907087172)（Saxena 等，2008）。无需物体模型即可预测抓取点；学习式抓取的起点。
+- [Dex-Net 2.0](https://arxiv.org/abs/1703.09312)（2017）。解析抓取质量加合成深度图，并迁移到真实机器人。
+- [Contact-GraspNet](https://arxiv.org/abs/2103.14127)（2021）。杂乱场景中的六自由度抓取，以观测到的接触点为锚。
+- [Transporter Networks](https://arxiv.org/abs/2010.14406)（2020）。展示恰当的空间对称性能节省多少数据。
+
+### 策略学习
+
+- [DAgger](https://arxiv.org/abs/1011.0686)（2010）。解释模仿学习中的误差累积及其经典解法。人在回路的纠正至今仍沿用它。
+- [End-to-End Training of Deep Visuomotor Policies](https://arxiv.org/abs/1504.00702)（2015）。首次在真实机械臂上令人信服地实现从像素到力矩的学习。
+- [QT-Opt](https://arxiv.org/abs/1806.10293)（2018）。用于抓取的大规模离策略强化学习，重试行为由闭环控制自然产生。
+- [What Matters in Learning from Offline Human Demonstrations](https://arxiv.org/abs/2108.03298)（robomimic，2021）。对设计选择的细致研究；如何做消融的范例。
+- [Diffusion Policy](https://arxiv.org/abs/2303.04137)（2023）。能处理多模态示范，并使动作序列成为标准做法。
+- [ALOHA and ACT](https://arxiv.org/abs/2304.13705)（2023）。动作分块加低成本双臂硬件。
+- [Universal Manipulation Interface](https://arxiv.org/abs/2402.10329)（2024）。用手持夹爪采集机器人可用的数据，无需机器人。
+
+### 仿真、迁移与行走
+
+- [Domain Randomization](https://arxiv.org/abs/1703.06907)（Tobin 等，2017）。不断变化渲染，直到现实看起来只是又一个样本。
+- [Learning Dexterous In-Hand Manipulation](https://arxiv.org/abs/1808.00177)（OpenAI，2018）。随机化物理参数加记忆，把策略迁移到真实的 Shadow 灵巧手。
+- [Learning to Walk in Minutes](https://arxiv.org/abs/2109.11978)（2021）。大规模并行 GPU 仿真，如今是足式控制的标准配方。
+- [Learning robust perceptive locomotion in the wild](https://arxiv.org/abs/2201.08117)（2022）。如何在利用视觉的同时承受视觉失效。
+
+### 预训练视觉与语言
+
+- [CLIP](https://arxiv.org/abs/2103.00020)（2021）、[DINOv2](https://arxiv.org/abs/2304.07193)（2023）和 [Segment Anything](https://arxiv.org/abs/2304.02643)（2023）。大多数开放词汇机器人感知背后的三个编码器与工具。
+- [SayCan](https://arxiv.org/abs/2204.01691)（2022）。把语言模型的提议与机器人的能力结合起来。
+- [ConceptGraphs](https://arxiv.org/abs/2309.16650)（2023）。构建可供规划器查询的开放词汇 3D 场景图。
+
+### 视觉-语言-动作模型
+
+- [RT-1](https://arxiv.org/abs/2212.06817)（2022）与 [RT-2](https://arxiv.org/abs/2307.15818)（2023）。先是机器人数据的规模，然后是从网络数据迁移。
+- [Open X-Embodiment](https://arxiv.org/abs/2310.08864)（2023）。汇集多种机器人数据有益的证据。
+- [OpenVLA](https://arxiv.org/abs/2406.09246)（2024）。开放基线；请读它关于数据和量化的消融。
+- [π0](https://arxiv.org/abs/2410.24164)（2024）与 [π0.5](https://arxiv.org/abs/2504.16054)（2025）。先是流匹配动作，然后是对新家庭的泛化。
+
+### 世界模型
+
+- [World Models](https://arxiv.org/abs/1803.10122)（Ha 与 Schmidhuber，2018）与 [DreamerV3](https://arxiv.org/abs/2301.04104)（2023）。在潜在模型内部学习行为。
+- [UniPi](https://arxiv.org/abs/2302.00111)（2023）。把视频生成器当作规划器，是今天世界动作模型的早期形式。
+
+### 衡量进展
+
+- [Robot Learning as an Empirical Science](https://arxiv.org/abs/2409.09491)（2024）。如何诚实地报告试验。请在第一次实验之前阅读。
+- [SIMPLER](https://arxiv.org/abs/2405.05941)（2024）。仿真何时能够为真实策略排序。
+- [Data Scaling Laws in Imitation Learning](https://arxiv.org/abs/2410.18647)（2024）。环境和物体的数量比每个场景的示范数量更重要。
+
+### 如何阅读
+
+对每篇论文记下四项事实：观测与动作空间、真实试验次数、留出了什么，以及最强的基线。对 VLA 一节，一个有用的练习是就 RT-1、OpenVLA 和 π0 比较这四项事实。各自报告的成功率不可比，弄清原因比成功率本身更有教益。
+
+若需要有顺序的计划，见[博士生阅读路线](../12_meta/01_reading_path_for_phd_student.md)。
 
 ## 核心技术思想
 
@@ -87,7 +164,7 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-2025 年中至 2026 年 10 月新增的必读文献，按主题分组。
+2025 年中以来新增的必读文献，按主题分组。
 
 **策略与 VLA**
 
@@ -96,6 +173,7 @@
 - **SmolVLA**（arXiv 2506.01844）。
 - **X-VLA**（arXiv 2510.10274，ICLR 2026）。
 - **RDT2**（arXiv 2602.03310，ICML 2026）。
+- **π0.7: a Steerable Generalist Robotic Foundation Model with Emergent Capabilities**（arXiv 2604.15483）。
 - **MEM：多尺度具身记忆（multi-scale embodied memory）**（arXiv 2603.03596）。
 
 **世界模型**
@@ -118,7 +196,7 @@
 
 **获奖论文**
 
-- **OmniRetarget**（据报道获 ICRA 2026 最佳会议论文奖）。
+- **OmniRetarget**（arXiv 2509.26633；ICRA 2026 最佳会议论文奖，与 SymSkill 共同获奖）。
 - **"Do You Know Where Your Camera Is? View-Invariant Policy Learning with Camera Conditioning"**（ICRA 2026 机器人学习最佳论文奖）。
 - **D4RT**（CVPR 2026 最佳论文）：前馈式 4D 重建。
 
@@ -135,11 +213,24 @@
 - **SAM 3: Segment Anything with Concepts**（ICLR 2026）。
 - **EgoDex**（ICLR 2026）。
 
+**2026 年 12 月新增**
+
+- **[What Are We Actually Benchmarking in Robot Manipulation?](https://arxiv.org/abs/2606.04233)**（CoRL 2026 口头报告）：在相信任何仿真分数之前，请先读这一篇。
+- **[LIBERO-PRO](https://arxiv.org/abs/2510.03827)** 与 **[LIBERO-Plus](https://arxiv.org/abs/2510.13626)：** 高分如何在微小改动下崩塌。
+- **[PhAIL](https://arxiv.org/abs/2612.16633)：** 一套在真实机器人上比较策略、语言模型与人的统计设计。
+- **[WAM Beats VLA on Most Tasks in a Controlled Comparison](https://arxiv.org/abs/2612.41454)：** 迄今对这两类模型最干净的检验。
+- **[An Unexpected Robot Policy](https://arxiv.org/abs/2609.24170)：** 将通用语言模型用作操作策略。
+- **[SuperMimic](https://arxiv.org/abs/2610.28480)**（CoRL 2026 最佳论文）：通过可微世界模型学习人形机器人控制。
+- **[RoboTTT](https://arxiv.org/abs/2607.15275)**（CoRL 2026 最佳学生论文）：把上下文长度作为一个扩展维度。
+- **[Executable but Not Composable](https://arxiv.org/abs/2612.30380)：** VLA 为何无法重新组合技能。
+
+**来源：** [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [π0.7](https://arxiv.org/abs/2604.15483) · [TRI large behavior model study](https://arxiv.org/abs/2507.05331) · [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [DreamZero](https://arxiv.org/abs/2602.15922) · [Ctrl-World](https://arxiv.org/abs/2510.10125) · [SimpleVLA-RL](https://arxiv.org/abs/2509.09674) · [RoboArena](https://arxiv.org/abs/2506.18123) · [Do You Know Where Your Camera Is?](https://arxiv.org/abs/2510.02268) · [D4RT](https://arxiv.org/abs/2512.08924)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| Papers with Code | 2018 | 索引 | 关联方法、代码与基准 |
+| Papers with Code | 2018 | 索引 | 关联方法、代码与基准；2025 年 7 月关停，2026 年 5 月在 paperswithcode.co 重新上线 |
 | Hugging Face LeRobot | 2024 | 开放生态 | 统一数据集、策略与硬件接口 |
 | Open X-Embodiment | 2023 | 社区数据集 | 协调跨机构的机器人数据 |
 | ROS 2 | 2017 | 中间件 | 面向生产的通信与工具链 |
@@ -185,9 +276,13 @@
 
 ## 延伸阅读
 
+- [Past, Present, and Future of Simultaneous Localization And Mapping, T-RO 2016](https://arxiv.org/abs/1606.05830)
+- [Diffusion Policy: Visuomotor Policy Learning via Action Diffusion, RSS 2023](https://arxiv.org/abs/2303.04137)
+- [OpenVLA: An Open-Source Vision-Language-Action Model, 2024](https://arxiv.org/abs/2406.09246)
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, 2024](https://arxiv.org/abs/2409.09491)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

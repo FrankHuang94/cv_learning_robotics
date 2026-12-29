@@ -1,9 +1,9 @@
 # 传感器套件
 
-> **英文原文：** [Sensor Suites](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/04_sensor_suites.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估传感器套件，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Sensor Suites](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/04_sensor_suites.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估“传感器套件”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [移动机器人与导航栈](03_mobile_robots_and_navigation_stacks.md)、[算力、延迟与部署](05_compute_latency_and_deployment.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,61 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 融合应当感知各模态的可靠性，而不是简单拼接。RGB 提供纹理与语义；深度或 LiDAR 补充距离信息；触觉与力觉揭示局部接触；本体感觉提供运动学上下文；IMU 稳定运动估计。标定、时间戳误差、不一致的采样率以及模态缺失，其影响可能超过网络架构本身。因此，采用模态丢弃（modality dropout）进行训练并显式建模不确定性至关重要。
+
+## 专题内容
+
+### 选择相机
+
+**快门。** 全局快门同时曝光所有行。卷帘快门按顺序读出各行，因此以 $`\omega`$ 旋转时，在读出时间 $`t_r`$ 内图像会产生约 $`f\,\omega\,t_r`$ 像素的剪切。取 $`f = 600`$ 像素、1 rad/s 和 30 ms，剪切为 18 像素。腕部、头部和车辆应使用全局快门。卷帘快门用于静止的场景相机可以接受，同等价格下低光画质通常更好。
+
+**视场与分辨率**通过以像素为单位的焦距相互制约：$`f = W / (2\tan(\mathrm{HFOV}/2))`$。距离 $`Z`$ 处尺寸为 $`s`$ 的物体占 $`f s / Z`$ 像素。用 640 像素、87 度的相机观察 0.5 m 处 5 mm 的螺钉头，只占 3.4 像素，不足以可靠检测。许多策略把图像降采样到 224 像素，情况还会差三倍。在购买更高像素之前，先把相机移近或裁剪图像。
+
+**基线。** 立体深度噪声为 $`\sigma_Z = Z^2 \sigma_d / (fB)`$。基线加倍使噪声减半，最近工作距离大约加倍。腕部相机需要短基线，导航需要长基线。
+
+**曝光、同步与传输。** 训练策略时应固定曝光和白平衡。对共同参与同一估计的所有相机采用硬件触发。USB 适合台架使用，GMSL 适合线缆较长的移动机器人。
+
+### 布置方式
+
+- **外部固定。** 背景稳定，只需一次标定。手臂会遮挡场景。DROID 在机械臂两侧使用两台可调的 ZED 2 相机，腕部再加一台 ZED Mini。
+- **腕部。** 近距离观察接触，深度误差小，运动剧烈。应偏置安装，使两个指尖及其下方的物体都可见。
+- **俯视。** 最适合料箱和托盘。
+- **头部立体相机。** 类似人的视角，与遥操作头显和第一人称视频一致。
+- **ALOHA 布局。** 两个腕部相机、一个前方、一个上方，均为 480 × 640 的普通网络摄像头。它仍是双臂学习的常见起点。
+
+### 传感器比较
+
+厂商数据，核对日期 2026-12-29：
+
+| 传感器 | 主要规格 | 适合 | 弱点 |
+|---|---|---|---|
+| RealSense D405（立体） | 7 到 50 cm，87 × 58 度，全局快门，最高 90 fps，60 g | 腕部、近距离抓取 | 无投影器：需要纹理 |
+| RealSense D435（主动立体） | 50 mm 基线，2 m 处误差低于 2% | 一般室内使用 | 超过 2 到 3 m 噪声明显 |
+| RealSense D455（主动立体） | 95 mm 基线，0.6 到 6 m，4 m 处误差低于 2%，带 IMU | 移动底盘 | 近处为盲区 |
+| ZED X（被动立体） | 120 mm 基线，2 × 1920 × 1200 @ 60 fps，全局快门，GMSL2，IP67 | 户外、车辆、人形机器人头部 | 深度由主机 GPU 计算 |
+| Orbbec Femto Bolt（飞行时间） | 0.25 到 5.46 m，最大 120 度，误差低于 11 mm + 0.1% | 室内场景、空白墙面 | 阳光、角落多径 |
+| Livox Mid-360（LiDAR） | 360 × 59 度，10% 反射率下 40 m，265 g | 建图、足式机器人 | 稀疏、非重复扫描 |
+| Ouster OS1, Rev8（LiDAR） | 10% 反射率下 90 m，垂直 45 度，最多 128 线 | 户外车辆 | 成本、体积 |
+| GelSight Mini（光学触觉） | 8 MP 相机，25 fps | 纹理、滑移、精细几何 | 慢，凝胶会磨损 |
+| ATI Mini45（六轴力/力矩） | 侧向 ±580 N，±20 Nm，92 g | 插接、打磨 | 漂移、过载 |
+| Bosch BMI088（IMU） | 陀螺噪声 0.014 deg/s/√Hz，零偏 ±1 deg/s | 无人机、足式机器人 | 必须估计零偏 |
+
+### 每种模态测量什么
+
+- **主动立体**投射红外纹理，因此在空白墙面上也能工作。图案在阳光下变弱，在黑色或反光表面上消失。
+- **飞行时间**测量相位或到达时间。其噪声随距离增长比立体慢。光线经两次反射会使角落变形。
+- **结构光**（工业 3D 相机）在静止零件上可达亚毫米精度，但要求场景静止。
+- **玻璃和透明塑料**使上述三者全部失效。学习式立体匹配或深度补全有所帮助，参见[深度、立体视觉与 RGB-D](../02_robot_perception_foundations/03_depth_stereo_rgbd.md)。
+- **触觉。** 基于相机的凝胶传感器给出接触区域图像，适合使用预训练视觉网络。Meta 的 Digit 360 研究型指尖报告的空间特征细至 7 µm，法向力分辨率接近 1 mN。AnySkin 等磁性皮肤轻薄且可更换，但空间细节低得多。
+- **力/力矩。** 把传感器装在手腕与工具之间，随手臂旋转扣除工具的重力载荷，并经常重新调零。
+- **IMU。** 对白噪声 $`N`$ 的陀螺积分时间 $`t`$，角度误差为 $`N\sqrt{t}`$：BMI088 一分钟后为 0.11 度。同样一分钟内，未校正的 1 deg/s 零偏造成 60 度误差。零偏估计远比噪声重要。
+
+### 已有定论与仍有争议
+
+已有定论：腕部相机对操作策略有帮助，IMU 对任何运动相机都有帮助。仍有争议：策略究竟是否需要深度输入。若干表现强的 VLA 仅使用 RGB，因为深度传感器在反光和透明物体上失效，而预训练编码器期望 RGB 输入。在避障和小数据集场景下，显式深度仍然占优。
+
+### 入门配置
+
+一台用于场景的全局快门立体相机，每个腕部一台近距离相机，关节编码器；若任务包含插接，再加腕部力/力矩传感器。底盘会移动时加 LiDAR，当观察到的失败是滑移或配合问题时加触觉。
 
 ## 核心技术思想
 
@@ -141,9 +196,15 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 延伸阅读
 
+- [RealSense: tuning depth cameras for best performance](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance)
+- [Stereolabs: how stereo depth works and its limits](https://docs.stereolabs.com/docs/development/zed-sdk/modules/depth-sensing)
+- [GelSight: High-Resolution Robot Tactile Sensors for Estimating Geometry and Force, Sensors 2017](https://doi.org/10.3390/s17122762)
+- [Digitizing Touch with an Artificial Multimodal Fingertip (Digit 360), 2024](https://arxiv.org/abs/2411.02479)
+- [AnySkin: Plug-and-play Skin Sensing for Robotic Touch, 2024](https://arxiv.org/abs/2409.08276)
+- [Livox Mid-360 specifications](https://www.livoxtech.com/mid-360/specs)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

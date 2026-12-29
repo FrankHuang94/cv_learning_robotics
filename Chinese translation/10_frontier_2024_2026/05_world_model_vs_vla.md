@@ -1,9 +1,9 @@
 # 世界模型与 VLA 之争
 
-> **英文原文：** [World Model vs VLA](../../robotics-cv-knowledge-base/10_frontier_2024_2026/05_world_model_vs_vla.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 前沿
-> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估世界模型与 VLA 之争，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [World Model vs VLA](../../robotics-cv-knowledge-base/10_frontier_2024_2026/05_world_model_vs_vla.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 前沿  
+> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估“世界模型与 VLA 之争”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [空间智能](04_spatial_intelligence.md)、[机器人视觉开放问题](06_robotics_cv_open_problems.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -24,7 +24,7 @@ VLA 通常提供更低的控制延迟，因为它在一次策略前向中即输�
 
 VLA 并不只是加装了动作头的 VLM：训练必须把观测与时间上连贯的动作对齐，编码机器人状态，表征具身形态，并在闭环分布偏移下保持稳定。离散动作词元能够自然地融入自回归骨干网络，但会对控制量进行量化；连续动作头保留了精度；扩散头与流匹配头能够表示多模态轨迹，但需要付出额外的推理开销。动作分块（action chunking）摊薄了延迟，却降低了反应性。
 
-世界模型学习 p(z_{t+1}|z_t,a_t) 或更长时域的预测分布。像素级预测保留了外观信息，但会把模型容量消耗在无关细节上；隐空间预测可以聚焦于可控状态，却有丢失与接触相关几何信息的风险。被动视频预训练能够习得动力学先验，但缺乏干预语义；而动作条件化的机器人数据则能够辨识因果性的状态转移。规划可以优化想象出的轨迹、检索技能，或利用合成推演来训练策略，但模型被策略钻空子（model exploitation）与误差累积的问题依然严重。
+世界模型学习 $`p(z_{t+1}\mid z_t,a_t)`$ 或更长时域的预测分布。像素级预测保留了外观信息，但会把模型容量消耗在无关细节上；隐空间预测可以聚焦于可控状态，却有丢失与接触相关几何信息的风险。被动视频预训练能够习得动力学先验，但缺乏干预语义；而动作条件化的机器人数据则能够辨识因果性的状态转移。规划可以优化想象出的轨迹、检索技能，或利用合成推演来训练策略，但模型被策略钻空子（model exploitation）与误差累积的问题依然严重。
 
 ## 核心技术思想
 
@@ -100,22 +100,32 @@ VLA 并不只是加装了动作头的 VLM：训练必须把观测与时间上连
 
 **对于“世界模型还是 VLA”这一问题，2026 年的答案日益趋向“二者合于同一网络”。**
 
-世界-动作模型（world action model）联合预测未来观测与动作。示例包括：
+世界动作模型联合预测未来观测与动作。示例包括：
 
-- NVIDIA 的 DreamZero，即 GR00T N2 预览版的基础；
+- NVIDIA 的 DreamZero，即 GR00T 2 的前身；
 - Cosmos 3；
-- 1X 的“视频 + 逆动力学”世界模型；
 - Unitree 的 UnifoLM-WMA-0。
 
-在这些系统中，动作学习在一定程度上转化为基于想象未来的逆动力学问题。
+1X 于 2026 年 1 月推出的世界模型是两阶段的同类方案：先由一个 14B 视频模型想象推演过程，再由单独训练的逆动力学模型还原出动作。
 
-**潜在预测式方案保留了二者的分离。** V-JEPA 2-AC、RoboJEPA 与 AMI Labs 在表征空间而非像素空间中进行规划，并保留独立的规划器。
+在所有这些系统中，动作学习在一定程度上转化为基于想象未来的逆动力学问题。
 
-**可问责性。** 上文所论证的区分——架构上的可问责性——依然适用。联合模型应报告：
+**潜在预测式方案保留了二者的分离。** V-JEPA 2-AC 与 RoboJEPA 在表征空间而非像素空间中进行规划，并保留独立的规划器。AMI Labs 称其正朝同一方向构建系统。
+
+**可问责性。** 上文所论证的区分（架构上的可问责性）依然适用。联合模型应报告：
 
 - 其能力中有多少来自视频先验、多少来自动作数据；
 - 控制频率（DreamZero 报告的闭环频率为 7 Hz）；
 - 在执行前是否将想象的推演与现实进行核对。
+
+**更新：2026 年 10 月至 12 月**
+
+- **首个受控对比支持世界动作模型，但有前提。** 在骨干网络、动作专家和数据均匹配的条件下，世界动作模型[在 114 个仿真任务中赢得 62 个，另有 20 个打平](https://arxiv.org/abs/2612.41454)。它在 LIBERO 上领先 1.05 个百分点，在加入扰动的 LIBERO-Pro 上领先 9.08 个百分点。在真实任务中，两者得分为 78% 对 72%。
+- **这一优势依赖视频监督。** 同一模型在训练时去掉视频监督后，在全部六种设置中都不如 VLA。
+- **耦合方式比特征内容更重要。** [九个视频特征可读出程度相当的变体](https://arxiv.org/abs/2612.21654)在分布外的表现差异很大，而最好的一个在分布外也只达到约 14%。
+- **新的第三种选择。** 直接控制机器人的通用多模态模型如今在简单任务上具有竞争力，但随着接触要求提高会失败。
+
+**来源：** [DreamZero](https://arxiv.org/abs/2602.15922) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [1X world model](https://www.1x.tech/discover/world-model-self-learning) · [UnifoLM-WMA-0 (Unitree)](https://raw.githubusercontent.com/unitreerobotics/unifolm-world-model-action/main/README.md) · [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [RoboJEPA](https://arxiv.org/abs/2610.10515) · [AMI Labs](https://amilabs.xyz/)
 
 ## 关键系统/方法/论文
 
@@ -126,11 +136,12 @@ VLA 并不只是加装了动作头的 VLM：训练必须把观测与时间上连
 | Gemini Robotics | 2025 | VLA | 将多模态模型扩展到灵巧的物理动作 |
 | Helix | 2025 | 人形机器人 VLA | 展示了异步的语义推理与 200 Hz 控制 |
 | pi0.5 | 2025 | VLA | 借助异构联合训练面向未见家庭环境的泛化 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
 | V-JEPA 2 | 2025 | 隐空间世界模型 | 支持动作条件规划的自监督视频模型 |
 | Helix 02 | 2026 | 人形机器人 VLA | 在 200 Hz 策略之下新增 1 kHz 的学习型全身控制器 |
 | Cosmos 3 | 2026 | 世界基础模型 | 统一物理推理、视频生成与动作生成的开放模型 |
+| GR00T 2 | 2026 | 世界动作模型 | 在夹爪、灵巧手与人形机器人上联合预测未来视频与动作 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -183,10 +194,12 @@ VLA 并不只是加装了动作头的 VLM：训练必须把观测与时间上连
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Overview
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** This topic establishes what belongs in a robotics-first vision agenda and prevents passive-image benchmark logic from substituting for embodied evidence.  
 > **Related Sections:** [What Counts as Robotics CV](01_what_counts_as_robotics_cv.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,60 @@ Robotics CV is best understood as estimation for intervention. A representation 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### The question behind this database
+
+A robot has sensors and must change something in the world. Robotics computer vision (robotics CV) asks what must be estimated from sensor data, how accurately, and how fast, so that a controller can finish a physical task. The 97 notes are organized around that question. This page gives the shared frame: the ways vision connects to action, the error budget that decides whether the connection works, and the route through the directories.
+
+### Three interfaces between vision and action
+
+| Interface | What vision hands over | Examples | Typical failure |
+|---|---|---|---|
+| Explicit state | Object pose, grasp pose, map, free space | [FoundationPose](https://arxiv.org/abs/2312.08344), [AnyGrasp](https://arxiv.org/abs/2212.08333), [ORB-SLAM3](https://arxiv.org/abs/2007.11898) | A wrong or stale estimate is passed on without warning |
+| Learned intermediate | Keypoints, value maps, pick and place heatmaps | [CLIPort](https://arxiv.org/abs/2109.12098), [VoxPoser](https://arxiv.org/abs/2307.05973) | The intermediate omits a variable the task needs, such as force |
+| End-to-end policy | Pixels go in and an action chunk comes out | [ACT](https://arxiv.org/abs/2304.13705), [Diffusion Policy](https://arxiv.org/abs/2303.04137), [π0.5](https://arxiv.org/abs/2504.16054) | The policy drifts outside its training data and the cause is hard to locate |
+
+Explicit state suits measurable geometry, hard safety limits and tasks with a CAD model or a map. End-to-end policies suit contact, cloth and other states that nobody can write down. Many deployed systems mix the two: a learned model chooses the target, and a planner or a compliant controller executes under limits.
+
+### An error budget decides what vision must deliver
+
+For a point at distance $`d`$ from the camera, a first estimate of the position error at the gripper is
+
+```math
+\|\delta p\| \approx \sqrt{(d\,\delta\theta)^2 + \delta t^2 + \sigma_z^2 + (v\,\tau)^2},
+\qquad \sigma_z \approx \frac{z^2}{f B}\,\sigma_d .
+```
+
+Here $`\delta\theta`$ and $`\delta t`$ are the rotation and translation errors of the camera-to-robot calibration, $`\sigma_z`$ is the stereo depth noise at depth $`z`$ for focal length $`f`$ (pixels), baseline $`B`$ and disparity noise $`\sigma_d`$, $`v`$ is the object speed, and $`\tau`$ is the delay from exposure to motion. The square root assumes independent errors. The delay term is a bias that prediction can partly remove.
+
+A worked example with a wrist-sized stereo camera at 0.8 m:
+
+- A calibration rotation error of 0.5 degrees gives 7 mm.
+- With $`f = 640`$ pixels, $`B = 50`$ mm and $`\sigma_d = 0.1`$ pixels, depth noise is 2 mm. Add 2 mm of translation error.
+- Static object: about 7.5 mm in total. An 85 mm gripper closing on a 60 mm object has 12.5 mm of margin per side, so the grasp usually works.
+- Object moving at 0.2 m/s with 100 ms of delay: 20 mm from delay alone and 21 mm in total. The grasp fails until the delay is cut or predicted.
+- Peg insertion with 0.5 mm clearance: no open-loop vision system in this budget is good enough. [IndustReal](https://arxiv.org/abs/2305.17110) reports 83-99% real-world success over 600 trials at clearances of 0.5-0.6 mm with an ordinary RGB-D camera and arm. Vision only finds the parts; a contact policy trained in simulation handles the insertion.
+
+The dominant term changes with the task: calibration for static picking, delay for moving targets, contact control for assembly. Improving a detector does nothing for the last two.
+
+### What the evidence supports so far
+
+- **Vision benchmarks predict robot performance weakly.** In a study of 15 pretrained models, [Burns et al.](https://arxiv.org/abs/2312.12444) found that ImageNet accuracy was a poorer predictor of robust manipulation than emergent segmentation ability. [VC-1](https://arxiv.org/abs/2303.18240) found no pretrained representation that wins on all 17 of its control tasks.
+- **Diversity beats volume.** In more than 15,000 real rollouts, [Lin et al.](https://arxiv.org/abs/2410.18647) found that generalization grows roughly as a power law in the number of environments and objects. Extra demonstrations in the same environment soon stop helping.
+- **Generalization is brittle.** On [THE COLOSSEUM](https://arxiv.org/abs/2402.08191), changing one factor such as lighting or distractors cut success by 30-50%, and several at once by at least 75%.
+- **Reliability is the least measured quantity.** See [State of the Field](../10_frontier_2024_2026/00_state_of_the_field.md) for a breakdown by task.
+
+### How the directories fit together
+
+- **Where is everything?** [Foundations](../02_robot_perception_foundations/00_robot_perception_overview.md) and [3D understanding](../04_3d_and_spatial_understanding/00_overview.md).
+- **What is it and what can be done with it?** [Core tasks](../03_core_robotics_cv_problems/00_task_map.md) and [multimodal perception](../05_multimodal_perception/00_overview.md).
+- **What should the robot do next?** [VLA and foundation models](../06_vla_and_embodied_foundation_models/00_overview_roadmap.md) and [manipulation, navigation and control](../08_manipulation_navigation_and_control/00_overview.md).
+- **Where does the data come from, and does the system work?** [Data, simulation and training](../07_data_simulation_and_training/00_overview.md).
+- **On which machine?** [Platforms and hardware](../09_robot_platforms_and_hardware/00_overview.md).
+- **What is changing?** [History](../01_history/00_timeline_overview.md), the frontier notes, and the [reading path](../12_meta/01_reading_path_for_phd_student.md), which gives an order for studying all of this.
+
+Read [What Counts as Robotics CV](01_what_counts_as_robotics_cv.md) next for the boundary of the field, the [Field Map](02_field_map.md) for its parts, and [Major Debates](03_major_debates.md) for what is still disputed.
 
 ## Core Technical Ideas
 
@@ -194,9 +247,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Robotic Manipulation: Perception, Planning, and Control (Tedrake, MIT course notes)](https://manipulation.csail.mit.edu/)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, 2024](https://arxiv.org/abs/2410.18647)
+- [What Makes Pre-Trained Visual Representations Successful for Robust Manipulation?, 2023](https://arxiv.org/abs/2312.12444)
+- [THE COLOSSEUM: A Benchmark for Evaluating Generalization for Robotic Manipulation, RSS 2024](https://arxiv.org/abs/2402.08191)
+- [IndustReal: Transferring Contact-Rich Assembly Tasks from Simulation to Reality, RSS 2023](https://arxiv.org/abs/2305.17110)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

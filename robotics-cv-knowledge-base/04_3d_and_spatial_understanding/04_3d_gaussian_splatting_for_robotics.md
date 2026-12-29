@@ -1,8 +1,8 @@
 # 3D Gaussian Splatting for Robotics
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. 3D Gaussian Splatting for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. 3D Gaussian Splatting for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Neural Scene Representations](03_neural_scene_representations.md), [Dynamic 4D Scene Understanding](05_dynamic_4d_scene_understanding.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,64 @@ Spatial representations encode different invariants. Point clouds preserve measu
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 3D Gaussian Splatting offers fast differentiable rendering through anisotropic primitives and rasterization, often making it more practical than NeRF for visualization and map updates. Robotics still needs geometry extraction, free-space guarantees, semantic features, memory bounds, and dynamic-object handling. A photometrically excellent splat map can be unsafe for collision checking unless coupled to depth, occupancy, or meshes.
+
+## Topic Notes
+
+### Primitive and image formation
+
+The scene is a set of anisotropic Gaussians. Each has a mean $`\mu`$, a rotation $`R`$ (quaternion), a scale $`S`$, an opacity $`\alpha`$ and spherical-harmonic color coefficients:
+
+```math
+G(x)=\exp\!\left(-\tfrac{1}{2}(x-\mu)^\top\Sigma^{-1}(x-\mu)\right),\qquad \Sigma=RSS^\top R^\top
+```
+
+With world-to-camera rotation $`W`$ and the Jacobian $`J`$ of the projection, each Gaussian becomes a 2D ellipse. Ellipses are sorted by depth and blended front to back:
+
+```math
+\Sigma'=JW\Sigma W^\top J^\top,\qquad C(p)=\sum_i c_i\,\alpha_i'(p)\prod_{j=1}^{i-1}\left(1-\alpha_j'(p)\right)
+```
+
+Here $`\alpha_i'(p)`$ is opacity times the 2D Gaussian evaluated at pixel $`p`$. This is the same compositing rule as NeRF, computed by rasterization. With third-order harmonics a primitive has 59 parameters (3 position, 4 rotation, 3 scale, 1 opacity, 48 color), or 236 bytes, so one million Gaussians take 236 MB uncompressed.
+
+### Densification
+
+Optimization starts from SfM points and minimizes an L1 plus D-SSIM image loss. Every 100 iterations, Gaussians whose view-space position gradient exceeds 0.0002 are cloned if small or split in two if large, with scale divided by 1.6. Nearly transparent ones are pruned, and opacity is reset every 3,000 iterations to clear floaters.
+
+Two consequences matter for robots. Primitives appear where image gradients are, so a blank wall may be covered by a few large, poorly placed Gaussians. Map size is also open-ended. 3DGS-MCMC recasts densification as sampling with a fixed primitive budget, which suits an onboard memory limit better.
+
+### Cost on Mip-NeRF 360 scenes
+
+| Method | PSNR | Training time | Rendering rate and model size |
+|---|---|---|---|
+| Mip-NeRF 360 | 27.69 dB | 48 h | 0.06 frames/s, 8.6 MB |
+| Instant-NGP (Big) | 25.59 dB | 7.5 min | 9.4 frames/s, 48 MB |
+| 3DGS, 30,000 iterations | 27.21 dB | 42 min | 134 frames/s, 734 MB |
+
+The authors also report peak training memory above 20 GB on large scenes. LightGaussian compresses models about 15 times by pruning, lowering harmonic order and quantizing.
+
+### Gaussian SLAM
+
+SplaTAM (CVPR 2024) uses isotropic Gaussians and a rendered silhouette that tells it which pixels the map already explains. It reaches 0.36 cm ATE on synthetic Replica but 5.48 cm on five TUM RGB-D sequences, where ORB-SLAM2 has 1.98 cm. Tracking plus mapping takes about 2.4 s per frame on an RTX 3080 Ti, or about 0.5 s for its fast variant. MonoGS (CVPR 2024) handles monocular input live at about 3 frames/s, with 3.96 cm on three TUM sequences without loop closure and 1.47 cm given depth.
+
+For a robot, take poses from a visual-inertial or LiDAR system and fit Gaussians to keyframes in a background process. Photometric tracking degrades under blur, exposure change and moving people, the conditions a robot meets most often.
+
+### Getting geometry out
+
+Gaussian centers are poor surface samples. On DTU, 3DGS has a mean Chamfer distance of 1.96 mm. 2DGS (SIGGRAPH 2024) flattens each primitive into an oriented disk, adds depth-distortion and normal-consistency losses, and reaches 0.80 mm in 11 minutes. Its mesh comes from rendering depth maps and fusing them into a TSDF. On the larger Tanks and Temples scenes 2DGS scores 0.32 F1 against 0.50 for Neuralangelo, which trains for over 24 hours.
+
+### Language and physics
+
+- **Language.** LangSplat stores compressed CLIP features supervised through SAM masks and answers queries 199 times faster than LERF at 1440 × 1080. GraspSplats builds a feature splat with depth supervision in under 60 s and samples grasps from the primitives.
+- **Physics.** PhysGaussian moves Gaussians with a material point method solver. Physically Embodied Gaussians binds them to particles in a position-based simulator and corrects the particles with forces derived from image error, at 30 Hz with three cameras. Mass, friction and stiffness must still come from a prior or from interaction.
+- **Simulation.** SplatSim trained RGB policies in splat-rendered scenes and transferred them zero-shot at 86.25% success, against 97.5% for policies trained on real data.
+
+### The collision-safety problem
+
+- **Opacity is a rendering weight.** Floaters block free space, and faint primitives can represent solid glass.
+- **Extent is a choice.** A Gaussian has no boundary. Splat-Nav uses the one-sigma ellipsoid because the 99% ellipsoid proved too conservative, and leaves calibration of that cutoff to future work.
+- **Unseen space contains no Gaussians,** so a naive checker calls it free. Splat-Nav's authors say plainly that their guarantee depends on the map being complete.
+
+Planners such as Splat-Nav (replanning above 2 Hz) and the SAFER-Splat control barrier filter (15 Hz) are safe with respect to the map. Safety in the world needs a second source. The sensible design keeps a TSDF or [occupancy map](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md) from the same depth stream as the authority for collision, and uses splats for appearance, relocalization, semantics and simulation assets.
 
 ## Core Technical Ideas
 
@@ -149,11 +207,13 @@ is not an analysis.
 **Gaussian splatting moved toward feed-forward construction and simulation use.**
 
 - **AnySplat** (mid-2025) predicts 3D Gaussian scenes from unposed, uncalibrated views in one pass.
-- **NVIDIA** integrated Gaussian-based neural reconstruction for building simulation scenes into Isaac Sim, as reported for Isaac Sim 6.0.
-- **EmbodiedSplat** (ICCV 2025) uses phone-captured splats for real-to-sim-to-real navigation.
-- **Soft-body digital twins built from splats** (arXiv 2511.04665) yield simulated policy success that correlates with real success at 0.897 or higher.
+- **NVIDIA** added NuRec neural rendering, based on 3D Gaussian splatting, to Isaac Sim 5.0 in August 2025. Scenes reconstructed from real images can be loaded for simulation.
+- **EmbodiedSplat** (ICCV 2025, arXiv 2509.17430) uses phone-captured splats for real-to-sim-to-real navigation.
+- **Soft-body digital twins built from splats** (arXiv 2511.04665) yield simulated policy success that correlates with real success at a Pearson coefficient above 0.9 on toy packing, rope routing and T-block pushing.
 
 **The caveat above still holds.** Photometric fidelity does not imply collision-safe geometry or correct contact dynamics.
+
+**Sources:** [AnySplat](https://arxiv.org/abs/2505.23716) · [EmbodiedSplat (ICCV 2025)](https://arxiv.org/abs/2509.17430) · [Real-to-sim soft-body evaluation](https://arxiv.org/abs/2511.04665) · [Isaac Sim 5.0 with NuRec](https://developer.nvidia.com/blog/isaac-sim-and-isaac-lab-are-now-available-for-early-developer-preview/) · [Habitat-GS](https://arxiv.org/abs/2604.12626)
 
 ## Key Systems / Methods / Papers
 
@@ -167,7 +227,7 @@ is not an analysis.
 | VGGT | 2025 | feed-forward 3D | Infers cameras, depth, and point maps from many views in one pass |
 | D4RT | 2025 | feed-forward 4D | Queries dynamic geometry and motion for any point at any time |
 | SplaTAM | 2024 | Gaussian SLAM | Online tracking and mapping with Gaussian splats |
-| LERF | 2023 | language field | Open-vocabulary queries in neural 3D scenes |
+| LangSplat | 2024 | language field | Open-vocabulary queries in 3D Gaussian scenes |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -177,7 +237,7 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
 | Replica | indoor novel-view mapping | PSNR and tracking error | High-quality controlled scenes |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
@@ -211,9 +271,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [3D Gaussian Splatting for Real-Time Radiance Field Rendering, ACM TOG 2023](https://arxiv.org/abs/2308.04079)
+- [3D Gaussian Splatting as Markov Chain Monte Carlo, NeurIPS 2024](https://arxiv.org/abs/2404.09591)
+- [SplaTAM, CVPR 2024](https://arxiv.org/abs/2312.02126)
+- [Gaussian Splatting SLAM (MonoGS), CVPR 2024](https://arxiv.org/abs/2312.06741)
+- [2D Gaussian Splatting for Geometrically Accurate Radiance Fields, SIGGRAPH 2024](https://arxiv.org/abs/2403.17888)
+- [Physically Embodied Gaussian Splatting, CoRL 2024](https://arxiv.org/abs/2406.10788)
+- [Splat-Nav: Safe Real-Time Robot Navigation in Gaussian Splatting Maps, IEEE T-RO 2025](https://arxiv.org/abs/2403.02751)
+- [SplatSim: Zero-Shot Sim2Real Transfer of RGB Manipulation Policies, ICRA 2025](https://arxiv.org/abs/2409.10161)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

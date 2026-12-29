@@ -1,9 +1,9 @@
 # 传感器融合
 
-> **英文原文：** [Sensor Fusion](../../robotics-cv-knowledge-base/02_robot_perception_foundations/06_sensor_fusion.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估传感器融合，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Sensor Fusion](../../robotics-cv-knowledge-base/02_robot_perception_foundations/06_sensor_fusion.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 可靠的机器人行为依赖于经过标定的几何、时序估计、不确定性、多源融合与时序同步；仅凭语义准确性无法保证动作在物理上有效。评估“传感器融合”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [状态估计与不确定性](05_state_estimation_and_uncertainty.md)、[实时性约束](07_real_time_constraints.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,87 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 融合应当感知各模态的可靠性，而不是简单拼接。RGB 提供纹理与语义；深度或 LiDAR 补充距离信息；触觉与力觉揭示局部接触；本体感觉提供运动学上下文；IMU 稳定运动估计。标定、时间戳误差、不一致的采样率以及模态缺失，其影响可能超过网络架构本身。因此，采用模态丢弃（modality dropout）进行训练并显式建模不确定性至关重要。
+
+## 专题内容
+
+### 松耦合与紧耦合
+
+**松耦合** 融合让每个传感器各自产生估计，例如视觉里程计给出的位姿和轮式里程计给出的位姿，再把结果合并。它是模块化的，易于调试，也能接入封闭的厂商模块。它会丢弃信息：只看到三个特征点的相机无法计算位姿，于是毫无贡献。
+
+**紧耦合** 融合把原始测量（特征像素、LiDAR 点、IMU 角速度与加速度）放进一个共享状态的估计器。这时三个特征点仍能约束状态。零偏由所有传感器共同估计，在信息薄弱的场景中稳健性更好。代价是标定、时间同步和代码的复杂度。紧耦合是视觉惯性里程计和 LiDAR 惯性里程计的标准做法；在加入 GNSS、轮式里程计或第二套完整系统时，松耦合仍然合理。
+
+松耦合有一个经典错误：两个估计使用了同一个 IMU，却被当作相互独立。这样融合后的协方差会过小。如果相关性未知，协方差交叉（covariance intersection）在权重 $`0\le w\le 1`$ 下给出安全的结果：
+
+```math
+P^{-1}=wP_a^{-1}+(1-w)P_b^{-1},\qquad
+\hat x=P\left(wP_a^{-1}\hat x_a+(1-w)P_b^{-1}\hat x_b\right).
+```
+
+### 时间同步
+
+在每秒 60 度的转速下，5 ms 的误差会使 3 m 外的点偏转 16 mm。时间误差往往大于传感器噪声。
+
+| 方法 | 典型精度 | 说明 |
+|---|---|---|
+| 主机上的到达时间 | 毫秒级，带有 USB 和调度引起的抖动 | 融合时应避免 |
+| 局域网上的 NTP | 几百微秒 | 只对齐计算机时钟 |
+| PTP（IEEE 1588） | 使用硬件时间戳时为亚微秒 | LiDAR 和以太网相机的标准 |
+| 硬件触发线 | 微秒级 | 最适合相机与 IMU 组合 |
+| 估计的偏移 | 约一毫秒或更好 | 需要运动，假设偏移稳定 |
+
+三条规则可以避免大多数麻烦：
+
+- **以曝光中点作为时间戳。** 自动曝光会使采集时刻逐帧变化。[VersaVIS](https://arxiv.org/abs/1912.02469) 是一个开放设计，它触发相机、补偿曝光，并达到亚毫秒精度。
+- **时钟同步并不意味着同时采集。** 两台经 PTP 同步的相机仍可能相隔 15 ms 曝光。应一起触发它们，或做插值。
+- **对 LiDAR 扫描去畸变。** 10 Hz 的扫描把点分布在 100 ms 内。在 1 m/s 的速度下，扫描会被拖长 10 cm，除非用 IMU 运动把每个点移到同一时刻。
+
+[Qin 和 Shen](https://arxiv.org/abs/1808.00692) 展示了忽视这一点的代价。在 EuRoC 序列 MH_03 上，不估计偏移的 OKVIS 的误差从 0.28 m（偏移 5 ms 时）上升到 2.8 m（偏移 30 ms 时），而在线估计把误差保持在 0.19 m。
+
+### 外参
+
+每对传感器都需要一个带有自身不确定性的变换。先离线标定，再在运动使外参可观测时，把小的外参修正量保留在状态中。对于在平地上匀速行驶的机器人，应冻结外参，因为数据无法区分外参误差与运动，估计值会游走。具体方法见 [相机模型与标定](02_camera_models_calibration.md)。
+
+### 视觉惯性融合
+
+相机和 IMU 的失效方式不同。IMU 能在模糊、黑暗和无纹理墙面前撑过大约一秒，并提供重力和尺度。相机消除 IMU 漂移。参考设计有：
+
+- [OpenVINS](https://docs.openvins.com/)：一种滤波器（MSCKF），对特征做边缘化，使计算量保持较低。
+- [VINS-Mono](https://arxiv.org/abs/1708.03852)：单相机滑动窗口优化，加上四自由度的回环。
+- [ORB-SLAM3](https://arxiv.org/abs/2007.11898)：完整的地图复用；作者报告其双目惯性配置在 EuRoC 无人机序列上的平均误差为 3.6 cm。
+
+在没有运动的启动阶段、在电梯和车辆上（IMU 感受到相机看不到的运动），以及当运动物体占满视野时，都要预期会出问题。
+
+### LiDAR 惯性融合
+
+IMU 预测一次扫描内的运动，随后由扫描点修正状态。[LIO-SAM](https://arxiv.org/abs/2007.00258) 使用因子图，因此容易加入 GPS 和回环。[FAST-LIO2](https://arxiv.org/abs/2107.06829) 在迭代卡尔曼滤波中把原始点直接配准到地图，并报告最高 100 Hz 的频率和最高每秒 1000 度的旋转速度。长走廊和隧道使沿轴向的运动不受约束。解决办法是检测配准 Hessian 矩阵的小特征值，并在这些方向上依靠其他传感器。[FAST-LIVO2](https://arxiv.org/abs/2408.14035) 在同一滤波器中加入相机，在几何平坦但有纹理的地方有帮助。
+
+### 学习式融合
+
+网络在共享空间中融合特征。[BEVFusion](https://arxiv.org/abs/2205.13542) 把相机特征提升到 LiDAR 的鸟瞰视图中。在操作中，[See, Hear, and Feel](https://arxiv.org/abs/2212.03858) 用注意力融合视觉、听觉和触觉，完成装填与倾倒任务。第三种模式保留滤波器，只学习其中一个测量：[TLIO](https://arxiv.org/abs/2007.01867) 从 IMU 数据回归位移及其协方差，并把两者送入 EKF。
+
+更多输入并不保证更好的结果：
+
+- [Wang 等人（CVPR 2020）](https://arxiv.org/abs/1905.12681) 发现，最好的单模态网络胜过联合训练的多模态网络，因为各模态过拟合的速度不同。
+- [Yu 等人](https://arxiv.org/abs/2205.14951) 发现，大多数相机-LiDAR 检测器在 LiDAR 输入受到干扰时会失效，因为它们依赖 LiDAR。
+- [Zhao 等人（2025）](https://arxiv.org/abs/2509.18644) 从视觉运动策略中去掉本体感觉状态，并报告在桌面高度改变时成功率从 0% 上升到 85%。状态输入曾使策略得以记住轨迹。他们的设置使用相对动作和广角腕部相机，因此不应把该结果当作普遍规律。
+
+应直接测试这一点：依次丢弃、冻结和延迟每种模态，并记录任务成功率。
+
+### 按可靠性门控
+
+使用一个测量之前，先把它的新息与滤波器的预期比较：
+
+```math
+\nu^{\top}S^{-1}\nu\le\chi^2_{m,0.95}.
+```
+
+对二维像素测量，阈值为 5.99；对三维点，阈值为 7.81。Huber 或 Cauchy 等稳健损失可以使这种截断更平缓。还应加入滤波器看不到的物理检查：图像模糊、曝光饱和、有效深度像素数、LiDAR 点数，以及距上一条消息的时间。
+
+有一种危险值得专门定一条规则。如果滤波器出错又过度自信，它会拒绝每一个正确的测量并逐渐漂走。应统计连续拒绝的次数，达到设定次数后放大协方差；若仍无效，则重新初始化。
+
+### 默认选择
+
+室内机器人或飞行机器人可从硬件触发的双目相机加 IMU 开始，地面机器人可从 LiDAR 加 IMU 和轮式里程计开始。在以太网上使用 PTP，采用已发表的开源紧耦合估计器，并配备一个看门狗，报告当前估计依赖哪个传感器。
 
 ## 核心技术思想
 
@@ -142,9 +223,17 @@ p(x_{t-1}\mid o_{1:t-1},a_{1:t-2})\,dx_{t-1}.
 
 ## 延伸阅读
 
+- [VINS-Mono, 2017](https://arxiv.org/abs/1708.03852)
+- [OpenVINS documentation](https://docs.openvins.com/)
+- [FAST-LIO2: Fast Direct LiDAR-inertial Odometry, 2021](https://arxiv.org/abs/2107.06829)
+- [LIO-SAM, IROS 2020](https://arxiv.org/abs/2007.00258)
+- [VersaVIS: synchronised multi-camera visual-inertial sensor suite, Sensors 2020](https://arxiv.org/abs/1912.02469)
+- [IEEE 1588-2019 Precision Clock Synchronization Protocol](https://standards.ieee.org/ieee/1588/6825/)
+- [What Makes Training Multi-Modal Classification Networks Hard?, CVPR 2020](https://arxiv.org/abs/1905.12681)
+- [See, Hear, and Feel: Smart Sensory Fusion for Robotic Manipulation, CoRL 2022](https://arxiv.org/abs/2212.03858)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

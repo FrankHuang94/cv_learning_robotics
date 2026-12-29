@@ -1,9 +1,9 @@
 # 机械臂与操作器
 
-> **英文原文：** [Robot Arms and Manipulators](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/01_robot_arms_and_manipulators.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估机械臂与操作器，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Robot Arms and Manipulators](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/01_robot_arms_and_manipulators.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估“机械臂与操作器”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [概述](00_overview.md)、[人形机器人平台](02_humanoid_platforms.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,69 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就机械臂与操作器而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 三类机械臂
+
+- **工业协作臂**（UR5e、xArm）采用带减速器的关节，内部为位置控制，对外提供流式位置、速度或轨迹接口。它们刚度高、重复性好，适合长时间连续运行。
+- **力矩控制研究机械臂**（Franka FR3、Kinova Gen3、KUKA LBR iiwa）在每个关节都装有力矩传感器。控制器可以沿整条手臂调节力和阻抗，并检测手臂任意位置的接触。
+- **低成本机械臂**（ViperX、WidowX AI、PiPER、YAM、SO-101）使用智能舵机或减速比适中的紧凑型无刷执行器。它们以精度换取价格，并且允许操作者反向拖动，因此主从式遥操作的成本很低。
+
+### 常见研究机械臂
+
+厂商数据，核对日期 2026-12-29。“n/p”表示所查阅的页面未公布。
+
+| 机械臂 | 自由度、负载、臂展 | 重复定位精度 | 控制接口 |
+|---|---|---|---|
+| Franka FR3 | 7，3 kg，855 mm | ±0.1 mm | FCI：1 kHz 关节力矩、位置、速度及笛卡尔控制 |
+| Universal Robots UR5e | 6，5 kg，850 mm | ±0.03 mm | RTDE，最高 500 Hz；工具法兰处带力/力矩传感器 |
+| UFACTORY xArm 7 | 7，3.5 kg，700 mm | ±0.1 mm | 厂商 SDK，ROS 2 软件包 |
+| Kinova Gen3（7 自由度） | 7，全范围 2 kg 或中段范围 4 kg，902 mm | 1.0 mm（2σ）（6 自由度版为 0.1 mm） | Kortex API，1 kHz 底层控制，含力矩 |
+| Trossen ViperX 300 S | 6，0.75 kg，750 mm | 1 mm | 串行舵机总线；ALOHA 以 50 Hz 驱动 |
+| Trossen WidowX AI | 6，1.5 kg，700 mm | 1 mm | 厂商 SDK |
+| AgileX PiPER | 6，1.5 kg，626 mm | ±0.1 mm | CAN 总线 |
+| I2RT YAM | 6，标称 2 kg，750 mm | n/p | 1 Mbit/s CAN 总线，带重力补偿的关节 PD |
+| SO-101 | 5 加夹爪，n/p，n/p | n/p | 六个 STS3215 串行舵机 |
+
+2026 年末，Universal Robots 在原 UR5e 的位置上列出的是 UR7e（7.5 kg）。其臂展标为 850 mm，按修订后的测量方法则为 920 mm。许多论文仍以 UR5e 报告结果。
+
+重复定位精度是多次回到同一关节指令时的离散程度。它不反映绝对精度，后者通常更差，并取决于标定。ALOHA 论文给出的机械臂精度为 5 到 8 mm，而其数据手册标注的重复精度为 1 mm。
+
+### 感知接触
+
+带接触的关节动力学为
+
+```math
+\tau = M(q)\ddot q + C(q,\dot q)\dot q + g(q) + \tau_f - J(q)^{\top} F_{\mathrm{ext}}.
+```
+
+要恢复 $`F_{\mathrm{ext}}`$，需要对 $`\tau`$ 和摩擦项 $`\tau_f`$ 有良好估计。有三种途径：
+
+1. **连杆侧关节力矩传感器**（Franka、Kinova）在减速器之后测量，因此摩擦的影响大部分被消除。
+2. **腕部力/力矩传感器**（UR e 系列内置）在工具端测量干净，但感知不到前臂上的接触。
+3. **电机电流**（多数低成本机械臂）无需额外成本，但混入了减速器摩擦。除非减速比较低，否则只能检测碰撞，难以提供更多信息。
+
+**反向驱动性**取决于反射惯量 $`N^2 I_m`$（$`N`$ 为减速比，$`I_m`$ 为转子惯量）以及摩擦。100:1 的谐波减速器把转子惯量放大 10000 倍，9:1 的行星减速器放大 81 倍。高减速比机械臂仍可以表现得柔顺，但只能依靠主动力矩控制，而后者在冲击瞬间带宽有限。
+
+### 夹爪与灵巧手
+
+- **平行夹爪**是默认选择。Robotiq 2F-85 开合行程 85 mm，夹持力 20 到 235 N。只有一个驱动自由度，使抓取规划和策略学习都很简单。
+- **吸盘**在平整、密封的表面上优于夹爪，在多孔或褶皱表面上失效。
+- **多指手**增加了手内重定向和使用工具的能力。据作者称，LEAP Hand 的制作成本约 2000 美元；Allegro V5 有 16 个自由度；Sharpa 的 Wave 有 22 个主动自由度，重 1.3 kg；Shadow 灵巧手有 20 个驱动自由度，重 4.3 kg。请先把手的质量与机械臂负载相比较。
+
+灵巧手存在争议。它们扩大了任务范围，并允许利用人类视频，但也成倍增加动作维度、遮挡物体，而且磨损更快。对于拾取、放置和简单插接，一只好的平行夹爪仍是更强的基线。
+
+### 机械臂对视觉意味着什么
+
+- **相机装在腕部还是外部。** 腕部相机看到接触区域，需要夹爪到相机的变换。外部相机看到场景，需要基座到相机的变换。双臂平台通常两者都用。
+- **标定依赖正运动学。** 对于 1 mm 精度的机械臂，手眼标定不可能优于输入其中的运动学误差。应使用更多带大幅旋转的位姿，并在碰撞后重新标定。
+- **手指遮挡视线。** ALOHA 正因如此把原装手指换成了透明可视的手指。细长的手指和偏置的相机比更高的分辨率更有用。
+- **关节限位和奇异位形限制视角。** 第七个关节可以在不移动工具的情况下把肘部移出相机视线。
+- **控制频率与相机帧率相差 10 到 30 倍。** 应对策略目标进行插值，并把柔顺性放在内环，详见[闭环机器人视觉](../08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md)。
+
+### 合理的默认选择
+
+需要力控的高接触研究，使用 Franka 级别的机械臂。大规模示范采集，使用两条低成本机械臂加匹配的主臂（ALOHA 或 GELLO 方式）。节拍要求严格的产品，使用带腕部力传感器的工业协作臂。
 
 ## 核心技术思想
 
@@ -141,9 +203,15 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 延伸阅读
 
+- [Franka Control Interface documentation](https://frankarobotics.github.io/docs/overview.html)
+- [Universal Robots RTDE guide](https://docs.universal-robots.com/tutorials/communication-protocol-tutorials/rtde-guide.html)
+- [LeRobot: SO-101 build and calibration](https://huggingface.co/docs/lerobot/so101)
+- [I2RT YAM documentation](https://doc.i2rt.com/products/yam)
+- [GELLO: A General, Low-Cost, and Intuitive Teleoperation Framework, 2023](https://arxiv.org/abs/2309.13037)
+- [LEAP Hand: Low-Cost, Efficient, and Anthropomorphic Hand for Robot Learning, 2023](https://arxiv.org/abs/2309.06440)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 面向操作的场景理解
 
-> **英文原文：** [Scene Understanding for Manipulation](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/05_scene_understanding_for_manipulation.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估面向操作的场景理解，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Scene Understanding for Manipulation](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/05_scene_understanding_for_manipulation.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“面向操作的场景理解”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [抓取感知](04_grasp_perception.md)、[面向导航的语义建图](06_semantic_mapping_for_navigation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,70 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就面向操作的场景理解而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+一份物体清单并不能告诉机器人可以先移动哪一个。操作需要关系和隐藏状态。
+
+### 规划器所需的状态
+
+| 状态 | 几何检验 | 常用估计方法 | 典型误差 |
+|---|---|---|---|
+| 支撑，on(a, b) | a 与 b 接触；a 的质心投影落在接触多边形内 | 拟合形状加物理检查，或学习到的关系分类器 | 5 mm 的深度误差会凭空产生或抹去一个接触 |
+| 容纳，in(a, b) | a 的体积位于 b 的凸包内；开口已知 | 补全后的形状与自由空间射线 | 只能看到边沿 |
+| 铰接，open(j, q) | 关节类型、轴线、位置、限位 | 部件分割，再通过移动部件修正 | 轴线是从关着的门猜测出来的 |
+| 遮挡顺序，blocks(a, b) | 在共享边界处哪个表面更近 | 深度或非模态网络 | 透明的遮挡物 |
+
+关系会随每个动作改变，因此要记录每条关系是何时、以何种方式观测到的。“在抽屉里，40 分钟前看到”与“在抽屉里，由语言模型推断”应当区别对待。
+
+### 铰接物体
+
+关着的柜门很少能看出铰链在哪里。先由视觉给出先验，以柔顺方式开始运动，再根据测得的路径重新拟合轴线。如果假定的铰链偏离 $`d`$，沿错误圆弧转过角度 $`\theta`$ 的夹爪偏差为
+
+```math
+e(\theta)=2d\,\sin(\theta/2).
+```
+
+20 mm 的铰链误差在 90° 时产生 28 mm 偏差。刚性的机械臂会损坏柜门或从把手上滑脱。阻抗控制与在线重新拟合是标准的解决办法。
+
+主要途径：
+
+- **部件类别：** GAPartNet 在 27 个物体类别中定义了 9 个可操作的部件类别，例如把手和盖子，使技能可以按部件迁移。
+- **运动场：** FlowBot3D 预测每个点会朝哪个方向运动。
+- **交互：** Ditto 根据运动前后的观测重建部件与关节。只要可以安全地做出第一个动作，这就是最可靠的来源。
+
+### 场景图
+
+场景图把物体存为节点，把关系存为边。任务规划器可以对它做搜索，也可以把它写成文本交给语言模型。SayPlan 表明，层次化的图使语言模型只展开相关分支，就能在大型建筑中做规划。RoboEXP 构建以动作为条件的图：机器人打开门、掀起盖子，然后记录每个动作揭示了什么。薄弱环节是边的质量。语言模型根据标签提出的关系是合理的默认值。抓取之前，请用几何方法确认其中关键的关系。
+
+### 非模态补全
+
+模态掩码覆盖可见像素，非模态掩码覆盖整个物体。未见物体的非模态分割（UOAIS）同时预测可见掩码、非模态掩码和遮挡，直接回答“必须先移走什么”。在三维方面，SceneComplete 把分割、图像修补、图像到三维生成和位姿估计串联起来，从一个 RGB-D 视角产生完整网格。在其评估中，生成的抓取有 16% 与真实物体碰撞，而在不完整几何上规划抓取时为 53%。
+
+补全的表面是猜测。请把它们标记为推断所得，在其附近缓慢运动，绝不要把它们报告为已观测的自由空间。
+
+### 杂乱场景与隐藏目标
+
+规划器要在换一个视角、推动和移走物体之间选择。Mechanical Search 研究了 10 到 20 个物体的堆叠，包括 15,000 次仿真试验和 300 次实物试验。其策略在超过 95% 的情形下取出了目标，动作数量随堆的大小近似线性增长。一条稳妥的规则是：相机可以移动时先换视角，然后从支撑顺序的最上层开始，移走与目标可能位置重叠最大的物体。
+
+### 透明与光亮物体
+
+ClearGrasp 区分两类深度误差：
+
+- **I 类：** 深度缺失，通常由镜面高光造成。它表现为一个空洞。
+- **II 类：** 传感器报告的是透过物体看到的背景。数值看起来有效，因此是更危险的误差。
+
+ClearGrasp 去掉预测透明掩码内的深度并重新估计，使吸附抓取的成功率从 64% 升至 86%，平行夹爪从 12% 升至 72%。目前的选择有：
+
+- 在真实数据上训练的深度补全（TransCG：57,715 张图像，130 个场景）；
+- 多视角重建（Dex-NeRF），需要许多经过标定的视角；
+- 从 RGB 图像对学习的立体匹配，例如 FoundationStereo。其作者报告在 A100 上每张图像 0.7 s，并指出训练集中完全透明的物体很少；
+- 只使用 RGB 的策略。
+
+### 默认选择
+
+用实例掩码加深度获得几何，用一小组经几何检验的关系（on、in、blocks、open），并在每个动作之后拍一张验证图像。当抓取由单视角规划时，加入非模态补全。如果玻璃或金属很常见，学习型立体匹配是合理的首选升级。
+
+存在争议的是：规划器应当保留显式关系，还是让视觉语言模型在需要时从图像中读取。直接读取很灵活，但会忘记此刻被遮住的东西，所以涉及抽屉和堆叠的系统仍然保留记忆。
 
 ## 核心技术思想
 
@@ -91,6 +154,12 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **大规模铰接物体。** [Articraft](https://arxiv.org/abs/2605.15187)（NeurIPS 2026）用语言模型编写程序，构建出 245 个类别的 10,000 多个铰接资产。[Instruct-Particulate](https://arxiv.org/abs/2606.14699)（NeurIPS 2026）根据运动学描述，为任意网格预测可动部件和关节。
+- **从视频到关节。** [PhyVGGT](https://arxiv.org/abs/2611.22244)（2026 年 11 月）从单目视频重建铰接物体。
+- **意义所在：** 门、抽屉和家电此前一直缺少训练资产。这些方法为仿真填补了部分缺口；预测出的关节与真实硬件有多吻合，仍有待测量。
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -99,6 +168,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -141,9 +211,17 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [RoboEXP: Action-Conditioned Scene Graph via Interactive Exploration, 2024](https://arxiv.org/abs/2402.15487)
+- [SceneComplete: Open-World 3D Scene Completion, 2024](https://arxiv.org/abs/2410.23643)
+- [Unseen Object Amodal Instance Segmentation (UOAIS), ICRA 2022](https://arxiv.org/abs/2109.11103)
+- [GAPartNet, CVPR 2023](https://arxiv.org/abs/2211.05272)
+- [Ditto: Digital Twins of Articulated Objects from Interaction, CVPR 2022](https://arxiv.org/abs/2202.08227)
+- [Mechanical Search, ICRA 2019](https://arxiv.org/abs/1903.01588)
+- [ClearGrasp, 2019](https://arxiv.org/abs/1910.02550)
+- [FoundationStereo, CVPR 2025](https://arxiv.org/abs/2501.09898)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

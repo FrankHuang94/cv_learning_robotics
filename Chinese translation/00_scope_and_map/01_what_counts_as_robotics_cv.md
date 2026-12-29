@@ -1,9 +1,9 @@
 # 什么算作机器人计算机视觉
 
-> **英文原文：** [What Counts as Robotics CV](../../robotics-cv-knowledge-base/00_scope_and_map/01_what_counts_as_robotics_cv.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。评估什么算作机器人计算机视觉，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [What Counts as Robotics CV](../../robotics-cv-knowledge-base/00_scope_and_map/01_what_counts_as_robotics_cv.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。  
 > **相关章节：** [概述](00_overview.md)、[领域地图](02_field_map.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,62 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就什么算作机器人计算机视觉而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 工作定义
+
+机器人 CV 是计算机视觉中这样的一部分：其输出被物理动作所使用，其输入又被该动作所改变。由此产生两个结果。输出带有单位和坐标系，因为电机指令需要它们。数据分布取决于机器人自身的行为，因为每个动作都决定了下一幅图像。
+
+### 四项检验
+
+一篇论文、一个数据集或一件产品至少通过以下检验中的三项，才归入本数据库。
+
+1. **使用者。** 是否有规划器、控制器或策略使用该输出？请写出模块名称及其读取的变量。
+2. **坐标系与时间。** 输出是否绑定到度量坐标系和时间戳，或者产生得足够快，能供使用它的回路使用？
+3. **反馈。** 机器人的运动或接触是否会改变后续观测，方法或其评估是否考虑了这一点？
+4. **后果。** 除标签准确率外，误差是否按其造成的后果计分，例如抓取失败、碰撞或绕路？
+
+### 对边界主题的判定
+
+| 主题 | 判定 | 理由 |
+|---|---|---|
+| ImageNet 分类、图像生成 | 不属于 | 没有使用者、坐标系或反馈。仅作为预训练才相关 |
+| [SAM 2](https://arxiv.org/abs/2408.00714) 等分割与跟踪模型 | 相邻 | 通用工具。当抓取、地图或策略使用其掩码并测量了结果时，才归入本领域 |
+| [BOP](https://bop.felk.cvut.cz/home/) 数据集上的 6D 位姿 | 属于 | 为抓取和装配而生的度量输出，尽管 BOP 本身是离线计算位姿误差 |
+| 视觉 SLAM 与里程计 | 属于 | 信号由机器人自身运动产生，位姿由导航使用 |
+| [VGGT](https://arxiv.org/abs/2503.11651) 等前馈式重建 | 相邻，正在进入 | 一次前向计算给出相机、深度和轨迹。用于控制时仍需补上度量尺度和不确定性 |
+| 用于学习的人类视频，如 [EgoMimic](https://arxiv.org/abs/2410.24221) | 属于 | 人手运动被当作机器人策略的动作数据 |
+| 仅依靠关节感知的足式行走 | 不属于 | 没有视觉。把地形图与关节感知融合的[感知式行走](https://arxiv.org/abs/2201.08117)则属于 |
+| 视觉-语言-动作策略 | 属于 | 从像素到电机指令是最直接的耦合 |
+| 自动驾驶 | 相邻 | 四项检验全部通过，但有自己的数据集、监管和文献。本库只收录可迁移的方法 |
+| 视频问答 | 默认不属于 | 只有当答案是机器人随后执行的位置或决策时才通过 |
+
+### 三个层级的主张
+
+关于某项结果是否重要的分歧，大多来自混淆层级。
+
+- **组件主张：**“位姿误差为 3 mm。”证据：离线基准，并说明坐标系、传感器和物体集合。
+- **接口主张：**“使用该位姿后，抓取规划器成功的次数更多。”证据：用同一个下游模块分别运行旧估计和新估计，并以真值估计作为上界。
+- **系统主张：**“机器人能整理从未见过的厨房。”证据：在开发中未使用过的地点进行自主试验。
+
+组件主张不能替代系统主张。[Gervet 等人](https://arxiv.org/abs/2212.00922)给出了最清楚的例子。在六个陌生住宅中寻找物体时，一个在仿真中成功率为 77% 的端到端策略在机器人上降到 23%，而模块化方法达到 90%。作者指出两个原因：仿真与现实之间的图像差距，以及两者不同的失误模式。
+
+### 视觉基准上的高分为何可能误导
+
+- **平均值掩盖了关键情形。** 平均精度把容易和困难的实例混在一起。机器人面对的是眼前的那一个物体，它常常是透明的、被裁切的，或有 90% 被自己的夹爪遮挡。
+- **容差不同。** 在常用检测阈值下，交并比为 0.75 的框算作正确。对 60 mm 的物体，这样的重叠允许约 9 mm 的侧向误差，足以让一次紧配合的抓取失败。
+- **面向机器人的预训练需要单独检验。** [Burns 等人](https://arxiv.org/abs/2312.12444)发现，专为操作构建的表示在光照和纹理的微小变化下并不能可靠地保持有效。在相对排名方面，[Silwal 等人](https://arxiv.org/abs/2310.02219)得到了相反且令人放心的结果：哪种表示在仿真中更好，通常与哪种在真实机器人上更好一致。
+
+### 相邻领域及其区分方法
+
+- **计算机视觉**优化的是固定数据集上的预测。它的方法以组件形式进入本领域。
+- **状态估计**提供滤波、可观性与协方差。机器人 CV 对度量主张的标准承袭自它。
+- **机器人学习**研究一般的策略，包括不使用图像的策略。重叠部分是视觉运动学习。
+- **控制**定义可容忍的精度和延迟。它给出感知必须满足的指标。
+
+### 如何使用该定义
+
+面对一篇新论文，请写一句如下形式的话：“模块 M 每隔 T 毫秒读取坐标系 F 中的变量 X，大小为 E 的误差会导致失效 K。”如果依据论文无法补全这句话，就把该工作当作一般视觉研究，仅作为组件引用。在投资评审中，请让公司针对自己的产品填写同一句话。[领域地图](02_field_map.md)按子领域列出变量和指标，[机器人感知中的失效模式](../03_core_robotics_cv_problems/10_failure_modes_in_robot_perception.md)列出后果。
 
 ## 核心技术思想
 
@@ -135,9 +190,14 @@
 
 ## 延伸阅读
 
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [Where are we in the search for an Artificial Visual Cortex for Embodied Intelligence? (VC-1), 2023](https://arxiv.org/abs/2303.18240)
+- [What do we learn from a large-scale study of pre-trained visual representations in sim and real environments?, 2023](https://arxiv.org/abs/2310.02219)
+- [The Unsurprising Effectiveness of Pre-Trained Vision Models for Control, ICML 2022](https://arxiv.org/abs/2203.03580)
+- [BOP: Benchmark for 6D Object Pose Estimation](https://bop.felk.cvut.cz/home/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

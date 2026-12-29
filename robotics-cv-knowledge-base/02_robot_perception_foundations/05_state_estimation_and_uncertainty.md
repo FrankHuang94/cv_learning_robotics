@@ -1,8 +1,8 @@
 # State Estimation and Uncertainty
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. State Estimation and Uncertainty must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. State Estimation and Uncertainty must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Motion and Temporal Perception](04_motion_and_temporal_perception.md), [Sensor Fusion](06_sensor_fusion.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,100 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For state estimation and uncertainty, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### From the Bayes recursion to algorithms
+
+The formal problem section of this note gives the Bayes filter: predict with a motion model, then correct with a measurement. Practical estimators differ in how they represent the belief.
+
+| Estimator | Belief | Strength | Weak point |
+|---|---|---|---|
+| Kalman filter (KF) | Gaussian, linear models | Optimal and cheap | Real sensors are nonlinear |
+| Extended KF (EKF) | Gaussian, linearised once | Fast, standard on flight controllers | Linearisation error, overconfidence |
+| Unscented KF (UKF) | Gaussian, sigma points | No Jacobians, better for strong curvature | Costlier, still unimodal |
+| Particle filter | Weighted samples | Multimodal, handles global localisation | Samples grow exponentially with dimension |
+| Factor graph smoother | Gaussian around an optimum over many states | Relinearises, natural for loop closure | More compute and memory |
+
+The EKF update shows the quantities reused below. With innovation $`\nu`$ and innovation covariance $`S`$,
+
+```math
+\nu=z-h(\hat x^-),\quad S=HP^-H^{\top}+R,\quad K=P^-H^{\top}S^{-1},\quad \hat x=\hat x^-+K\nu,\quad P=(I-KH)P^-.
+```
+
+For pose, keep the mean on SE(3) and the covariance on a small error vector (the error-state filter, derived in [Solà](https://arxiv.org/abs/1711.02508)). Adding increments to a quaternion component by component breaks the unit norm and the covariance.
+
+### Factor graphs and preintegration
+
+A factor graph states the maximum a posteriori problem as a sum of local terms:
+
+```math
+X^{*}=\arg\min_X\sum_i\left\lVert h_i(X_i)-z_i\right\rVert^2_{\Sigma_i}.
+```
+
+Each camera match, IMU segment, wheel reading or loop closure is one factor touching a few variables, so the problem is sparse. Incremental solvers update only the affected part. [Dellaert and Kaess](https://www.cs.cmu.edu/~kaess/pub/Dellaert17fnt.pdf) is the standard introduction. Filters fold the past into one Gaussian; smoothers keep recent states and can correct old linearisation points. That is the main argument for optimisation-based visual-inertial systems, at the price of more compute.
+
+An IMU at 200 Hz or more would add too many states. **Preintegration** ([Forster et al.](https://arxiv.org/abs/1512.02363)) summarises all readings between keyframes i and j into one relative constraint that is independent of the global state:
+
+```math
+\Delta R_{ij}=\prod_{k=i}^{j-1}\mathrm{Exp}\left((\tilde\omega_k-b_g)\Delta t\right),\qquad
+\Delta v_{ij}=\sum_{k=i}^{j-1}\Delta R_{ik}(\tilde a_k-b_a)\Delta t.
+```
+
+A position term follows the same pattern. When the bias estimate changes, a first-order correction updates the summary without repeating the integration.
+
+### Observability
+
+Some states cannot be recovered from the available measurements, whatever the algorithm:
+
+- Visual-inertial odometry cannot observe global position and yaw: four directions. Roll and pitch are observable from gravity. VINS-Mono therefore optimises its pose graph in four degrees of freedom.
+- With one camera and an IMU, metric scale needs acceleration. At constant velocity, scale is poorly constrained.
+- Camera-IMU extrinsics need rotation about more than one axis.
+- An accelerometer bias of 0.05 m/s² integrates to 2.5 cm of position error in 1 s and 2.5 m in 10 s, if nothing corrects it.
+
+A naive EKF linearises at changing estimates and gains false information along unobservable directions, so its yaw covariance shrinks when it should not. [First-estimate Jacobians](https://docs.openvins.com/fej.html) and [invariant filters](https://arxiv.org/abs/1410.1465) are the standard remedies.
+
+### Testing whether the covariance is honest
+
+A filter is consistent when its errors match its reported covariance. Two statistics test this:
+
+```math
+\epsilon_{\mathrm{NEES}}=e^{\top}P^{-1}e,\qquad \epsilon_{\mathrm{NIS}}=\nu^{\top}S^{-1}\nu.
+```
+
+The normalised estimation error squared (NEES) needs ground truth; its mean should equal the state dimension. The normalised innovation squared (NIS) needs only the measurements and can run on the deployed robot; its mean should equal the measurement dimension. For 6-DoF pose averaged over 50 independent runs, the 95% interval is 5.1 to 7.0. A value of 20 means errors are about 1.8 times larger than claimed. Low values mean the filter is too cautious. Typical causes of high NEES are correlated measurements treated as independent, unmodelled time offset, and process noise tuned for a smooth plot.
+
+### Uncertainty from neural networks
+
+**Aleatoric** uncertainty comes from the data (blur, occlusion) and stays with more training. **Epistemic** uncertainty comes from missing training data and shrinks with it. [Kendall and Gal](https://arxiv.org/abs/1703.04977) learn the first by predicting a variance $`\sigma^2=e^{s}`$ under the loss
+
+```math
+L=\tfrac12 e^{-s}\lVert y-\hat y\rVert^2+\tfrac12 s.
+```
+
+That variance says nothing reliable about unfamiliar inputs. [Deep ensembles](https://arxiv.org/abs/1612.01474) address this through disagreement between independently trained models. [Ovadia et al.](https://arxiv.org/abs/1906.02530) compared methods under dataset shift: calibration tuned on clean data degraded, ensembles held up best, and about five members were enough. Five forward passes are often too expensive on a robot, so common compromises are a shared backbone with several heads or a distance in feature space.
+
+A network variance that enters a filter as $`R`$ must be checked with NIS like any other sensor.
+
+### Conformal prediction and its assumption
+
+Split conformal prediction wraps any model. Compute an error score $`s_i`$ on $`n`$ held-out examples and take the quantile
+
+```math
+\hat q=s_{(k)},\quad k=\lceil(n+1)(1-\alpha)\rceil,\qquad
+P\left(s_{\mathrm{new}}\le\hat q\right)\ge 1-\alpha.
+```
+
+Here $`s_{(k)}`$ is the k-th smallest score. No distributional form is needed. The [tutorial by Angelopoulos and Bates](https://arxiv.org/abs/2107.07511) covers variants. The limits matter for robots:
+
+- The guarantee is an average over situations. The method can be right 95% of the time overall and fail on every glass object.
+- It needs **exchangeable** data. Frames from one trajectory are correlated, so 10,000 frames from 20 episodes may carry little more information than 20 samples.
+- In closed loop, acting on the prediction changes which states are visited next, so calibration data from another policy no longer matches.
+
+Partial remedies exist. Calibrate with one score per episode, for instance the maximum error over the horizon, as in the spirit of [Lindemann et al.](https://arxiv.org/abs/2210.10254). [Adaptive conformal inference](https://arxiv.org/abs/2106.00170) adjusts the level online, $`\alpha_{t+1}=\alpha_t+\gamma(\alpha-\mathrm{err}_t)`$, and secures the long-run error frequency under arbitrary shift, with no promise for a given moment. Recalibrate whenever the policy, camera or site changes.
+
+### Defaults
+
+Use an error-state EKF or a small sliding-window smoother for ego motion, gate every update by NIS, and log NIS in production. Report calibration for every learned uncertainty on data from the robot's own closed-loop runs.
 
 ## Core Technical Ideas
 
@@ -158,7 +251,7 @@ is not an analysis.
 | AprilTag 3 | 2019 | fiducial system | High-reliability calibration and pose reference |
 | Factor graphs / GTSAM | 2012 | optimization | Unifies multi-sensor state estimation |
 | Deep Ensembles | 2017 | uncertainty | Practical epistemic uncertainty baseline |
-| Conformal prediction | 2021 | calibration | Finite-sample coverage framework |
+| Conformal prediction | 2005 | calibration | Finite-sample coverage framework |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -201,9 +294,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [State Estimation for Robotics (Barfoot), 2nd edition draft PDF](https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf)
+- [Factor Graphs for Robot Perception, 2017](https://www.cs.cmu.edu/~kaess/pub/Dellaert17fnt.pdf)
+- [On-Manifold Preintegration for Real-Time Visual-Inertial Odometry, IEEE T-RO 2016](https://arxiv.org/abs/1512.02363)
+- [OpenVINS evaluation metrics (ATE, RPE, NEES)](https://docs.openvins.com/eval-metrics.html)
+- [What Uncertainties Do We Need in Bayesian Deep Learning?, NIPS 2017](https://arxiv.org/abs/1703.04977)
+- [Can You Trust Your Model's Uncertainty?, NeurIPS 2019](https://arxiv.org/abs/1906.02530)
+- [A Gentle Introduction to Conformal Prediction, 2021](https://arxiv.org/abs/2107.07511)
+- [Conformal prediction beyond exchangeability, 2022](https://arxiv.org/abs/2202.13415)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

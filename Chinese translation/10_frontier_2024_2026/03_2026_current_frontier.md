@@ -1,9 +1,9 @@
 # 2026 年当前前沿
 
-> **英文原文：** [2026 Current Frontier](../../robotics-cv-knowledge-base/10_frontier_2024_2026/03_2026_current_frontier.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 前沿
-> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估2026 年当前前沿，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [2026 Current Frontier](../../robotics-cv-knowledge-base/10_frontier_2024_2026/03_2026_current_frontier.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 前沿  
+> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估“2026 年当前前沿”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [2025 年突破](02_2025_breakthroughs.md)、[空间智能](04_spatial_intelligence.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -14,15 +14,45 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-截至 2026 年 10 月 18 日，本节仍须视为暂定内容，但这一年的整体格局已经清晰。四条主线界定了 2026 年的研究前沿：人形机器人全身控制、世界动作模型、带记忆的可引导通用策略，以及通过竞技场（arena）与学习式模拟器进行的评估。公开声明的出现速度仍快于经同行评审、经独立复现的证据。
+本文描述截至 2026 年 12 月 29 日的 2026 年研究前沿。大多数性能数字来自系统的开发者；存在独立复现的地方，文中会指明。
 
-全身控制同时进入了多个工业技术栈。Figure 的 Helix 02（2 月）在其 200 Hz 视觉运动策略之下增加了一个 1 kHz 的学习式全身控制器；Google DeepMind 的 Gemini Robotics 2（2026 年 7 月 30 日）将其 VLA 从上半身扩展到搭载于 Apptronik Apollo 2 上的完整人形机器人，同时推出用于流式视频理解与多机器人协同的 ER 2，以及用于本地适配的 On-Device 2；NVIDIA 的 GR00T N1.6 与 N1.7 面向移动操作（loco-manipulation）；Boston Dynamics 开始为 Hyundai 和 DeepMind 生产电动版 Atlas。所报告的成功率仍远未达到工业级可靠性：Gemini Robotics 2 报告的拾取成功率视表面不同约为 46-76%。
+### 这一年的五个转变
 
-世界动作模型缩小了策略与预测模型之间的边界。NVIDIA 的 DreamZero（2 月）以 7 Hz 联合预测视频与动作，并构成 3 月 GTC 上发布的 GR00T N2 预览版的基础；Cosmos 3（6 月）在一个开放模型中统一了物理推理、视频生成与动作生成；1X 的世界模型（1 月）借助逆动力学将想象出的视频转换为动作。隐空间路线同样在扩展：RoboJEPA（10 月）报告了隐式世界模型误差在十二种具身形态上的计算量幂律，Yann LeCun 的 AMI Labs 为表示空间世界模型筹集了 10.3 亿美元种子轮融资。
+1. **全身控制成为一种学习得到的技能。** Figure 的 [Helix 02](https://www.figure.ai/news/helix-02)（1 月）在 200 Hz 的视觉运动策略之下加入了一个 1 kHz 的学习式控制器。[Gemini Robotics 2](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/)（7 月）将 VLA 扩展到完整的人形机器人，拾取成功率视表面不同为 46-76%。CoRL 最佳论文 [SuperMimic](https://arxiv.org/abs/2610.28480) 借助可微世界模型，在数小时内训练出一个人形机器人跟踪策略。
+2. **世界动作模型与 VLA 并列，成为默认设计之一。** [DreamZero](https://arxiv.org/abs/2602.15922)（2 月）和 [Cosmos 3](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)（5 月）催生了 [GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)（11 月），后者联合预测视频与动作。
+3. **策略获得了记忆与可引导性。** [MEM](https://arxiv.org/abs/2603.03596) 和 [RoboTTT](https://arxiv.org/abs/2607.15275) 将可用的历史延长到数分钟。[π0.7](https://arxiv.org/abs/2604.15483) 接受混合了文本、元数据和目标图像的提示。
+4. **通用多模态模型成为机器人策略。** 9 月，参数冻结的 [GPT-6 Astra](https://arxiv.org/abs/2609.24170) 在 RoboDojo 上的 41 个策略中排名第一。到 12 月，这类模型已在 [PhAIL](https://arxiv.org/abs/2612.16633) 实体机器人基准上以完成率领先，但速度只有学习式策略的一小部分。
+5. **评估跟了上来，并纠正了既有结论。** 一项[针对五个仿真基准的审查](https://arxiv.org/abs/2606.04233)发现，一个不接收语言输入的微型模型几乎能达到 LIBERO 上的最好结果。
 
-通用策略变得更可引导、持续时间更长。Physical Intelligence 的 MEM（3 月）加入多尺度记忆以处理超过十分钟的任务；pi0.7（4 月）接受由子任务文本、元数据与子目标图像混合组成的提示，据报道可比肩经强化学习调优的专用模型，其 API 测试版已于 2026 年 10 月 13 日开放。Generalist 的 GEN-1（4 月）声称使用了超过 500,000 小时的训练数据。在感知方面，前馈式 4D 重建摘得 CVPR 2026 最佳论文（D4RT），SAM 3、DINOv3 以及 VGGT 类模型成为标准前端。
+### 最佳证据说明了什么
 
-2026 年余下时间的研究标准应继续着眼于纵向与运行层面：未见场地部署、两次干预之间的小时数、施加扰动后的恢复、校准过的停止决策、全身碰撞安全，以及对遥操作或远程协助的透明核算。值得关注的事项包括承诺中的 GR00T N2 发布、11 月的 CoRL 2026，以及是否有任何人形机器人部署公布计入干预的可靠性数据。对本笔记的更新应引用带日期的技术报告、论文、基准协议或可复现的发布，并明确将其与媒体报道或公司声明区分开来。
+| 问题 | 2026 年的最佳证据 | 解读 |
+|---|---|---|
+| 世界动作模型是否优于 VLA？ | [匹配条件下的对比](https://arxiv.org/abs/2612.41454)：114 项仿真任务中 62 胜 20 平；真实任务中为 78% 对 72% | 优势不大，且取决于视频监督 |
+| 策略能否重新组合已掌握的技能？ | [组合性研究](https://arxiv.org/abs/2612.30380)：几乎完全失败 | 尚未解决 |
+| 机器人与人相比如何？ | [PhAIL](https://arxiv.org/abs/2612.16633)：最好的语言模型为 81.1%，人类遥操作员为 95.6%；在多步任务上，任何自主系统最高只有 37% | 简单任务已经接近，连续多步任务仍相去甚远 |
+| 人类视频是否有帮助？ | [GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)：使用完整数据集时，任务进度从 50% 升至 70% | NVIDIA 称有帮助；如何选择数据最好仍有争议 |
+| 人形机器人能否胜任工厂工作？ | [Atlas 试点](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/)：完成 98% 的零件排序，约每 20 分钟一次人工干预，速度为要求的一半 | 在有人监督的条件下接近可用 |
+
+### 长任务
+
+[2026 年 BEHAVIOR Challenge](https://behavior.stanford.edu/challenge/) 的获胜方案完成了 100 项仿真家庭任务中的 48.2%。它是一个[编写并修复程序的视觉-语言智能体](https://arxiv.org/abs/2612.35965)，在合适的地方调用学习式策略。因此，显式结构重新具备了竞争力，只是如今由模型而不是由人来编写。Physical Intelligence 报告称，[π1](https://hol.org/blog/physical-intelligence-pi1)（12 月 16 日）在时长近七分钟的任务上仍能保持一半的期望进度。该测试由公司自行完成。
+
+### 感知
+
+动态场景的前馈式重建获得 CVPR 2026 最佳论文奖（[D4RT](https://arxiv.org/abs/2512.08924)）。SAM 3、DINOv3 和 VGGT 类模型已是标准前端。策略仍会在简单的感知变化上失败：[即使注意力跟随了被移动的物体，它们仍会伸向训练中见过的位置](https://arxiv.org/abs/2611.32206)。
+
+### 2026 年底仍然缺少什么
+
+- 持续数月、计入每一次人工干预的可靠性数据。Atlas 试点只覆盖了一周。
+- 对各公司所报告的扩展律的独立复现。
+- 最强系统的开放权重。GR00T 2 曾承诺于 12 月发布，但截至 12 月 29 日仍未找到。
+- 将力觉和触觉作为最大规模模型的输入。
+- 通用模型的安全行为。GPT-6 Astra 的首次真实机器人测试因出现不安全动作而中止。
+
+### 阅读准则
+
+在接受一项 2026 年的声明之前，先查明试验次数、人工干预情况、相对于人的速度，以及测试由谁进行。应优先采信带置信区间的实体实验结果，而不是仿真得分；在仿真得分中，应优先采信同时报告了基准扰动版本结果的得分。
 
 ## 核心技术思想
 
@@ -103,11 +133,12 @@
 | Gemini Robotics | 2025 | VLA | 将多模态模型扩展到灵巧的物理动作 |
 | Helix | 2025 | 人形机器人 VLA | 展示了异步的语义推理与 200 Hz 控制 |
 | pi0.5 | 2025 | VLA | 借助异构联合训练面向未见家庭环境的泛化 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
 | V-JEPA 2 | 2025 | 隐空间世界模型 | 支持动作条件规划的自监督视频模型 |
 | Helix 02 | 2026 | 人形机器人 VLA | 在 200 Hz 策略之下新增 1 kHz 的学习型全身控制器 |
 | Cosmos 3 | 2026 | 世界基础模型 | 统一物理推理、视频生成与动作生成的开放模型 |
+| GR00T 2 | 2026 | 世界动作模型 | 在夹爪、灵巧手与人形机器人上联合预测未来视频与动作 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -160,10 +191,12 @@
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

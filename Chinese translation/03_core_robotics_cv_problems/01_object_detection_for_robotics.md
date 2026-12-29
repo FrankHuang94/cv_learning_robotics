@@ -1,9 +1,9 @@
 # 面向机器人的目标检测
 
-> **英文原文：** [Object Detection for Robotics](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/01_object_detection_for_robotics.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估面向机器人的目标检测，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Object Detection for Robotics](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/01_object_detection_for_robotics.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“面向机器人的目标检测”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [任务地图](00_task_map.md)、[位姿估计与 6D 位姿](02_pose_estimation_and_6d_pose.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,63 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就面向机器人的目标检测而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 机器人需要检测器提供什么
+
+检测器返回一组实例，每个实例带有区域、标签或短语以及得分。机器人用该区域裁剪深度图，因此掩码比边界框更有价值：围住杯子的边界框也包含了杯子后面的桌面。常见做法是把掩码向内腐蚀几个像素，再取深度中位数，这样可以去掉轮廓处的混合像素。
+
+图像中的尺寸限制了其他一切。宽度为 $`X`$、距离为 $`Z`$ 的物体覆盖 $`fX/Z`$ 个像素。当 $`f=600`$ px 时，10 mm 的螺钉在 1 m 处占 6 px，在 0.3 m 处占 20 px。COCO 把小于 32 × 32 px 的物体都算作小物体，所以常用的补救办法是腕部相机，或把高分辨率图像切块处理。
+
+### 方法家族
+
+| 家族 | 代表方法 | 适用情形 | 弱点 |
+|---|---|---|---|
+| 闭集、实时 | Faster R-CNN、RT-DETR、RF-DETR | 物品清单固定，且可以标注图像 | 未知物品会漏检，或被强行归入已知类别 |
+| 开放词汇 | OWLv2、Grounding DINO、YOLO-World、SAM 3 | 物品清单会变化，或指令以语言给出 | 得分随提示词变化；会“找到”不存在的物体 |
+| 类别无关实例 | UOIS-Net、带提示的 SAM 2 | 身份无关紧要的料箱与杂乱场景 | 相互接触的物品被合并，印刷图案被切碎 |
+| CAD 或样例匹配 | CNOS | 商品目录每周变化，重新训练太慢 | 外观相近或无纹理的物品 |
+
+已报告的速度：RT-DETR-R50 在 COCO 上达到 53.1 AP，在 T4 GPU 上为 108 FPS。YOLO-World 未在 LVIS 上训练，在 LVIS 上达到 35.4 AP，在 V100 上为 52 FPS。Meta 报告 SAM 3 在 H200 上处理一张含 100 多个物体的图像需要 30 ms。机器人的嵌入式计算机要慢好几倍，因此请在目标硬件上实测。
+
+### 平均精度掩盖了什么
+
+```math
+\mathrm{AP}=\frac{1}{10}\sum_{\tau\in\{0.50,0.55,\dots,0.95\}}\int_0^1 p_\tau(r)\,dr
+```
+
+- **阈值。** AP 对所有置信度水平积分，而机器人只在一个水平上运行。请报告该工作点上的精确率和召回率。SAM 3 的作者正是出于这个原因更换了指标，只对得分高于 0.5 的预测评分。
+- **不存在的物体。** 不含目标的图像对 AP 影响很小，而被派去取一件不存在物体的机器人会对每一次误检采取行动。Described Object Detection 包含这类负样本。在 SAM 3 的一项消融实验中，加入困难负样本短语使图像级存在性相关系数从 0.44 升至 0.68。
+- **定位。** 两个宽度同为 $`w`$、横向错开 $`d`$ 的边界框，其 $`\mathrm{IoU}=(w-d)/(w+d)`$。IoU 为 0.5 意味着 $`d=w/3`$，0.75 意味着 $`d=w/7`$。对 60 mm 的物体，二者分别是 20 mm 和 8.6 mm。开口 85 mm 的夹爪只能容忍 12.5 mm，所以在 IoU 0.5 下算“正确”的检测仍可能导致碰撞。
+- **身份。** 要在之后再次拿起“同一个杯子”，需要跟踪质量。HOTA 在每个定位阈值上取检测准确度与关联准确度的几何平均。
+
+### 把置信度当作决策变量
+
+当行动的期望代价低于再看一次的期望代价时，才采取行动：
+
+```math
+p \;>\; \frac{C_{\mathrm{FP}}}{C_{\mathrm{FP}}+C_{\mathrm{FN}}}
+```
+
+如果一次错误抓取需要 30 s 恢复，一次多余的重新观察需要 3 s，阈值就是 0.91。这一规则只有在 $`p`$ 经过校准时才有效。现代网络往往过度自信，在少量来自该机器人的留出图像上做温度缩放是最简单的修正。开放词汇模型需要对每个提示词做这项检查。
+
+连续帧带有相同的误差，因此对同一视角的十帧取平均几乎不增加证据。先移动相机，再计入第二票。为跟踪保留低分边界框：ByteTrack 表明，其中许多是被遮挡的物体，属于已有的轨迹。
+
+### 检测特有的失效案例
+
+- 两个并排放置的相同箱子变成一个掩码，抓取点落在接缝上。
+- 包装上的产品照片被检测为产品本身。检查掩码内部的深度起伏可以发现这一点。
+- 夹爪被检测为物体，或挡住了目标。请用正运动学把它遮掉。
+- 模态边界框只覆盖可见部分，因此在遮挡下其中心会偏移。
+- 开放集场景中的新物体会以高置信度得到已知标签。
+
+### 默认选择
+
+- **固定目录：** 用自己的图像（包括空场景）微调一个实时检测器，并在运行日志上调节阈值。
+- **开放物品清单：** 以低频率运行开放词汇分割器做初始化，以帧率运行掩码跟踪器。
+- **始终：** 在运动之前，把由掩码和深度得到的公制尺寸与预期的物体尺寸做比较。
+
+常见物体类别能以机器人所需的速度被检测，这一点已有定论。当策略直接使用图像时是否还需要单独的检测器，仍有争议。在系统必须清点物品、记录决策或拒绝请求的场合，检测器依然存在。
 
 ## 核心技术思想
 
@@ -97,7 +153,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 - **SAM 3 “Segment Anything with Concepts”**（Meta，2025 年 11 月，ICLR 2026）
   - 在图像和视频中返回与某个名词短语或图像示例相匹配的所有实例。
-  - 提出了包含约 270,000 个概念的 SA-Co 基准。
+  - 提出了 SA-Co 基准，论文称其包含 207,000 个不重复的概念（代码仓库则写为 270,000 个）。
   - 在很大程度上取代了 Grounded-SAM 式“检测器加分割器”的流水线。
 - **DINOv3**（Meta，2025 年 8 月）：一个 7B 自监督骨干网络（另有蒸馏版本），其冻结特征在稠密任务上可与专用模型相媲美。
 - **SigLIP 2**（2025 年 2 月）。
@@ -111,6 +167,13 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
   - 对不存在物体的校准拒识。
 - 概念提示很容易“找到”一个实际并不存在的物体。评测应包含负例查询。
 
+**更新：2025 年下半年至 2026 年**
+
+- **[SAM 3.1](https://ai.meta.com/blog/segment-anything-model-3/)**（2026 年 3 月）可直接替换 SAM 3。据 Meta 称，它单次前向最多可跟踪 16 个物体，并在单块 H100 上将视频吞吐量从 16 FPS 翻倍至 32 FPS。
+- **[LocateAnything](https://arxiv.org/abs/2605.27365)**（NVIDIA，2026 年 5 月）一步即可解码出完整的框或点，训练数据为 1.38 亿个样本。
+
+**来源：** [SAM 3](https://arxiv.org/abs/2511.16719) · [DINOv3](https://arxiv.org/abs/2508.10104) · [SigLIP 2](https://arxiv.org/abs/2502.14786) · [Perception Encoder](https://arxiv.org/abs/2504.13181)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -119,6 +182,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 | DETR | 2020 | 检测器 | 无需手工设计锚框的集合预测 |
 | OWL-ViT | 2022 | 开放词汇检测器 | 文本条件的长尾检测 |
 
@@ -163,9 +227,17 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [SAM 3: Segment Anything with Concepts, 2025](https://arxiv.org/abs/2511.16719)
+- [DETRs Beat YOLOs on Real-time Object Detection (RT-DETR), 2023](https://arxiv.org/abs/2304.08069)
+- [Grounding DINO, 2023](https://arxiv.org/abs/2303.05499)
+- [Described Object Detection, NeurIPS 2023](https://arxiv.org/abs/2307.12813)
+- [CNOS: CAD-based Novel Object Segmentation, ICCV 2023 workshop](https://arxiv.org/abs/2307.11067)
+- [On Calibration of Modern Neural Networks, ICML 2017](https://arxiv.org/abs/1706.04599)
+- [TIDE: A General Toolbox for Identifying Object Detection Errors, 2020](https://arxiv.org/abs/2008.08115)
+- [ByteTrack, 2021](https://arxiv.org/abs/2110.06864)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

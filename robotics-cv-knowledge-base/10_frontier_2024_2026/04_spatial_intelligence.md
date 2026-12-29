@@ -1,8 +1,8 @@
 # Spatial Intelligence
 
-> **Last Updated:** 2026-10-18
-> **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Spatial Intelligence must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Frontier  
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Spatial Intelligence must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [2026 Current Frontier](03_2026_current_frontier.md), [World Model vs VLA](05_world_model_vs_vla.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -161,6 +161,14 @@ is not an analysis.
 
 **Why this matters.** Together these developments make the "spatial answer in the robot's frame" requirement above testable at scale. Benchmarks still rarely verify spatial answers through executed actions.
 
+**Update: October to December 2026**
+
+- **[Molmo 3](https://allenai.org/blog/molmo3)** (Ai2, December 2026) is an open vision-language model that adds metric depth, surface normals, multi-view correspondence and 3D boxes to pointing.
+- **[World Labs' Atlas](https://arxiv.org/abs/2612.12474)** (December 2026) treats reconstruction and generation as one view-synthesis problem. World Labs has become part of AMD.
+- **Distractors still break spatial grounding.** In [MolmoSpaces-CommonSense](https://arxiv.org/abs/2610.41377) success falls by more than half as distractors increase, and policies take the wrong object 30% of the time in clutter.
+
+**Sources:** [Gemini Robotics 1.5 technical report](https://arxiv.org/abs/2510.03342) · [Gemini Robotics-ER 1.6](https://deepmind.google/blog/gemini-robotics-er-1-6/) · [Cosmos Reason 2 (NVIDIA)](https://huggingface.co/blog/nvidia/nvidia-cosmos-reason-2-brings-advanced-reasoning) · [MolmoAct](https://arxiv.org/abs/2508.07917) · [VGGT](https://arxiv.org/abs/2503.11651) · [D4RT](https://arxiv.org/abs/2512.08924)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -170,11 +178,12 @@ is not an analysis.
 | Gemini Robotics | 2025 | VLA | Extended a multimodal model toward dexterous physical action |
 | Helix | 2025 | humanoid VLA | Demonstrated asynchronous semantic and 200 Hz control |
 | pi0.5 | 2025 | VLA | Targeted unseen-home generalization with heterogeneous co-training |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
 | V-JEPA 2 | 2025 | latent world model | Self-supervised video model with action-conditioned planning |
 | Helix 02 | 2026 | humanoid VLA | Adds a 1 kHz learned whole-body controller beneath the 200 Hz policy |
 | Cosmos 3 | 2026 | world foundation model | Open model unifying physical reasoning, video generation, and actions |
+| GR00T 2 | 2026 | world action model | Predicts future video and actions together across grippers, hands, and humanoids |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -187,6 +196,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | BEHAVIOR-1K | household activities | task and predicate success | Moves evaluation toward long-horizon physical state change |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
+| VSI-Bench | video spatial reasoning | question-answering accuracy | Over 5,000 questions on layout, distance, and size from video |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -227,10 +237,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

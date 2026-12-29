@@ -1,9 +1,9 @@
 # 概述
 
-> **英文原文：** [Overview](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/00_overview.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估概述，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Overview](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/00_overview.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“概述”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向操作的感知](01_perception_for_manipulation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,74 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就概述而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 由嵌套回路构成的控制栈
+
+机器人同时闭合多个回路。每个内层回路都应明显快于包围它的外层回路（常用经验是快 5 到 10 倍），这样外层就可以把内层视为已经稳定。相机信息从中间层和上层进入。
+
+| 层级 | 典型频率 | 决定什么 | 需要感知什么 |
+|---|---|---|---|
+| 关节力矩与阻抗 | 400 Hz 到 1 kHz | 跟踪位姿、速度或力的电机力矩 | 编码器、关节力矩、腕部力 |
+| 学习策略或视觉伺服 | 10 到 200 Hz | 下一个关节或夹爪目标 | 低延迟图像、手与物体的相对位姿 |
+| 局部规划器 | 5 到 20 Hz | 未来几秒的无碰撞运动 | 附近的几何结构、移动障碍物 |
+| 语义模型或 VLA 主干 | 1 到 10 Hz | 当前子目标 | 哪些物体、哪条指令、哪个阶段 |
+| 任务规划器 | 事件触发 | 技能顺序、恢复 | 物体关系、上一步的结果 |
+
+已发表的系统符合这一模式：
+
+- [Franka 的控制接口](https://frankarobotics.github.io/docs/overview.html)以 1 kHz 交换指令与状态。
+- [HIL-SERL](https://arxiv.org/abs/2410.21845) 向 1 kHz 的阻抗控制器发送 10 Hz 的设定点。
+- [Diffusion Policy](https://arxiv.org/abs/2303.04137) 以 10 Hz 预测指令，并插值到 125 Hz。
+- [基于第一人称深度的足式运动](https://arxiv.org/abs/2211.07638)大约每 100 ms 使用一帧相机图像，配合 50 Hz 的策略和 400 Hz 的关节控制器。
+- [Helix](https://www.figure.ai/news/helix) 以 7 到 9 Hz 运行语义模型，以 200 Hz 运行动作模型（公司自报，2025 年 2 月）。
+
+### 各层频率由什么决定
+
+感知延迟期间发生的运动会直接变成位置误差：
+
+```math
+e_{\text{stale}} \approx v_{\text{rel}}\,\tau, \qquad \tau = t_{\text{capture}} + t_{\text{inference}} + t_{\text{actuation}}
+```
+
+当 $`\tau = 150`$ ms 时，以 0.25 m/s 运动的机械臂与图像所示位置相差 38 mm；在 2 cm/s 时，误差为 3 mm。这就是机械臂在接触前要减速的原因。以 1 m/s 运动的移动底盘会累积 15 cm 误差，许多导航任务可以容忍。
+
+接触给出了更严格的限制。如果等效刚度为 $`10^4`$ N/m，机械臂以 2 cm/s 前进，那么 100 ms 的视觉延迟会带来 2 mm 的额外压入和 20 N 的力。因此力必须在视觉回路之下调节，由阻抗控制或快速触觉回路完成。
+
+### 操作与导航的差别
+
+| 属性 | 操作 | 导航 |
+|---|---|---|
+| 接触的作用 | 接触就是目标 | 避免接触，足和轮除外 |
+| 有用的精度 | 1 到 10 mm，紧配合插入低于 1 mm | 5 到 25 cm |
+| 关键坐标系 | 物体相对夹爪 | 机器人相对地图和附近障碍物 |
+| 世界模型的范围 | 1 m 以内，数秒到数分钟 | 数十米，数分钟到数月 |
+| 主要误差来源 | 手部遮挡、光亮零件上的深度、打滑 | 漂移、过时的地图、移动的人 |
+| 常用指标 | 重复试验的成功率、节拍时间 | 成功率、路径效率（SPL）、碰撞 |
+
+[Nav2 的默认参数](https://raw.githubusercontent.com/ros-navigation/navigation2/main/nav2_bringup/params/nav2_params.yaml)体现了导航的尺度：5 cm 的地图栅格、25 cm 的目标容差、20 Hz 的控制器、5 Hz 的局部代价地图和 1 Hz 的全局代价地图。操作没有类似的默认值，因为容差取决于任务。
+
+### 移动操作内部的交接
+
+底盘停在距目标 25 cm 以内，就给机械臂留下了 25 cm 的误差需要消化。[Mobile ALOHA](https://arxiv.org/abs/2401.02117) 测得，回放半径 1 m 的 180 度转弯底盘动作时误差超过 10 cm，而且其任务的所有开环回放都失败了。标准的补救办法有三步：停下底盘或让它减速，在相机或夹爪坐标系中重新估计目标，然后让机械臂相对该估计运动。
+
+整机测试中可以看到误差的串联：
+
+- [OK-Robot](https://arxiv.org/abs/2401.12202)（2024 年）在 10 个真实家庭中完成了 58.5% 的抓取-放置任务，清理杂物后为 82.4%。操作造成的失败多于导航。
+- [HomeRobot](https://arxiv.org/abs/2306.11565) 的强化学习基线（2023 年）在 20 次真实试验中有 70% 找到物体，45% 将其抓起，20% 完成任务。
+
+### 已有定论与仍有争议之处
+
+已有定论的是：力矩或阻抗控制位于视觉之下；基于地图的几何导航在室内是可靠的；仅靠相机频率无法处理接触。
+
+仍有两个问题未决。第一，学习模型应当止步于哪里：语言形式的子目标、路径点，还是关节目标。第二，当机器人数据足够多时，感知与动作之间是否仍需要显式的几何状态。
+
+### 接下来读什么
+
+- 操作各阶段的容差：[面向操作的感知](01_perception_for_manipulation.md)
+- 地图、代价地图与学习型导航：[面向移动导航的感知](02_perception_for_mobile_navigation.md)
+- 延迟、稳定性与安全过滤器：[闭环机器人视觉](07_closed_loop_robot_vision.md)
+- 真实硬件上的时序：[算力、延迟与部署](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md)
 
 ## 核心技术思想
 
@@ -134,9 +201,15 @@
 
 ## 延伸阅读
 
+- [Learning robust perceptive locomotion for quadrupedal robots in the wild, Science Robotics 2022](https://arxiv.org/abs/2201.08117)
+- [OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
+- [HomeRobot: Open-Vocabulary Mobile Manipulation, 2023](https://arxiv.org/abs/2306.11565)
+- [Mobile ALOHA: Learning Bimanual Mobile Manipulation with Low-Cost Whole-Body Teleoperation, 2024](https://arxiv.org/abs/2401.02117)
+- [The Marathon 2: A Navigation System (Nav2), IROS 2020](https://arxiv.org/abs/2003.00368)
+- [Franka Control Interface documentation](https://frankarobotics.github.io/docs/overview.html)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

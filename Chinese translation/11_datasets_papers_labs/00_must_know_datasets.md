@@ -1,9 +1,9 @@
 # 必知数据集
 
-> **英文原文：** [Must Know Datasets](../../robotics-cv-knowledge-base/11_datasets_papers_labs/00_must_know_datasets.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。评估必知数据集，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Must Know Datasets](../../robotics-cv-knowledge-base/11_datasets_papers_labs/00_must_know_datasets.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。  
 > **相关章节：** [必读论文](01_must_read_papers.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,91 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就必知数据集而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 如何使用本目录
+
+按照你需要变化的变量（物体、场景、机器人、视角、任务）选择数据集，然后核对四件事：许可证；是否包含相机标定以及标定是否可信；动作如何定义、频率是多少；测试划分是否留出了你关心的因素。下列规模均为作者所述。链接指向论文或项目主页。
+
+### 机器人操作示范
+
+| 数据集 | 规模与传感器 | 适合 | 主要注意事项 |
+|---|---|---|---|
+| [Open X-Embodiment](https://arxiv.org/abs/2310.08864)，2023 | 100 万条以上轨迹，22 种机器人，由 60 个数据集汇集而成 | 跨机器人预训练 | 动作定义、相机和质量混杂；少数来源占主导 |
+| [DROID](https://droid-dataset.github.io/)，2024 | 7.6 万条轨迹，350 h，564 个场景；Franka，两台外部立体相机和一台腕部相机 | 单一机器人上的场景多样性 | 最初的标定有噪声；2025 年 4 月为 3.6 万个片段提供了改进标定 |
+| [BridgeData V2](https://rail-berkeley.github.io/bridgedata/)，2023 | 60096 条轨迹，24 个环境，WidowX 250 | 低成本、可复现的基线研究 | 玩具厨房、轻小物体、控制频率低 |
+| [AgiBot World](https://arxiv.org/abs/2503.06669)，2025 | 100 万条以上轨迹，217 个任务，约 100 台双臂机器人 | 长时程、双臂和灵巧任务 | CC BY-NC-SA 许可；单一机器人系列 |
+| [RoboMIND](https://arxiv.org/abs/2412.13877)，2024 | 10.7 万条轨迹，479 个任务，四种机器人 | 在统一规程下比较具身形态；5000 条带标注的失败 | 实验室场景 |
+| [RH20T](https://rh20t.github.io/)，2023 | 11 万条高接触序列，含力、音频和 8 到 10 台外部相机 | 利用力和声音学习 | 需要协调多种机器人配置 |
+| [FurnitureBench](https://arxiv.org/abs/2305.12821)，2023 | 200 h 以上，5000 条以上示范，零件可 3D 打印 | 他人可以复现的长时程装配 | 难度高；多数策略在后期阶段失败 |
+
+### 抓取、物体与 6D 位姿
+
+| 数据集 | 规模与传感器 | 适合 | 主要注意事项 |
+|---|---|---|---|
+| [GraspNet-1Billion](https://graspnet.net/)，2020 | 190 个杂乱场景，88 个物体，11 亿个抓取标注，两台 RGB-D 相机 | 平行夹爪抓取检测 | 物体少；抓取标注由计算得到，并未执行 |
+| [ACRONYM](https://arxiv.org/abs/2011.09584)，2020 | 1770 万个仿真抓取，8872 个物体 | 训练抓取采样器 | 仿真接触；只有网格 |
+| [DexGraspNet](https://arxiv.org/abs/2210.02697)，2022 | 132 万个 ShadowHand 抓取，5355 个物体 | 灵巧抓取生成 | 单一灵巧手、静态抓取、非商业许可 |
+| [YCB-Video](https://arxiv.org/abs/1711.00199)，2017 | 92 段视频，133827 帧，21 个物体 | 经典 6D 位姿基线 | 已饱和；相邻帧近乎重复 |
+| [BOP](https://bop.felk.cvut.cz/datasets/)，持续更新 | 以统一格式收录众多位姿数据集，含工业和手持物体数据集 | 公平的位姿比较，包括未见物体 | 要看清结果来自哪个赛道 |
+| [DexYCB](https://dex-ycb.github.io/)，2021 | 58.2 万帧 RGB-D，10 名受试者，20 个物体，8 个视角 | 手物位姿、递接 | 实验室背景，非商业许可 |
+| [Objaverse](https://objaverse.allenai.org/)，2022 | 80 万个以上 3D 模型；XL 版超过 1000 万 | 合成数据、仿真资产 | 尺度和物理属性未知；许可证因物体而异 |
+
+### 导航、里程计与驾驶
+
+| 数据集 | 规模与传感器 | 适合 | 主要注意事项 |
+|---|---|---|---|
+| [TUM RGB-D](https://cvg.cit.tum.de/data/datasets/rgbd-dataset)，2012 | 39 段 Kinect 序列，带动作捕捉位姿 | 最初的 SLAM 测试 | 室内地点少，传感器老旧，接近饱和 |
+| [EuRoC MAV](https://projects.asl.ethz.ch/datasets/euroc-mav/)，2016 | 无人机立体相机 20 fps，IMU 200 Hz，激光跟踪或动捕真值 | 视觉惯性里程计 | 标定干净，地点少 |
+| [KITTI odometry](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)，2012 | 22 段立体与 LiDAR 序列，39.2 km | 户外里程计 | 单一城市、天气良好、已饱和 |
+| [TartanAir](https://tartanair.org/)，2020 | 照片级仿真：立体、深度、LiDAR、IMU、光流 | 在高难度运动上训练学习式 SLAM | 合成图像 |
+| [SCAND](https://arxiv.org/abs/2203.15041)，2022 | 8.7 h，138 条轨迹，25 英里社交导航驾驶 | 在人群中移动 | 规模小；两种机器人 |
+| [nuScenes](https://arxiv.org/abs/1903.11027)，2019 | 1000 个 20 s 场景；6 台相机、5 台雷达、LiDAR | 多传感器 3D 检测、占据 | 两座城市；标注频率 2 Hz |
+| [Waymo Open](https://arxiv.org/abs/1912.04838)，2019 | 1150 个 20 s 场景，LiDAR 与相机 | 高质量 3D 检测与跟踪 | 非商业条款 |
+
+### 三维场景
+
+| 数据集 | 规模与传感器 | 适合 | 主要注意事项 |
+|---|---|---|---|
+| [ScanNet](https://arxiv.org/abs/1702.04405)，2017 | 1513 次扫描，250 万个 RGB-D 视图 | 3D 分割、检测 | 图像模糊，网格不完整 |
+| [ScanNet++](https://scannetpp.mlsg.cit.tum.de/scannetpp/)，2023 | v2 含 1000 个以上场景；激光扫描、单反相机、iPhone | 新视角合成、精细几何 | 有使用条款；静态场景 |
+| [HM3D](https://aihabitat.org/datasets/hm3d/)，2021 | 1000 个建筑扫描 | 仿真中的目标物体导航 | 静态网格；仅限学术使用 |
+| [3RScan](https://arxiv.org/abs/1908.06109)，2019 | 478 个房间随时间的 1482 次扫描 | 变化检测、重新定位被移动的物体 | 质量一般 |
+
+### 第一人称人类视频
+
+| 数据集 | 规模与传感器 | 适合 | 主要注意事项 |
+|---|---|---|---|
+| [Ego4D](https://ego4d-data.org/)，2021 | 3670 h，74 个地点，9 个国家 | 视觉预训练、情景记忆 | 手部位姿很少；需签署许可 |
+| [Ego-Exo4D](https://arxiv.org/abs/2311.18259)，2023 | 1286 h，740 人，同步第一与第三人称 | 把观察者视角与执行者视角对应起来 | 以运动、音乐和维修为主，家务较少 |
+| [EPIC-KITCHENS-100](https://arxiv.org/abs/2006.13256)，2020 | 100 h，9 万个动作，45 个厨房 | 动作预测 | 仅限厨房；非商业 |
+| [EgoDex](https://arxiv.org/abs/2505.11709)，2025 | 829 h，含 3D 手与手指跟踪，194 个桌面任务 | 从人手预训练操作 | 遮挡时头显跟踪有误差；禁止演绎许可 |
+| [Egocentric-10K](https://huggingface.co/datasets/builddotai/Egocentric-10K)，2025 | 工厂内 10000 h，带内参的鱼眼相机，Apache-2.0 | 规模、真实工作 | 未列出手部位姿或动作标注 |
+| [HOT3D](https://facebookresearch.github.io/hot3d/)，2024 | 833 min，19 名受试者，33 个物体，头戴相机 | 从头戴设备估计手和物体位姿 | 物体少 |
+
+### 触觉
+
+| 数据集 | 规模与传感器 | 适合 | 主要注意事项 |
+|---|---|---|---|
+| [Touch and Go](https://touch-and-go.github.io/)，2022 | 对约 3971 个物体的 1.39 万次触摸，GelSight 与视频 | 视触觉表示学习 | 由人触探；没有机器人动作 |
+| [TVL](https://arxiv.org/abs/2402.13232)，2024 | 4.4 万个视觉-触觉对，带文本 | 触觉与语言对齐 | 90% 的标注来自 GPT-4V |
+
+### 仿真套件
+
+| 套件 | 内容 | 适合 | 主要注意事项 |
+|---|---|---|---|
+| [LIBERO](https://libero-project.github.io/main.html)，2023 | 130 个带语言标注的任务 | 快速比较 VLA | 已饱和：微调模型超过 95% |
+| [CALVIN](https://arxiv.org/abs/2112.03227)，2021 | 34 个任务，约 24 h 自由玩耍数据 | 连续语言指令 | 单一桌面 |
+| [RoboCasa](https://robocasa.ai/)，2024 与 2026 | RoboCasa365：365 个厨房任务，2500 个以上场景 | 场景与任务多样性 | 运行开销大 |
+| [BEHAVIOR-1K](https://behavior.stanford.edu/)，2022 | 1000 项活动，50 个场景，9000 个以上物体 | 长时程家务 | 仿真器沉重；绝对得分低 |
+| [ManiSkill3](https://www.maniskill.ai/)，2024 | 跨 12 个领域的 GPU 并行任务 | 带渲染的快速强化学习 | 没有单一的标准排行榜 |
+| [SIMPLER](https://simpler-env.github.io/)，2024 | 真实 Google Robot 和 WidowX 平台的仿真复制 | 检验仿真能否预测真实排名 | 任务少 |
+
+### 避免浪费数月的三个习惯
+
+1. **训练前先回放。** 在仿真或机器人上回放记录的动作。错误的坐标系、夹爪符号和时间偏移几分钟内就会暴露。
+2. **按场景或物体划分。** 随机按帧划分会抬高上述每张表中的结果。
+3. **阅读每个组成部分的许可证。** 许可宽松的代码仓库常常包裹着非商业数据。这里有若干数据集禁止商业训练。
 
 ## 核心技术思想
 
@@ -89,7 +173,7 @@
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| Papers with Code | 2018 | 索引 | 关联方法、代码与基准 |
+| Papers with Code | 2018 | 索引 | 关联方法、代码与基准；2025 年 7 月关停，2026 年 5 月在 paperswithcode.co 重新上线 |
 | Hugging Face LeRobot | 2024 | 开放生态 | 统一数据集、策略与硬件接口 |
 | Open X-Embodiment | 2023 | 社区数据集 | 协调跨机构的机器人数据 |
 | ROS 2 | 2017 | 中间件 | 面向生产的通信与工具链 |
@@ -135,9 +219,14 @@
 
 ## 延伸阅读
 
+- [Open X-Embodiment: Robotic Learning Datasets and RT-X Models, 2023](https://arxiv.org/abs/2310.08864)
+- [DROID project page and documentation, 2024](https://droid-dataset.github.io/)
+- [BOP: Benchmark for 6D Object Pose Estimation](https://bop.felk.cvut.cz/datasets/)
+- [A benchmark for the evaluation of RGB-D SLAM systems, IROS 2012](https://doi.org/10.1109/IROS.2012.6385773)
+- [LeRobotDataset v3.0 documentation](https://huggingface.co/docs/lerobot/lerobot-dataset-v3)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

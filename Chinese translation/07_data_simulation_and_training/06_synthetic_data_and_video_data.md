@@ -1,9 +1,9 @@
 # 合成数据与视频数据
 
-> **英文原文：** [Synthetic Data and Video Data](../../robotics-cv-knowledge-base/07_data_simulation_and_training/06_synthetic_data_and_video_data.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估合成数据与视频数据，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Synthetic Data and Video Data](../../robotics-cv-knowledge-base/07_data_simulation_and_training/06_synthetic_data_and_video_data.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“合成数据与视频数据”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [仿真到现实与域随机化](05_sim2real_and_domain_randomization.md)、[自监督机器人感知](07_self_supervised_robot_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,60 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就合成数据与视频数据而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+视频和合成数据之所以有吸引力，是因为它们不需要机器人就能扩大规模。技术问题始终是同一个：动作标签从哪里来？下面的方法给出了不同的回答，应当在这一基础上比较它们的证据。
+
+### 六种额外数据来源
+
+| 方法 | 动作从哪里来 | 报告的证据 | 主要局限 |
+|---|---|---|---|
+| 视频预测预训练（GR-1、GR-2） | 没有；由后续的机器人微调补上 | GR-1：CALVIN 上未见场景的成功率从 53.3% 提高到 85.4% | 有助于表示，仍需要机器人数据 |
+| 隐动作（LAPA） | 学习得到的两帧之间的编码 | 仅用人类视频，平均优于在 BridgeData V2 上预训练的策略 | 在精细抓取上弱于真实动作 |
+| 逆动力学标注（VPT、DreamGen） | 在少量带标注数据上训练的模型 | VPT：用 1,962 小时标注数据为 70,000 小时 Minecraft 视频打标签 | 在标注域之外标签质量下降 |
+| 手部跟踪（EgoMimic、Phantom） | 手部位姿重定向到夹爪 | EgoMimic：得分提高 34–228%；Phantom：不用机器人数据，成功率最高 92% | 跟踪噪声，以及机器人无法完成的抓取 |
+| 生成的机器人视频（DreamGen） | 对生成片段使用逆动力学或隐动作模型 | 新动词从约 0% 提高到 43.2%，在新房间中为 28.5% | 算力开销大，片段中存在物理错误 |
+| 合成示范（MimicGen） | 把人类示范片段搬到新的物体位姿上回放 | 在仿真中约 200 条示范变成超过 50,000 条 | 需要物体位姿和仿真器 |
+
+### 逆动力学与隐动作
+
+逆动力学模型是有监督的：$`\hat a_t=f(o_t,o_{t+k})`$。由于它能看到未来帧，所需标签远少于策略。在 VPT 中，100 小时的标签就几乎足够。
+
+隐动作模型没有标签。编码器把两帧之间的变化压缩成一个编码，解码器必须据此重建下一帧：
+
+```math
+z_t=q(o_t,o_{t+k}),\qquad \hat o_{t+k}=g(o_t,z_t).
+```
+
+[Genie](https://arxiv.org/abs/2402.15391)（2024）只用 8 个编码，就从 30,000 小时的视频中学到了可控的游戏世界。LAPA 预训练一个视觉语言模型来预测这类编码，然后替换输出层，并在真实动作上微调。
+
+其弱点在于可辨识性。编码会存储任何能解释像素变化的内容，包括移动的相机、另一个人或一片阴影。NeurIPS 2025 的一项分析表明，线性隐动作模型会退化为对帧间变化的主成分分析，因此只有当动作引起的变化最大时，它才能恢复出动作。在一项带有干扰背景的研究中（ICML 2025），仅为 2.5% 的数据加入真实动作，就使下游性能平均提高到 4.2 倍。实用的规则是：用你手头的任何机器人动作来监督隐变量。
+
+### 把人类视频当作机器人数据
+
+必须弥合两个差距。*动作差距*的处理方法是估计手部位姿，把拇指和食指映射到夹爪，并相对于相机或当前位姿来表示运动。*外观差距*的处理方法是遮住手臂，或像 Phantom 那样把手臂抹去并在原处渲染一个机器人。EgoMimic 用共享编码器在两种数据上联合训练一个策略。两小时机器人数据加一小时手部数据得到 128 分，而只用三小时机器人数据训练的策略得到 74 分。
+
+人类视频最有助于学习去哪里以及按什么顺序做。快速重新抓取、工具用力和手指步态很难迁移到两指夹爪上。
+
+### 生成的视频
+
+DreamGen 在目标机器人上微调视频模型，用首帧和指令作为提示，为结果打标签，再用它训练策略。一台真实数据只包含抓取放置的人形机器人随后完成了 22 种新行为，成功率见上表。其成本相当可观：为一个仿真基准生成 240,000 个样本，用了 1,500 块 GPU 运行 54 小时。
+
+使用前要过滤生成的片段。剔除物体凭空出现、消失或改变大小的片段，以及推断动作超过关节速度限制的片段。
+
+### 数据增强与仿真示范
+
+- **图像增强。** [GenAug](https://arxiv.org/abs/2302.06671) 重绘背景和物体，同时保持动作不变。在未见环境中成功率从 38% 提高到 80%，在放置到未见物体上时从 8% 提高到 54%。它无法创造新的动作。
+- **示范合成。** 在 MimicGen 中，由 10 条人类示范生成的 200 条合成示范，训练出的策略与 200 条人类示范大致相当。从 1,000 条增加到 5,000 条，收益递减。[DexMimicGen](https://arxiv.org/abs/2410.24185) 将其扩展到双臂多指任务。
+- **与仿真联合训练。** [已有报告](https://arxiv.org/abs/2503.24361)在真实任务上平均提升 38%。在一个任务上，当仿真占比从 99% 推向 99.9% 时，成功率从 95% 降到 60%，因此每个批次都要保留真实数据。
+
+### 该怎么做
+
+1. 先用尽低成本的手段：颜色抖动、随机裁剪、背景重绘；如果有仿真器，再加上 MimicGen。
+2. 如果需要新的地点和物体，先用手持夹爪，再考虑原始人类视频。它们的动作标签是测量得到的。
+3. 当任务有许多物体变体，且两指抓取足够时，使用人类视频。
+4. 用隐动作来利用大规模无标注的机器人或人类视频做预训练，并用你已标注的部分加以监督。
+5. 报告提升时，基线要使用相同的真实数据*以及*相同的训练步数，以免把更长的训练误认为更好的数据。
 
 ## 核心技术思想
 
@@ -90,7 +143,7 @@
 **合成数据与视频数据已成为工业界训练方案的核心。**
 
 - NVIDIA 在训练 GR00T N1.5 时部分使用了由 Cosmos 生成的“GR00T-Dreams”轨迹。
-- Cosmos Predict 与 Transfer 2.5（2025 年 10 月）以及 Cosmos 3（2026 年 6 月）作为开放的机器人训练视频生成器提供。
+- Cosmos Predict 与 Transfer 2.5（2025 年 10 月）以及 Cosmos 3（2026 年 5 月）作为开放的机器人训练视频生成器提供。
 - Unitree 的 UnifoLM-WMA-0 将世界模型同时用作合成数据引擎和策略增强器。
 
 **人类视频作为机器人行为的来源**
@@ -99,14 +152,21 @@
 - Figure 报告了仅从人类视频学到的语言条件家庭导航。
 - 1X 在机器人微调之前，先将经网络数据预训练的视频模型适配到第一人称人类视频上。
 
-**上文的告诫依然适用。** 不含动作的视频无法识别力、控制器状态或反事实结果。每一种此类方案最终仍以带动作标签的机器人数据收尾。解读报告的提升时，应同时考虑这部分最终机器人数据的数量。
+**上文的告诫依然适用。** 不含动作的视频无法确定力、控制器状态或反事实结果。每一种此类方案最终仍以带动作标签的机器人数据收尾。解读报告的提升时，应同时考虑这部分最终机器人数据的数量。
+
+**更新：2026 年 10 月至 12 月**
+
+- **增益从何而来尚有争议。** 一项小型仿真研究发现，[同等规模的随机子集](https://arxiv.org/abs/2611.22302)就能复现大部分收益，而这些收益原本被归功于精心挑选的人类数据。
+- **场景编辑。** [Xiaomi-Robotics-U1](https://arxiv.org/abs/2612.01730)（2026 年 12 月）是一个 34B 参数的开放模型，可跨多个相机视角一致地编辑机器人场景，用于数据增强。
+
+**来源：** [GR00T N1.5 (NVIDIA GEAR)](https://research.nvidia.com/labs/gear/gr00t-n1_5/) · [Cosmos Predict 2.5 and Transfer 2.5](https://arxiv.org/abs/2511.00062) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [UnifoLM-WMA-0 (Unitree)](https://raw.githubusercontent.com/unitreerobotics/unifolm-world-model-action/main/README.md) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [Project Go-Big (Figure)](https://www.figure.ai/news/project-go-big) · [1X world model](https://www.1x.tech/discover/world-model-self-learning)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -120,6 +180,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -154,9 +215,17 @@
 
 ## 延伸阅读
 
+- [Latent Action Pretraining from Videos (LAPA), ICLR 2025](https://arxiv.org/abs/2410.11758)
+- [Latent Action Learning Requires Supervision in the Presence of Distractors, ICML 2025](https://arxiv.org/abs/2502.00379)
+- [What Do Latent Action Models Actually Learn?, NeurIPS 2025](https://arxiv.org/abs/2506.15691)
+- [Video PreTraining (VPT), arXiv 2022](https://arxiv.org/abs/2206.11795)
+- [DreamGen: Unlocking Generalization in Robot Learning through Video World Models, arXiv 2025](https://arxiv.org/abs/2505.12705)
+- [EgoMimic: Scaling Imitation Learning via Egocentric Video, ICRA 2025](https://arxiv.org/abs/2410.24221)
+- [Phantom: Training Robots Without Robots Using Only Human Videos, CoRL 2025](https://arxiv.org/abs/2503.00779)
+- [MimicGen: A Data Generation System for Scalable Robot Learning using Human Demonstrations, CoRL 2023](https://arxiv.org/abs/2310.17596)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

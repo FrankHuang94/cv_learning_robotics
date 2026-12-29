@@ -1,8 +1,8 @@
 # VLA Model Architectures
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. VLA Model Architectures must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. VLA Model Architectures must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Overview Roadmap](00_overview_roadmap.md), [RT-1 RT-2 RT-X](02_rt1_rt2_rtx.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -196,7 +196,7 @@ Recent architectures make the multi-timescale interface more explicit.
 
 **Hierarchy and control rates**
 
-- **Helix 02** (Figure, February 2026, company blog) inserts a 1 kHz learned whole-body controller (S0) beneath the 200 Hz S1 policy. Figure says S0 was trained on more than 1,000 hours of human motion data and replaced about 109,000 lines of hand-written C++ control code.
+- **Helix 02** (Figure, January 2026, company blog) inserts a 1 kHz learned whole-body controller (S0) beneath the 200 Hz S1 policy. Figure says S0 was trained on more than 1,000 hours of human motion data and replaced about 109,000 lines of hand-written C++ control code.
 - **Gemini Robotics 1.5** (September 2025) "thinks before acting": it produces an explicit reasoning trace before emitting motor commands. Gemini Robotics-ER 1.5 acts as an orchestrator that can call tools such as web search.
 
 **Chunked execution and memory**
@@ -206,7 +206,7 @@ Recent architectures make the multi-timescale interface more explicit.
 
 **Conditioning interfaces**
 
-- **π0.7** (April 2026, company report) makes the prompt itself a control interface. Prompts can combine subtask language, episode metadata such as desired quality and speed, and subgoal images. Coverage reports a Gemma 3 4B backbone with an roughly 860M-parameter action expert.
+- **π0.7** (April 2026, arXiv 2604.15483, authors' own evaluation) makes the prompt itself a control interface. Prompts can combine subtask language, episode metadata such as desired quality and speed, and subgoal images. The paper describes a model of roughly 5B parameters: a Gemma 3 4B backbone plus an 860M-parameter flow-matching action expert.
 
 **Cross-embodiment encoding**
 
@@ -214,6 +214,15 @@ Recent architectures make the multi-timescale interface more explicit.
 - **MolmoAct** (Ai2, August 2025) inserts depth-aware perception tokens and an image-space waypoint plan before low-level actions. The intermediate state is therefore inspectable.
 
 The architectural question has shifted from "which action head" to "which intermediate representations, rates and conditioning channels are exposed between reasoning and control".
+
+**Update: October to December 2026**
+
+- **[RoboTTT](https://arxiv.org/abs/2607.15275)** (CoRL 2026 Best Student Paper) adds test-time-training layers whose fast weights store history. Context reaches 8,000 time steps at constant latency, and performance rises 87% over single-step context.
+- **[GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)** (NVIDIA, November 2026) is a 2B-parameter diffusion transformer that denoises future video and an action chunk together. Its on-robot version runs at 124 ms on Jetson Thor, and dexterous success falls from 68.6% to 34.3% in that version.
+- **[π1](https://www.i-scoop.eu/physical-intelligence-pi1/)** (Physical Intelligence, December 2026, read through secondary coverage) pretrains actions together with text, images and video. It combines an 8B multimodal reasoner, an action and video predictor, and a value function.
+- **[MolmoAct 2](https://arxiv.org/abs/2605.02881)** (Ai2, May 2026) connects a flow-matching expert to every layer of a discrete-token backbone and releases code and data.
+
+**Sources:** [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Gemini Robotics 1.5 technical report](https://arxiv.org/abs/2510.03342) · [Real-Time Chunking](https://arxiv.org/abs/2506.07339) · [MEM](https://arxiv.org/abs/2603.03596) · [π0.7](https://arxiv.org/abs/2604.15483) · [X-VLA](https://arxiv.org/abs/2510.10274) · [MolmoAct](https://arxiv.org/abs/2508.07917)
 
 ## Key Systems / Methods / Papers
 
@@ -225,10 +234,12 @@ The architectural question has shifted from "which action head" to "which interm
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -240,6 +251,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -280,10 +292,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

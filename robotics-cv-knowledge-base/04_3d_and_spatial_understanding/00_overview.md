@@ -1,8 +1,8 @@
 # Overview
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Point Clouds Voxels Meshes](01_point_clouds_voxels_meshes.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,56 @@ Spatial representations encode different invariants. Point clouds preserve measu
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Choose the representation from the query
+
+Start from the question the planner, controller or policy asks, then check that the answer refreshes as fast as the scene changes. The figures below come from different papers and hardware, so read them as orders of magnitude.
+
+| Query | Representation | Cost (one published figure) | Update rate |
+|---|---|---|---|
+| Where am I? | Sparse landmarks or LiDAR submap, plus pose graph | cuVSLAM stereo tracking: 1.8 ms per frame on a Jetson AGX Orin (company-reported) | Camera or LiDAR rate |
+| How far is the nearest surface, and in which direction? | TSDF fused into an ESDF on a voxel hash | nvblox: about 3 ns per batched distance query on a Jetson Xavier AGX | Depth-camera rate on a GPU |
+| Is this volume free, occupied or unseen? | Log-odds octree (OctoMap) | 130 MB for a 292 × 167 × 28 m campus at 20 cm | About 10 Hz onboard a humanoid |
+| Where can a foot or wheel go? | 2.5D elevation map | 6.9 ms per 43,000-point scan, 10 × 10 m at 4 cm, Jetson Xavier | 16–50 Hz |
+| Which surface am I about to touch? | Segmented point cloud, or object mesh with a tracked pose | FoundationPose tracking: about 32 Hz | Camera rate |
+| What would a camera see from there? | 3D Gaussians or NeRF | 734 MB and 42 min of fitting per Mip-NeRF 360 scene | Offline, or a few frames per second in Gaussian SLAM |
+| Where is the thing the instruction names? | Object list or feature field | F3RM: 100 s of scanning plus 90 s of fitting | On keyframes |
+| What will be where in a second? | Point tracks, scene flow, forecast occupancy | ZeroFlow: 29 ms per LiDAR scan pair on a V100 | 10–30 Hz |
+
+The other notes in this section cover each row: [point clouds, voxels and meshes](../04_3d_and_spatial_understanding/01_point_clouds_voxels_meshes.md), [SLAM](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md), [neural fields](../04_3d_and_spatial_understanding/03_neural_scene_representations.md), [Gaussian splatting](../04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics.md), [4D scenes](../04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding.md) and [occupancy](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md). Object lists and scene graphs are in [semantic mapping](../03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md).
+
+### How representations convert into each other
+
+| From | To | Method | Lost or assumed |
+|---|---|---|---|
+| Posed depth | Point cloud | Back-projection | Free-space rays, unless the sensor origin is stored |
+| Posed depth | Occupancy or TSDF | Ray casting, weighted averaging | Detail below the voxel size |
+| TSDF | ESDF | Distance propagation from the surface voxels | Inherits every TSDF gap |
+| TSDF or neural SDF | Mesh | Marching cubes on a grid | The record of which space was unseen |
+| Oriented points | Mesh | Poisson reconstruction | Invents surface across holes |
+| Gaussians | Mesh | Render depth, fuse a TSDF, marching cubes | Semi-transparent and view-dependent effects |
+| Images | Point map | Feed-forward network | Metric scale, unless the model or another sensor supplies it |
+
+Most of these steps discard information that cannot be recovered. A mesh does not record which regions were never observed, and a point cloud without sensor origins cannot be turned back into free space. Store the posed depth keyframes as the source of truth. When a loop closure moves old poses, the derived layers have to be re-fused from those keyframes or corrected submap by submap.
+
+### A reasonable default stack
+
+For a mobile manipulator with one or more depth cameras and an onboard GPU:
+
+- **State:** visual-inertial or LiDAR-inertial odometry, with loop closure in a separate thread. Everything below consumes its poses.
+- **Collision layer:** TSDF and ESDF at 2–5 cm for the workspace, with people and other movers held in a separate decaying occupancy layer.
+- **Object layer:** segmented instances with a mesh, pose, timestamp and feature vector. This is what language and task planning query.
+- **Contact layer:** the live, unfused depth or wrist view, because map error after fusion is often larger than a grasp tolerance.
+- **Offline layer:** splats or meshes reconstructed from logs for simulation and review.
+
+Keep the layers in one frame tree and timestamp each of them. Many failures blamed on the map are pose or time offsets between layers.
+
+### What is settled and what is contested
+
+- **Settled:** collision checking uses distance or occupancy, and photorealistic rendering uses splats. Research planners that run directly on splats exist, but the common practice is a separate geometry layer.
+- **Contested: whether manipulation policies need explicit 3D input.** Most vision-language-action models consume only RGB. In the other direction, 3D Diffusion Policy reported a 24.2% relative improvement over its baselines across 72 simulated tasks using sparse point clouds and as few as 10 demonstrations. That evidence comes from small datasets, and whether the gain survives at the data scale of the largest policies is open.
+- **Contested: whether feed-forward point maps replace explicit mapping.** They remove calibration and feature matching. They do not yet give calibrated uncertainty, an explicit unknown state, or cheap correction after a loop closure, so current systems pair them with an optimizer.
 
 ## Core Technical Ideas
 
@@ -164,6 +213,8 @@ Single networks now infer cameras, depth, point maps and tracks from one to hund
 - These models give robots fast spatial front ends without per-scene optimization.
 - Metric scale, uncertainty, and online updating after robot interaction remain open.
 
+**Sources:** [VGGT](https://arxiv.org/abs/2503.11651) · [CUT3R](https://arxiv.org/abs/2501.12387) · [pi^3](https://arxiv.org/abs/2507.13347) · [MapAnything](https://arxiv.org/abs/2509.13414) · [Depth Anything 3](https://arxiv.org/abs/2511.10647) · [VGGT-Omega](https://arxiv.org/abs/2605.15195) · [D4RT](https://arxiv.org/abs/2512.08924) · [CVPR 2026 Best Papers](https://cvpr.thecvf.com/Conferences/2026/News/Best_Papers)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -184,7 +235,7 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -217,9 +268,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Past, Present, and Future of SLAM, IEEE T-RO 2016](https://arxiv.org/abs/1606.05830)
+- [nvblox: GPU-Accelerated Incremental Signed Distance Field Mapping, ICRA 2024](https://arxiv.org/abs/2311.00626)
+- [Neural Fields in Robotics: A Survey, arXiv 2024](https://arxiv.org/abs/2410.20220)
+- [How NeRFs and 3D Gaussian Splatting are Reshaping SLAM: a Survey, arXiv 2024](https://arxiv.org/abs/2402.13255)
+- [3D Diffusion Policy, RSS 2024](https://arxiv.org/abs/2403.03954)
+- [VGGT: Visual Geometry Grounded Transformer, CVPR 2025](https://arxiv.org/abs/2503.11651)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

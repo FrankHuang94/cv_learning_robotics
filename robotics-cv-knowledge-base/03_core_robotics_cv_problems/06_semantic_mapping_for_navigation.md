@@ -1,8 +1,8 @@
 # Semantic Mapping for Navigation
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Semantic Mapping for Navigation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Semantic Mapping for Navigation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Scene Understanding for Manipulation](05_scene_understanding_for_manipulation.md), [Egocentric Perception](07_egocentric_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,71 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Metric maps answer where free space exists, topological maps encode connectivity, and semantic maps support task queries. Open-vocabulary maps attach language-aligned features to 3D locations, but similarity does not imply navigability or current object presence. Long-term robots need change detection, forgetting policies, provenance, and separate episodic from semantic memory.
+
+## Topic Notes
+
+### Three layers of map
+
+| Layer | Stores | Answers | Main weakness |
+|---|---|---|---|
+| Metric | Occupancy or signed distance, usually 2 to 10 cm cells | Can the robot fit here? | Memory; deformation after loop closure |
+| Topological | Places and the connections between them | Which route, at building scale? | No clearance information |
+| Semantic | Labels, features or object nodes tied to positions | Where is the kettle? | Wrong or outdated labels |
+
+A working robot uses all three: topological search for the route, the metric layer for motion, the semantic layer to select the goal.
+
+### 3D scene graphs
+
+A 3D scene graph links the layers in one hierarchy. Hydra builds five layers online: a semantic mesh, objects and agents, places, rooms, and buildings. When the robot recognizes a visited area, Hydra corrects all layers together, so objects move with the walls they stand next to.
+
+Open-vocabulary versions replace fixed labels with features and captions:
+
+- **ConceptGraphs** fuses 2D masks into 3D object nodes and lets a language model propose relations. Human raters judged about 70% of node labels and 90% of relations correct.
+- **HOV-SG** organizes floors, rooms and objects, and reports a map 75% smaller than dense open-vocabulary maps.
+- **Clio** decides which objects and regions to keep from the list of tasks, using the information bottleneck. A piano is one object for moving house and many keys for playing.
+
+Storing a graph does not mean that a policy uses it. A November 2026 preprint replaced each episode's graph with another episode's graph and counted how many answers changed. Written out as text, the memory added 30 points on route questions. Fed through a graph encoder with pooled fusion, it was largely ignored.
+
+### Language maps
+
+VLMaps and CLIP-Fields attach a vision-language feature to each map location and answer a query $`q`$ by similarity:
+
+```math
+x^\star=\arg\max_x\ \cos\big(f(x),\,t(q)\big)
+```
+
+Two practical limits follow.
+
+- **Memory:** a 512-dimensional half-precision feature takes 1 KB. Covering 400 m² of surface at 5 cm needs 160,000 cells, or about 160 MB. Five hundred object nodes need 0.5 MB.
+- **Absence:** the maximum always exists, even when the object does not. Calibrate a threshold with queries for missing objects, and confirm the best candidate with a detector on the stored image.
+
+Dense features keep small or oddly shaped things that a segmenter misses. Object nodes are compact, editable and easy to give to a planner. Object nodes are the more common choice for long-running robots.
+
+### Keeping the map current
+
+Homes change daily. DynaMem adds and removes voxels as the scene changes and reports 70% pick-and-drop success on objects that move, against 30% for a static-map system. Khronos separates short-term motion, such as a person walking past, from long-term change, such as a removed chair.
+
+Use this rule: delete an object only when the camera has looked through the space it occupied. "Not seen lately" is weaker evidence and should lower confidence at a rate that depends on the class, fast for cups and slowly for sofas. Store the time of the last observation with each node.
+
+### Measuring object navigation
+
+```math
+\mathrm{SPL}=\frac{1}{N}\sum_{i=1}^{N}S_i\,\frac{\ell_i}{\max(p_i,\ell_i)}
+```
+
+Here $`S_i`$ is success, $`\ell_i`$ the shortest path and $`p_i`$ the path taken. The ObjectNav guidelines count success only if the agent issues STOP itself, is about 1 m or less from the object, and the object is or could be in view. Their authors list known problems: stopping just outside the radius scores the same as never moving, variance is high, and turning in place is free. SoftSPL replaces the binary success with progress toward the goal. Report both, plus the distance to the goal.
+
+Evidence to keep in mind:
+
+- **Real homes:** Gervet et al. measured 90% success for a modular map-based system and 23% for an end-to-end policy that had reached 77% in simulation.
+- **Open vocabulary:** HM3D-OVON tests 379 categories. VLFM, which uses an explicit map, held 32 to 35% success on seen and unseen categories, while trained end-to-end agents dropped on unseen ones.
+- **Whole task:** in OK-Robot, retrieving the wrong object from memory was the largest single failure cause, at 9.3% of trials.
+
+### Default choices
+
+Run a proven SLAM system for pose, an occupancy or distance map for motion, and an object-level semantic layer with image crops, features and time stamps. Add rooms once the robot covers more than one. Do not build a dense feature field unless queries target parts or materials.
+
+It is settled that explicit maps transfer to real buildings better than policies trained only in simulation. It is contested how much structure large video-language models will need, since some now navigate from image history alone.
 
 ## Core Technical Ideas
 
@@ -149,6 +214,12 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **Maps that survive change.** [CROSS](https://arxiv.org/abs/2605.02227) (NeurIPS 2026) checks each visual place match as a pose hypothesis before it may alter the map.
+- **Scene graphs on a real manipulator.** [FOUND-IT](https://arxiv.org/abs/2610.23622) (October 2026) builds an open-set 3D scene graph from one uncalibrated camera in real time and uses it for change detection, mapping over several sessions and grasping. The authors also report its limits.
+- **Finding objects from phrases.** [Locate 3D](https://arxiv.org/abs/2504.14151) (Meta, April 2025) finds objects such as "the small coffee table between the sofa and the lamp" directly in posed RGB-D streams.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -157,6 +228,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 | SemanticFusion | 2017 | semantic SLAM | Fused CNN semantics into dense maps |
 | VLMaps | 2023 | language map | Language-indexed spatial maps for navigation |
 
@@ -203,9 +275,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Hydra: Real-time 3D Scene Graph Construction, RSS 2022](https://arxiv.org/abs/2201.13360)
+- [ConceptGraphs: Open-Vocabulary 3D Scene Graphs, 2023](https://arxiv.org/abs/2309.16650)
+- [Visual Language Maps for Robot Navigation, ICRA 2023](https://arxiv.org/abs/2210.05714)
+- [Clio: Task-Driven Open-Set 3D Scene Graphs, 2024](https://arxiv.org/abs/2404.13696)
+- [DynaMem: Dynamic Spatio-Semantic Memory, 2024](https://arxiv.org/abs/2411.04999)
+- [ObjectNav Revisited, 2020](https://arxiv.org/abs/2006.13171)
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [Do Embodied VLMs Actually Use Their Scene-Graph Memory?, 2026](https://arxiv.org/abs/2611.02056)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

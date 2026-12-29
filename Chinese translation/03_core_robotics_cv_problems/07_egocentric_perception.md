@@ -1,9 +1,9 @@
 # 第一人称（自我中心）感知
 
-> **英文原文：** [Egocentric Perception](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/07_egocentric_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估第一人称（自我中心）感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Egocentric Perception](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/07_egocentric_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“第一人称（自我中心）感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [可变形物体感知](08_deformable_object_perception.md)、[面向导航的语义建图](06_semantic_mapping_for_navigation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,72 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 第一人称（自我中心）观测将注视、身体运动、双手与任务意图耦合在一起。腕部相机提供精确的局部视角，但存在严重的运动模糊与自遮挡；头部相机保留了上下文，却可能错过接触。Ego4D 和 EPIC-KITCHENS 等人类数据集提供了丰富的动作先验，但其具身形态、手部形态与动作标签都与机器人不同。
+
+## 专题内容
+
+### 每个视角能看到什么
+
+| 相机 | 看得清 | 看不到 | 作用 |
+|---|---|---|---|
+| 头部 | 双手、布局、被服务的人 | 手后方的接触；视角随颈部移动 | 搜索与任务上下文 |
+| 胸部或躯干 | 稳定的工作空间视角 | 高处货架、地面 | 稳定的策略输入 |
+| 腕部 | 近距离的接触区域，与机械臂基座位置无关的相同视角 | 接近方向之外的物体 | 最终对准与抓取 |
+| 外部 | 整个场景，标定固定 | 会被机器人遮挡；不能随行 | 固定工作单元、评估 |
+
+Hsu 等人（ICLR 2022）在分布偏移下比较了这些视角。在一个仿真抓取任务中，仅用腕部相机的策略比第三人称策略的分布外失败少 92 到 100%，在真实机器人上少 45%。当腕部相机看不到任务状态时，这一优势就会消失。因此，常见设计是一个全局视角加每只手腕一台相机。UMI 走得更远，只使用带 155° 鱼眼镜头的腕部相机，让图像中保留足够的上下文。
+
+会动的头部还能主动获取信息。Vision in Action 使用一个模仿人类注视的 6 自由度颈部，报告在三个遮挡严重的双臂任务上，成功率比固定相机或腕部相机高 45%。
+
+### 自运动
+
+在相机坐标系中检测到的手，只有去掉相机自身的运动之后才有用：
+
+```math
+{}^{w}p_{\mathrm{hand}}(t)={}^{w}T_{c}(t)\ {}^{c}p_{\mathrm{hand}}(t)
+```
+
+1° 的头部旋转误差会使 0.5 m 处的手移动 9 mm。智能眼镜和头显用经过标定的相机和 IMU 解决这一问题。互联网视频两者都没有，因此尺度和轨迹都不确定。运动的手还会占据图像的很大部分，如果不加掩码，就会破坏视觉里程计。
+
+HaWoR 在 HOT3D 数据集上的结果显示了这一问题的严重程度。把每只手与真值对齐之后，五种方法中有四种的关节误差为 5 到 11 mm。只对齐最初几帧时，世界坐标系下的误差对 HaWoR 为 33 mm，对把手部模型接到标准 SLAM 系统上的流水线为 119 到 156 mm。比较论文之前请先看清指标名称：PA-MPJPE 掩盖的恰恰是机器人会执行出来的误差。
+
+### 手部位姿
+
+大多数方法回归 MANO 手部模型，即由关节旋转和少量形状参数控制的网格。HaMeR 报告在 FreiHAND 上对齐后的关节误差为 6.0 mm，在包含手持物体的 HO3Dv2 上为 7.7 mm。仍然存在的困难：
+
+- 手持物体遮住了正在接触的指尖；
+- 5 mm 的指尖误差无法区分触碰与悬停，因此判断接触需要触觉手套、物体模型或学习到的接触分类器；
+- 手离开了图像，而手臂仍在运动；
+- 力是看不见的。
+
+### 从人手到机器人手
+
+指尖重定向在每一帧求解一个小规模优化问题。下面是 AnyTeleop 使用的形式：
+
+```math
+\min_{q_t}\ \sum_i\lVert \alpha\,v_t^i-f_i(q_t)\rVert^2+\beta\lVert q_t-q_{t-1}\rVert^2\quad\text{s.t.}\quad q_l\le q_t\le q_u
+```
+
+其中 $`v_t^i`$ 是人手关键点向量，$`f_i`$ 是机器人的正运动学，$`\alpha`$ 修正手的大小，$`\beta`$ 使运动平滑。遥操作时，操作员能看到结果并加以修正。录制的视频没有这种反馈，因此微小误差会变成失败的抓取。
+
+各种选择，从最直接到最不直接：
+
+- **相同工具：** 与机器人夹爪完全相同的手持夹爪（UMI）消除了映射问题。
+- **精简动作：** 只保留手腕位姿和拇指与食指的开口，驱动平行夹爪。Phantom 还会把人的手臂从视频中抹去，并在原位置渲染一台机器人。它报告在完全不用机器人数据的情况下，某项任务的成功率最高达到 92%。
+- **全手重定向：** 手内操作所必需，对位姿误差也最敏感。
+- **共享策略：** EgoMimic 在对齐后的人类数据和机器人数据上训练同一个策略，在其任务上比只用机器人数据提升 34 到 228%。
+
+### 失效案例
+
+- 机器人的头部相机比训练数据中的位置更高，或俯仰角度不同。
+- 图像与关节状态的延迟不同。UMI 测量每一项延迟，并对齐各数据流。
+- 快速转头恰好在目标切换时使图像模糊。
+- 人的动作超出机器人的可达范围或速度，因此即使轨迹正确也无法跟随。
+
+### 默认选择
+
+使用一台广角头部或胸部相机加腕部相机，并采用硬件时间戳。采集数据时，优先选择内置跟踪功能的设备，而不是普通视频。用持续数秒的世界坐标系误差来评判手部跟踪器。先从手腕位姿和夹爪开口做起，再尝试全手迁移。
+
+腕部视角有助于接触，这一点已有定论。人类视频能替代多少机器人数据仍有争议，因为大多数研究只测试了少量任务和少量机器人。
 
 ## 核心技术思想
 
@@ -96,8 +162,8 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 **第一人称人类数据已成为机器人学习的主流资源。**
 
 - **EgoDex**（Apple，ICLR 2026）：829 小时的 Vision Pro 第一人称视频，带 3D 手部跟踪，覆盖 194 个任务。
-- **EgoMimic**（ICRA 2025）和 **EgoZero** 从 Project Aria 录制数据中学习操作。Meta 的 Aria Gen 2 眼镜已于 2026 年交付研究用户。
-- **2026 年更大规模的语料：** EgoVerse 与 EgoLive 各自报告的数据量超过一千小时。
+- **EgoMimic**（ICRA 2025）和 **EgoZero** 从 Project Aria 录制数据中学习操作。Meta 于 2025 年 2 月公布 Aria Gen 2 眼镜，2025 年 10 月发布了一个试点数据集，并接受研究人员的申请。
+- **2026 年更大规模的语料：** EgoVerse（1,362 小时，1,965 个任务）与 EgoLive（1,680 小时）。
 
 **产业应用**
 
@@ -109,6 +175,14 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 这一差距涵盖手部形态、相机安装位置以及力标签的缺失。所报告的增益应按事后追加了多少机器人数据进行分层呈现。
 
+**更新：2025 年下半年至 2026 年**
+
+- **[NVIDIA Human-1M-100K](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K)**（2026 年 11 月）：100,000 小时的开放数据，带有头部位姿和每只手 21 个关键点。
+- **[RoboCap-10k](https://arxiv.org/abs/2611.26916)**（2026 年 11 月）：10,000 小时的数据，使用同一种经过标定的六相机帽子录制，带有度量尺度的手部位姿。
+- **[EgoHand](https://arxiv.org/abs/2610.30293)**（NVIDIA，2026 年 10 月）：约 9 ms 即可完成 3D 手部重建，其许可证允许商业使用。
+
+**来源：** [EgoDex](https://arxiv.org/abs/2505.11709) · [EgoMimic](https://arxiv.org/abs/2410.24221) · [EgoZero](https://arxiv.org/abs/2505.20290) · [EgoVerse](https://arxiv.org/abs/2604.07607) · [EgoLive](https://arxiv.org/abs/2604.23570) · [Aria Gen 2](https://www.projectaria.com/glasses/) · [Figure Project Go-Big](https://www.figure.ai/news/project-go-big)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -117,6 +191,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 | EgoVLP | 2022 | 视频-语言预训练 | 第一人称视频-语言对齐 |
 | Ego-Exo4D | 2024 | 多视角数据集 | 关联第一人称与第三人称的技能活动 |
 
@@ -129,6 +204,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | YCB-Video | 物体 6D 位姿 | ADD-S、AUC | 测试杂乱桌面场景的位姿估计 |
 | GraspNet-1Billion | 6 自由度抓取 | 不同摩擦系数阈值下的 AP | 大规模杂乱场景抓取评测 |
 | BEHAVIOR-1K | 交互式家庭任务 | 任务成功率 | 评估状态变化与长时程感知 |
+| EgoDex | 灵巧手轨迹预测 | 轨迹误差 | 829 小时带 3D 手部跟踪的第一人称视频 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -161,9 +237,17 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 
 ## 延伸阅读
 
+- [Vision-Based Manipulators Need to Also See from Their Hands, ICLR 2022](https://arxiv.org/abs/2203.12677)
+- [Vision in Action: Learning Active Perception from Human Demonstrations, 2025](https://arxiv.org/abs/2506.15666)
+- [HaWoR: World-Space Hand Motion Reconstruction, 2025](https://arxiv.org/abs/2501.02973)
+- [HaMeR: Reconstructing Hands in 3D with Transformers, 2023](https://arxiv.org/abs/2312.05251)
+- [AnyTeleop, RSS 2023](https://arxiv.org/abs/2307.04577)
+- [Universal Manipulation Interface (UMI), 2024](https://arxiv.org/abs/2402.10329)
+- [EgoMimic, 2024](https://arxiv.org/abs/2410.24221)
+- [Phantom: Training Robots Without Robots, CoRL 2025](https://arxiv.org/abs/2503.00779)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

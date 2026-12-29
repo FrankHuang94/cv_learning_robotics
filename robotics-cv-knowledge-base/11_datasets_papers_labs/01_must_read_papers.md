@@ -1,8 +1,8 @@
 # Must Read Papers
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** A research database is useful only if it distinguishes landmark evidence, reproducible resources, institutional incentives, and benchmark blind spots. Must Read Papers must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** A research database is useful only if it distinguishes landmark evidence, reproducible resources, institutional incentives, and benchmark blind spots.  
 > **Related Sections:** [Must Know Datasets](00_must_know_datasets.md), [Major Labs and Companies](02_major_labs_and_companies.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,84 @@ Resources should be selected by the decision they enable. Dataset size alone hid
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For must read papers, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Read the theme that matches your project first, then one paper from every other theme. The sections run from foundations to early 2025. Later work is listed in the update section of this note.
+
+### Geometry, calibration and servoing
+
+- [A flexible new technique for camera calibration](https://doi.org/10.1109/34.888718) (Zhang, 2000). The planar-target method behind nearly every calibration tool you will use.
+- [A tutorial on visual servo control](https://doi.org/10.1109/70.538972) (Hutchinson, Hager, Corke, 1996). Defines image-based and position-based servoing and shows when each is stable.
+- [KinectFusion](https://doi.org/10.1109/ISMAR.2011.6092378) (2011). Dense real-time fusion into a signed distance volume; the template for depth mapping.
+
+### SLAM and state estimation
+
+- [Past, Present, and Future of SLAM](https://arxiv.org/abs/1606.05830) (Cadena et al., 2016). The best single map of the field and of the factor-graph view.
+- [ORB-SLAM](https://arxiv.org/abs/1502.00956) (2015). Shows how tracking, mapping and loop closing fit in one system. ORB-SLAM3 extends it to inertial and multi-map use.
+- [LOAM](https://doi.org/10.15607/RSS.2014.X.007) (2014). Splits LiDAR odometry into a fast coarse and a slow fine step, an idea still used today.
+- [VINS-Mono](https://arxiv.org/abs/1708.03852) (2017). A readable tightly coupled camera-IMU estimator with initialization explained.
+- [DROID-SLAM](https://arxiv.org/abs/2108.10869) (2021). Learned matching inside a differentiable bundle adjustment; the point where learning beat hand-made features on hard sequences.
+
+### 3D representation and object pose
+
+- [PointNet](https://arxiv.org/abs/1612.00593) (2016). Learning directly on unordered points.
+- [NeRF](https://arxiv.org/abs/2003.08934) (2020) and [3D Gaussian Splatting](https://arxiv.org/abs/2308.04079) (2023). Read them as a pair: an implicit field, then an explicit one that renders in real time.
+- [DUSt3R](https://arxiv.org/abs/2312.14132) (2023). Replaces the calibration-matching-triangulation chain with one network that outputs point maps.
+- [FoundationPose](https://arxiv.org/abs/2312.08344) (2023). 6D pose and tracking of objects never seen in training.
+
+### Grasping and manipulation perception
+
+- [Robotic Grasping of Novel Objects using Vision](https://doi.org/10.1177/0278364907087172) (Saxena et al., 2008). Predicts grasp points without object models; the start of learned grasping.
+- [Dex-Net 2.0](https://arxiv.org/abs/1703.09312) (2017). Analytic grasp quality plus synthetic depth images, transferred to a real robot.
+- [Contact-GraspNet](https://arxiv.org/abs/2103.14127) (2021). Six-DoF grasps in clutter, anchored at observed contact points.
+- [Transporter Networks](https://arxiv.org/abs/2010.14406) (2020). Shows how much data the right spatial symmetry saves.
+
+### Policy learning
+
+- [DAgger](https://arxiv.org/abs/1011.0686) (2010). Explains compounding error in imitation and its classic fix. Human-in-the-loop correction still follows it.
+- [End-to-End Training of Deep Visuomotor Policies](https://arxiv.org/abs/1504.00702) (2015). First convincing pixels-to-torques learning on a real arm.
+- [QT-Opt](https://arxiv.org/abs/1806.10293) (2018). Large-scale off-policy RL for grasping, with retries that emerge from closed-loop control.
+- [What Matters in Learning from Offline Human Demonstrations](https://arxiv.org/abs/2108.03298) (robomimic, 2021). A careful study of design choices; a model for how to run ablations.
+- [Diffusion Policy](https://arxiv.org/abs/2303.04137) (2023). Handles multimodal demonstrations and made action sequences standard.
+- [ALOHA and ACT](https://arxiv.org/abs/2304.13705) (2023). Action chunking plus cheap bimanual hardware.
+- [Universal Manipulation Interface](https://arxiv.org/abs/2402.10329) (2024). Collects robot-usable data with a hand-held gripper and no robot.
+
+### Simulation, transfer and locomotion
+
+- [Domain Randomization](https://arxiv.org/abs/1703.06907) (Tobin et al., 2017). Vary rendering until reality looks like one more sample.
+- [Learning Dexterous In-Hand Manipulation](https://arxiv.org/abs/1808.00177) (OpenAI, 2018). Randomized physics and memory carry a policy to a real Shadow hand.
+- [Learning to Walk in Minutes](https://arxiv.org/abs/2109.11978) (2021). Massively parallel GPU simulation, now the standard recipe for legged control.
+- [Learning robust perceptive locomotion in the wild](https://arxiv.org/abs/2201.08117) (2022). How to use vision while surviving its failures.
+
+### Pretrained vision and language
+
+- [CLIP](https://arxiv.org/abs/2103.00020) (2021), [DINOv2](https://arxiv.org/abs/2304.07193) (2023) and [Segment Anything](https://arxiv.org/abs/2304.02643) (2023). The three encoders and tools behind most open-vocabulary robot perception.
+- [SayCan](https://arxiv.org/abs/2204.01691) (2022). Combines what a language model proposes with what the robot can do.
+- [ConceptGraphs](https://arxiv.org/abs/2309.16650) (2023). Builds an open-vocabulary 3D scene graph that a planner can query.
+
+### Vision-language-action models
+
+- [RT-1](https://arxiv.org/abs/2212.06817) (2022) and [RT-2](https://arxiv.org/abs/2307.15818) (2023). Scale in robot data, then transfer from web data.
+- [Open X-Embodiment](https://arxiv.org/abs/2310.08864) (2023). Evidence that pooling robots helps.
+- [OpenVLA](https://arxiv.org/abs/2406.09246) (2024). The open baseline; read its ablations on data and quantization.
+- [π0](https://arxiv.org/abs/2410.24164) (2024) and [π0.5](https://arxiv.org/abs/2504.16054) (2025). Flow-matching actions, then generalization to new homes.
+
+### World models
+
+- [World Models](https://arxiv.org/abs/1803.10122) (Ha and Schmidhuber, 2018) and [DreamerV3](https://arxiv.org/abs/2301.04104) (2023). Learning behavior inside a latent model.
+- [UniPi](https://arxiv.org/abs/2302.00111) (2023). Treats a video generator as a planner, an early form of today's world-action models.
+
+### Measuring progress
+
+- [Robot Learning as an Empirical Science](https://arxiv.org/abs/2409.09491) (2024). How to report trials honestly. Read it before your first experiment.
+- [SIMPLER](https://arxiv.org/abs/2405.05941) (2024). When simulation can rank real policies.
+- [Data Scaling Laws in Imitation Learning](https://arxiv.org/abs/2410.18647) (2024). Number of environments and objects matters more than demonstrations per scene.
+
+### How to read them
+
+For each paper write down four facts: the observation and action space, the number of real trials, what was held out, and the strongest baseline. A useful exercise for the VLA section is to compare these four facts across RT-1, OpenVLA and π0. The reported success rates are not comparable, and seeing why teaches more than the rates do.
+
+For an ordered plan, see the [reading path for PhD students](../12_meta/01_reading_path_for_phd_student.md).
 
 ## Core Technical Ideas
 
@@ -144,7 +221,7 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-Must-read additions for mid-2025 to October 2026, grouped by theme.
+Must-read additions since mid-2025, grouped by theme.
 
 **Policies and VLAs**
 
@@ -153,6 +230,7 @@ Must-read additions for mid-2025 to October 2026, grouped by theme.
 - **SmolVLA** (arXiv 2506.01844).
 - **X-VLA** (arXiv 2510.10274, ICLR 2026).
 - **RDT2** (arXiv 2602.03310, ICML 2026).
+- **π0.7: a Steerable Generalist Robotic Foundation Model with Emergent Capabilities** (arXiv 2604.15483).
 - **MEM: multi-scale embodied memory** (arXiv 2603.03596).
 
 **World models**
@@ -175,7 +253,7 @@ Must-read additions for mid-2025 to October 2026, grouped by theme.
 
 **Award-winning papers**
 
-- **OmniRetarget** (reported as ICRA 2026 Best Conference Paper).
+- **OmniRetarget** (arXiv 2509.26633; ICRA 2026 Best Conference Paper Award, shared with SymSkill).
 - **"Do You Know Where Your Camera Is? View-Invariant Policy Learning with Camera Conditioning"** (ICRA 2026 Best Paper on Robot Learning).
 - **D4RT** (CVPR 2026 Best Paper): feed-forward 4D reconstruction.
 
@@ -192,11 +270,24 @@ Must-read additions for mid-2025 to October 2026, grouped by theme.
 - **SAM 3: Segment Anything with Concepts** (ICLR 2026).
 - **EgoDex** (ICLR 2026).
 
+**Added in December 2026**
+
+- **[What Are We Actually Benchmarking in Robot Manipulation?](https://arxiv.org/abs/2606.04233)** (CoRL 2026 oral): read this before trusting any simulation score.
+- **[LIBERO-PRO](https://arxiv.org/abs/2510.03827)** and **[LIBERO-Plus](https://arxiv.org/abs/2510.13626):** how high scores collapse under small changes.
+- **[PhAIL](https://arxiv.org/abs/2612.16633):** a statistical design for comparing policies, language models and people on real robots.
+- **[WAM Beats VLA on Most Tasks in a Controlled Comparison](https://arxiv.org/abs/2612.41454):** the cleanest test so far of the two families.
+- **[An Unexpected Robot Policy](https://arxiv.org/abs/2609.24170):** a general language model used as a manipulation policy.
+- **[SuperMimic](https://arxiv.org/abs/2610.28480)** (CoRL 2026 Best Paper): humanoid control learned through a differentiable world model.
+- **[RoboTTT](https://arxiv.org/abs/2607.15275)** (CoRL 2026 Best Student Paper): context length as a scaling axis.
+- **[Executable but Not Composable](https://arxiv.org/abs/2612.30380):** why VLAs fail to recombine skills.
+
+**Sources:** [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [π0.7](https://arxiv.org/abs/2604.15483) · [TRI large behavior model study](https://arxiv.org/abs/2507.05331) · [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [DreamZero](https://arxiv.org/abs/2602.15922) · [Ctrl-World](https://arxiv.org/abs/2510.10125) · [SimpleVLA-RL](https://arxiv.org/abs/2509.09674) · [RoboArena](https://arxiv.org/abs/2506.18123) · [Do You Know Where Your Camera Is?](https://arxiv.org/abs/2510.02268) · [D4RT](https://arxiv.org/abs/2512.08924)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
-| Papers with Code | 2018 | index | Links methods, code, and benchmarks |
+| Papers with Code | 2018 | index | Linked methods, code, and benchmarks; shut down in July 2025, relaunched at paperswithcode.co in May 2026 |
 | Hugging Face LeRobot | 2024 | open ecosystem | Standardizes datasets, policies, and hardware interfaces |
 | Open X-Embodiment | 2023 | community dataset | Coordinates cross-institution robot data |
 | ROS 2 | 2017 | middleware | Production-oriented communication and tooling |
@@ -242,9 +333,13 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Past, Present, and Future of Simultaneous Localization And Mapping, T-RO 2016](https://arxiv.org/abs/1606.05830)
+- [Diffusion Policy: Visuomotor Policy Learning via Action Diffusion, RSS 2023](https://arxiv.org/abs/2303.04137)
+- [OpenVLA: An Open-Source Vision-Language-Action Model, 2024](https://arxiv.org/abs/2406.09246)
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, 2024](https://arxiv.org/abs/2409.09491)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

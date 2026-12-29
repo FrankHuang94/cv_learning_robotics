@@ -1,9 +1,9 @@
 # 占据与世界表示
 
-> **英文原文：** [Occupancy and World Representation](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估占据与世界表示，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Occupancy and World Representation](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“占据与世界表示”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [动态 4D 场景理解](05_dynamic_4d_scene_understanding.md)、[空间推理瓶颈](07_spatial_reasoning_bottlenecks.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,68 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就占据与世界表示而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 占据栅格与对数几率更新
+
+每个单元 $`m`$ 保存其被占据的概率，并以对数几率 $`L`$ 的形式存储，从而把贝叶斯融合变成加法。在先验为中性的 0.5、测量 $`z_t`$ 取自位姿 $`x_t`$ 时：
+
+```math
+L_t(m)=\mathrm{clip}\!\left(L_{t-1}(m)+\log\frac{p(m\mid z_t,x_t)}{1-p(m\mid z_t,x_t)},\;l_{\min},\;l_{\max}\right)
+```
+
+射线穿过的单元得到一次“未命中”，终点单元得到一次“命中”。OctoMap 论文使用的命中概率为 0.7（+0.85），未命中概率为 0.4（−0.4），并在 −2 和 3.5 处截断。这些数字决定了地图遗忘的快慢：完全占据的单元需要 9 次未命中才能回到五五开，而完全自由的单元需要 3 次命中才会被认为占据。如果行人留下拖影，应提高未命中权重或降低截断值。
+
+该更新假设单元相互独立且世界静止。相邻射线共享位姿和标定误差，因此所存概率过度自信，应当作得分来看待。
+
+### 用于规划的距离场
+
+截断有符号距离场（TSDF）以权重 $`w`$ 对测得的距离 $`d`$ 取平均：
+
+```math
+D\leftarrow\frac{W D+w\,d}{W+w},\qquad W\leftarrow W+w
+```
+
+它给出亚体素级的表面，但截断带之外没有任何信息。欧氏有符号距离场（ESDF）把距离扩展到各处，因此规划器一次查找即可读到间隙及其梯度。用球体覆盖机器人后，碰撞检测就是 ESDF 值减去球半径。Voxblox 在单个 CPU 核上增量构建 ESDF。nvblox 在 GPU 上运行，平均快 31 倍，中位误差同样约为 6 cm，并在 Jetson Xavier AGX 上每秒回答 3 亿到 8 亿次查询。这一速率使批量规划器在机器人上变得可行。
+
+| 地图 | 回答的问题 | 对未知的处理 | 典型用途 |
+|---|---|---|---|
+| 对数几率栅格或八叉树 | 占据或自由，带置信度 | 显式 | 探索、安全层 |
+| TSDF + ESDF | 表面、间隙、梯度 | 零权重体素；规划器必须自行检查 | 机械臂与移动规划 |
+| 高程图 | 每个单元一个高度 | 空单元，常被补全 | 腿式与越野机器人 |
+| 学习式语义占据 | 每个体素的类别，包括被遮挡的体素 | 由网络预测，除非加掩码 | 基于相机的驾驶 |
+
+### 未知空间
+
+把未知当作自由，速度快但不安全。把它当作占据则安全，但常使机器人卡住。FASTER 规划一条穿过未知空间的乐观轨迹，同时始终保留一条位于已知自由空间内的备用轨迹，以此实现了最高 7.8 m/s 的飞行。UFOMap 显式存储未知，所需内存仍只有 OctoMap 的约 38%。
+
+实用规则：
+
+- 启动时清空机器人下方的空间，因为其传感器看不到那里。
+- 对机械臂，应把被抓物体背后的阴影标为未知，并在移入之前先观察。
+- 把运动物体放在单独的层中。nvblox 会使离开视野的人和动态物体的占据概率向 0.5 衰减。其文档提醒，运动速度低于里程计漂移的物体无法被检测为动态。
+- 绝不要让孔洞填补写入“自由”。
+
+### 驾驶中的语义占据
+
+网络由环视相机预测带标签的体素栅格，可覆盖检测框会遗漏的异形障碍物。Occ3D-nuScenes 在 ±40 m 范围内使用 0.4 m 体素，并把每个体素标为占据、自由或未观测。SurroundOcc 由累积的 LiDAR 加 Poisson 重建生成稠密标签，栅格为 200 × 200 × 16，体素 0.5 m。其 IoU 为 31.5，mIoU 为 20.3，在 RTX 3090 上每帧 0.34 s。
+
+解读分数要谨慎。标签流水线和可见性掩码各不相同，因此 mIoU 不能跨基准比较。体素 mIoU 还会把预测得偏深一个体素的薄墙判为完全漏检。随 SparseOcc（ECCV 2024）提出的 RayIoU 投射射线，并对首个命中的表面评分；SparseOcc 报告以 17.3 帧/s 达到 34.0 RayIoU。
+
+### 占据预测
+
+OccWorld 用基于场景词元的 transformer，由 2 s 历史预测未来 3 s 的占据。输入为真值时，其 mIoU 在 1、2、3 s 处分别为 25.8、15.1 和 10.5。直接把当前帧向前复制则得到 14.9、10.5 和 8.5。务必与这一“保持不变”基线比较：大多数体素是静态的，到 3 s 时优势缩小到 2 个点。以相机为输入时，3 s 处的分数降到 6.2。Cam4DOcc 规范了仅用相机的任务，并对可移动物体单独评分。
+
+### 腿式机器人的高程图与可通行性地图
+
+每个单元存储高度和方差，用卡尔曼滤波更新，另有坡度、粗糙度以及被遮挡地面的上界等图层。ETH Zurich 的 GPU 实现在 Jetson Xavier 上处理一次 43,000 点扫描需 6.9 ms，地图为 10 × 10 m、4 cm 分辨率。腿式里程计的高度漂移会产生虚假台阶，因此该流水线会平移地图以匹配每次新扫描。
+
+- **地图的价值。** ANYmal 的感知型控制器可攀爬高达 30.5 cm 的台阶，而盲走基线在 20 cm 处就开始失败。
+- **地图出错时。** 积雪、高植被和反光表面会给出错误高度。该控制器学会了降低对地图的信任，并退回到本体感觉。
+- **悬垂物。** 每个单元一个高度无法表示低矮天花板。在人形机器人研究 Gallant 中，高度图策略在仿真的天花板场景下成功率为 5.3%，而使用 32 × 32 × 40、5 cm 的 LiDAR 体素栅格时为 97.1%。
+- **可通行性。** 仅凭几何会把高草标为障碍。Wild Visual Navigation 由机器人自身的行走在不到 5 分钟内学会可通行的外观。
+
+**默认选择：** 有 GPU 的室内机器人使用 2–5 cm 的 ESDF，CPU 上使用 OctoMap 或 UFOMap，户外腿式机器人使用高程图，头顶间隙重要时使用局部体素栅格。导航方面的用法见[面向移动导航的感知](../08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md)。
 
 ## 核心技术思想
 
@@ -85,6 +146,12 @@
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **占据感知走出汽车领域。** [Humanoid Occupancy](https://arxiv.org/abs/2507.20217)（2025 年 7 月）为人形机器人定义了一套多模态占据系统和一个全景数据集。[OneOcc](https://arxiv.org/abs/2511.03571)（CVPR 2026）用一台全景相机为足式机器人预测语义占据，并补偿步态带来的运动。
+- **对标定的要求降低。** [OccAny](https://arxiv.org/abs/2603.23502)（CVPR 2026）从未标定的图像预测城市场景的度量占据。
+- **尚待解决：** 这些系统报告的是几何得分和语义得分。很少有论文测量占据误差会如何改变机器人的碰撞率。
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -107,7 +174,7 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -140,9 +207,17 @@
 
 ## 延伸阅读
 
+- [OctoMap project page and paper, Autonomous Robots 2013](https://octomap.github.io/)
+- [Voxblox: Incremental 3D Euclidean Signed Distance Fields for On-Board MAV Planning, IROS 2017](https://arxiv.org/abs/1611.03631)
+- [nvblox technical details, NVIDIA Isaac ROS documentation](https://nvidia-isaac-ros.github.io/concepts/scene_reconstruction/nvblox/technical_details.html)
+- [FASTER: Fast and Safe Trajectory Planner for Navigation in Unknown Environments, IEEE T-RO 2022](https://arxiv.org/abs/2001.04420)
+- [Occ3D: A Large-Scale 3D Occupancy Prediction Benchmark, NeurIPS 2023](https://arxiv.org/abs/2304.14365)
+- [OccWorld: Learning a 3D Occupancy World Model for Autonomous Driving, ECCV 2024](https://arxiv.org/abs/2311.16038)
+- [Elevation Mapping for Locomotion and Navigation using GPU, IROS 2022](https://arxiv.org/abs/2204.12876)
+- [Gallant: Voxel Grid-based Humanoid Locomotion and Local-navigation, CVPR 2026](https://arxiv.org/abs/2511.14625)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

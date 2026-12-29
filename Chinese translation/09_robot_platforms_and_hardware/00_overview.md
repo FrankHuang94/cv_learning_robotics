@@ -1,9 +1,9 @@
 # 概述
 
-> **英文原文：** [Overview](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/00_overview.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估概述，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Overview](../../robotics-cv-knowledge-base/09_robot_platforms_and_hardware/00_overview.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 具身形态决定了可观测性、动作空间、控制频率、数据兼容性，以及哪些视觉误差会变得危险。评估“概述”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [机械臂与操作器](01_robot_arms_and_manipulators.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,65 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就概述而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 决定系统大局的四个选择
+
+1. **工作空间与负载。** 比较机械臂之前，先从额定负载中减去手、腕部相机和线缆的质量。一只 4.3 kg 的 Shadow 灵巧手已经超过 Franka FR3 的 3 kg 负载。
+2. **控制接口。** 能够流式下发的最底层指令（关节力矩、关节位置，或仅仅是轨迹）决定了可以实现哪些接触行为。Franka 以 1 kHz 接受力矩指令，业余级舵机总线只接受位置目标。
+3. **感知几何。** 相机基线、焦距和工作距离在学习开始之前就已经确定了深度误差。
+4. **已有数据。** 在与你相同的具身形态上预训练过的策略需要更少的新数据。DROID 使用 Franka 机械臂、两台 ZED 2 相机和一台腕部 ZED Mini 采集。ALOHA 数据假定两条带平行夹爪的 6 自由度机械臂和四个网络摄像头。照搬一套已知平台（包括其相机布置）往往比换一条更好的机械臂更有价值。
+
+### 误差预算示例
+
+对于由距离为 $`Z`$ 的固定外部相机引导的开环自上而下抓取，横向误差与深度误差大致按下式合成：
+
+```math
+\sigma_{\mathrm{grasp}}^2 \approx \sigma_{\mathrm{depth}}^2(Z) + (Z\,\sigma_{\theta})^2 + \sigma_{t}^2 + \sigma_{\mathrm{rep}}^2,
+\qquad
+\sigma_{\mathrm{depth}} = \frac{Z^2\,\sigma_{d}}{f\,B},
+```
+
+其中 $`\sigma_{\theta}`$ 和 $`\sigma_{t}`$ 是手眼标定的旋转与平移误差，$`\sigma_{\mathrm{rep}}`$ 是机械臂重复定位精度，$`f`$ 是以像素为单位的焦距，$`B`$ 是立体基线，$`\sigma_d`$ 是亚像素匹配噪声。
+
+以图像宽度 848 像素的 RealSense D435 为例（$`f \approx 424`$，$`B = 50`$ mm），取 $`\sigma_d = 0.08`$，即 RealSense 调优指南使用的数值，并假设手眼误差为 0.2 度和 1 mm。
+
+| 配置 | 深度项 | 旋转项 | 合计 |
+|---|---|---|---|
+| 相机距离 1.0 m，机械臂重复精度 0.1 mm | 3.8 mm | 3.5 mm | 5.2 mm |
+| 相机距离 1.0 m，机械臂重复精度 1 mm | 3.8 mm | 3.5 mm | 5.3 mm |
+| 相机距离 0.5 m，机械臂重复精度 1 mm | 0.9 mm | 1.7 mm | 2.4 mm |
+
+由此得到两点启示。当误差由相机主导时，把机械臂精度提高十倍几乎不起作用。把相机距离减半则使总误差减半。这就是腕部相机加闭环修正能让不精密的机械臂完成精细工作的原因：夹爪接近时 $`Z`$ 不断缩小，标定误差中的恒定部分也被抵消。
+
+### 一套平台要花多少钱
+
+以下为 2026-12-29 在厂商页面上看到的标价，不含税费、运费和计算机：
+
+| 档次 | 示例与价格 | 适用场合 |
+|---|---|---|
+| 学习套件 | SO-101 主从臂：零件约 230 美元 | 教学、首次模仿学习实验、轻小物体 |
+| 低成本研究机械臂 | YAM 2999 美元；WidowX AI 4546 美元起；xArm 系列 5299 美元起 | 大规模数据采集、桌面策略 |
+| 移动操作平台 | Stretch 4：29950 美元 | 家庭环境、语义导航、辅助任务 |
+| 人形机器人 | Unitree（宇树）G1：13500 美元起 | 行走与全身控制研究 |
+
+要细读附加说明。宇树的对比表只为 G1 EDU 版列出二次开发（编程权限），而该版本需要询价。Franka、Universal Robots 和多数人形机器人厂商都采用询价方式。机械臂很少是全部成本：相机、支架、急停、备件和 GPU 工作站都要另算。
+
+### 合理的决策顺序
+
+从任务公差和物体出发，先选夹爪，再选相机及其距离，然后选能承载二者的机械臂，最后选底盘。从机器人本体开始选型的团队，往往太晚才发现头部相机看不到手指，或者负载已被手占满。
+
+- **固定、重复、公差严格：** 工业协作臂，结构光或近距离立体相机，经典标定。
+- **任务多、公差适中、基于学习：** 两条低成本或研究型机械臂，腕部相机加一台场景相机，以及遥操作主臂。
+- **以导航为先：** 带 LiDAR 或环视立体相机的轮式底盘，之后再加机械臂。
+- **楼梯或为人设计的工作空间：** 足式底盘或人形机器人，同时承担平衡带来的可靠性代价。
+
+本目录的各篇笔记分别讨论每项选择：[机械臂与操作器](01_robot_arms_and_manipulators.md)、[人形机器人平台](02_humanoid_platforms.md)、[移动机器人与导航栈](03_mobile_robots_and_navigation_stacks.md)、[传感器套件](04_sensor_suites.md)以及[算力、延迟与部署](05_compute_latency_and_deployment.md)。
+
+### 有争议的问题
+
+- **廉价机械臂与精密机械臂。** ALOHA 表明，当策略通过相机闭环时，精度为 5 到 8 mm 的机械臂也能完成精细双臂任务。对于没有力觉、间隙小于 1 毫米的插接任务，这一点是否成立仍无定论。
+- **人形机器人与“轮式底盘加双臂”。** 在平整地面上，轮式底盘更简单、更便宜，也没有跌倒风险。支持人形机器人的理由是楼梯、狭窄空间以及对人体运动数据的复用。
 
 ## 核心技术思想
 
@@ -141,9 +199,13 @@ T_{\mathrm{plan}}+T_{\mathrm{actuate}} \leq T_{\mathrm{deadline}}.
 
 ## 延伸阅读
 
+- [DROID: robot platform and dataset, 2024](https://droid-dataset.github.io/)
+- [RealSense: tuning depth cameras for best performance](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance)
+- [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ALOHA), 2023](https://arxiv.org/abs/2304.13705)
+- [Unitree G1 specifications and version comparison](https://www.unitree.com/g1/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

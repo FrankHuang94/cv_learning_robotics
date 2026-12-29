@@ -1,9 +1,9 @@
 # 开放词汇机器人感知
 
-> **英文原文：** [Open Vocabulary Robot Perception](../../robotics-cv-knowledge-base/05_multimodal_perception/04_open_vocabulary_robot_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估开放词汇机器人感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Open Vocabulary Robot Perception](../../robotics-cv-knowledge-base/05_multimodal_perception/04_open_vocabulary_robot_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估“开放词汇机器人感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [语言接地感知](03_language_grounded_perception.md)、[场景记忆的记录与组织](05_documentation_of_scene_memory.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,75 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就开放词汇机器人感知而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### CLIP 与 SigLIP 如何给匹配打分
+
+两者都训练一个图像编码器和一个文本编码器，使匹配的图文对具有较高的点积。[CLIP](https://arxiv.org/abs/2103.00020) 使用 4 亿个图文对，并在批次 $`B`$ 上做 softmax。对于归一化嵌入 $`x_i`$（图像）和 $`y_j`$（文本），图像到文本的部分为
+
+```math
+\mathcal{L}_{CLIP} = -\frac{1}{|B|}\sum_i \log \frac{e^{t\,x_i\cdot y_i}}{\sum_j e^{t\,x_i\cdot y_j}}
+```
+
+[SigLIP](https://arxiv.org/abs/2303.15343) 把每个图文对当作一个是非题，匹配时 $`z_{ij}=1`$，否则为 $`-1`$：
+
+```math
+\mathcal{L}_{SigLIP} = -\frac{1}{|B|}\sum_i\sum_j \log \sigma\big(z_{ij}(t\,x_i\cdot y_j + b)\big)
+```
+
+有两个后果对机器人很重要：
+
+- CLIP 的概率取决于候选标签列表。去掉正确标签，其份额就会被另一个标签占去。SigLIP 的得分可以独立解读，但其训练负样本大多是随机描述，因此对“红色杯子”与“蓝色杯子”的区分并未经过校准。
+- 两者都把一张图像压缩为一个向量，行为在一定程度上类似[词袋模型](https://arxiv.org/abs/2210.01936)。属性和关系的绑定较弱。
+
+### 检测器与分割器
+
+| 系统 | 输出 | 报告结果 | 用途 |
+|---|---|---|---|
+| [Grounding DINO](https://arxiv.org/abs/2303.05499) | 由短语得到框 | COCO 零样本 52.5 AP | 离线标注、为 SAM 提供提示 |
+| [OWLv2](https://arxiv.org/abs/2306.09683) | 由短语或图像示例得到框 | LVIS 稀有类 44.6 AP（L/14） | 存在性核对 |
+| [YOLO-World](https://arxiv.org/abs/2401.17270) | 框 | LVIS 35.4 AP，52 FPS（V100） | 机载、高频率 |
+| [SAM 3](https://arxiv.org/abs/2511.16719) | 所有实例的掩码和轨迹 | LVIS 掩码 48.8 AP；在 H200 上每张图像 30 ms | 算力允许时的默认选择 |
+
+这些数字来自不同的评测协议，不能用来给系统排名。对于一组有名称的物体，使用检测器。后续需要几何信息时，使用分割器。建图时尚不知道查询内容的，使用稠密的逐像素嵌入。
+
+### 把特征提升到 3D
+
+地图在每个体素或物体处，存储从 $`n`$ 个视角看到的特征的加权平均：
+
+```math
+F(v) = \frac{\sum_{i=1}^{n} w_i\, f_i(v)}{\sum_{i=1}^{n} w_i}
+```
+
+- **稠密地图**：[OpenScene](https://arxiv.org/abs/2211.15654) 和 [ConceptFusion](https://arxiv.org/abs/2302.07241) 等可以回答事先没有计划过的查询。一个 768 维浮点特征占 3 KB，因此一百万个体素约需 3 GB。
+- **物体地图**：每个分割区域存储一个特征。[HOV-SG](https://arxiv.org/abs/2403.17846) 报告地图缩小了 75%。在 [ConceptGraphs](https://arxiv.org/abs/2309.16650) 中，约 70% 的节点标签和 90% 的边被判定为正确。
+
+取平均会使特征在物体边界处变得模糊，并把部件与整体混在一起。应按距离和掩码置信度给各视角加权，并保留最好的图像裁剪，以便 VLM 再看一次。
+
+### 移动操作结果说明了什么
+
+| 系统 | 设置 | 成功率 | 主要启示 |
+|---|---|---|---|
+| [HomeRobot](https://arxiv.org/abs/2306.11565) 基线，2023 | 仿真 | 使用真值掩码 14.8%，使用检测器 0.4% | 损失主要来自感知 |
+| HomeRobot 基线，2023 | 真实公寓，20 次任务 | 20% | 简单技能可以迁移 |
+| [NeurIPS 2023 挑战赛](https://arxiv.org/abs/2407.06939)冠军 | 仿真，未见过的住宅 | 10.8%；基线 0.8% | 错误检测与重试拉开了队伍差距 |
+| [OK-Robot](https://arxiv.org/abs/2401.12202)，2024 | 10 个真实住宅，171 次试验 | 58.5%；清理杂物并改进查询后 82.4% | 集成细节最为关键 |
+| [DynaMem](https://arxiv.org/abs/2411.04999)，2024 | 真实房间，物体被移动，30 个查询 | 70%；OK-Robot 为 30% | 地图必须能够遗忘 |
+
+OK-Robot 的失效分析值得研读。主要原因依次是从记忆中检索到错误物体（9.3%）、抓取位姿困难（8.0%）和机器人硬件故障（7.5%），之后是一条长尾。任何单项修复都无法解决全部问题。四个阶段各有 85% 的成功率，总体只有 52%，因此重试和核验往往比更好的检测器更有价值。
+
+### 阈值与校准
+
+余弦得分没有固定含义。它会随提示措辞、裁剪大小、光照和模型版本而变化。总是返回最佳匹配的机器人总能找到某个东西，即使所问的物体并不存在。
+
+- 把查询与中性短语比较。[LERF](https://arxiv.org/abs/2303.09553) 对某个位置的打分，取决于它与查询的接近程度比与 "object"、"things"、"stuff" 和 "texture" 高出多少。
+- 分两阶段核验。DynaMem 先找到最佳体素，再对该处的最新图像运行 OWLv2。去掉这一核对后，其离线基准得分从 70.6% 降至 59.2%。
+- 在现场校准。收集 50-100 个查询，其中一半针对不存在的物体，并根据取错物体的代价与询问的代价来设定阈值。
+- 每次更换模型或提示后重新校准。
+
+### 已有定论与仍存争议
+
+对常见家居物体做开放词汇命名，效果已足以作为构建基础。细粒度属性、部件和不存在的物体则还不行。是否需要持久的特征地图，还是在查询时用存储的图像加上强大的 VLM 就已足够，仍有争议。DynaMem 最好的离线变体（74.5%）结合了两者。
 
 ## 核心技术思想
 
@@ -105,13 +173,20 @@
 
 **OVMM 式评测** 仍是恰当的检验方式，因为它将语义搜索与物理拾取联系在一起。
 
+**更新：2025 年下半年至 2026 年**
+
+- **[C-RADIOv4](https://arxiv.org/abs/2601.17237)**（NVIDIA，2026 年 1 月）将 SigLIP 2、DINOv3 和 SAM 3 蒸馏到一个骨干网络中，省去了在机器人上运行三个编码器的开销。
+- **SAM 3.1**（2026 年 3 月）是 SAM 3 的当前版本，处理视频的速度约为原来的两倍。
+
+**来源：** [DINOv3](https://arxiv.org/abs/2508.10104) · [SigLIP 2](https://arxiv.org/abs/2502.14786) · [Perception Encoder](https://arxiv.org/abs/2504.13181) · [SAM 3](https://arxiv.org/abs/2511.16719) · [SAM 3D](https://arxiv.org/abs/2511.16624) · [Locate 3D](https://arxiv.org/abs/2504.14151)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | CLIP | 2021 | 视觉语言模型 | 提供开放词汇语义先验 |
-| GelSight | 2017 | 触觉传感器 | 获取高分辨率接触几何 |
-| ViViDex | 2023 | 视触觉策略 | 利用人类视频与触觉传感实现灵巧操作 |
+| GelSight | 2009 | 触觉传感器 | 获取高分辨率接触几何 |
+| 3D-ViTac | 2024 | 视触觉策略 | 在统一的 3D 表示中融合密集触觉与视觉，用于双臂操作 |
 | Grounding DINO | 2023 | 开放集检测器 | 将自由文本定位到图像中 |
 | DINOv3 | 2025 | 自监督主干网络 | 冻结的稠密特征可与专用模型相媲美 |
 | SAM 3 | 2025 | 概念分割 | 分割并跟踪文本或示例所指概念的全部实例 |
@@ -124,9 +199,9 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| Touch and Go | 视触觉学习 | 检索与分类 | 配对真实场景中的视觉与触觉 |
+| Touch and Go | 视触觉学习 | 材质分类与触觉预测 | 配对真实场景中的视觉与触觉 |
 | Ego4D | 第一人称视频 | 任务特定指标 | 提供第一人称时序先验 |
-| ObjectFolder 2.0 | 多感官物体 | 识别与生成 | 对视觉、听觉与触觉建模 |
+| ObjectFolder 2.0 | 多感官物体 | 尺度、接触与形状误差 | 为 1,000 个虚拟物体建模视觉、听觉与触觉 |
 | OVMM | 开放词汇移动操作 | 任务成功率 | 将语义搜索与实际拾取相连接 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
@@ -160,9 +235,16 @@
 
 ## 延伸阅读
 
+- [Learning Transferable Visual Models From Natural Language Supervision (CLIP), 2021](https://arxiv.org/abs/2103.00020)
+- [Sigmoid Loss for Language Image Pre-Training (SigLIP), ICCV 2023](https://arxiv.org/abs/2303.15343)
+- [HomeRobot: Open-Vocabulary Mobile Manipulation, CoRL 2023](https://arxiv.org/abs/2306.11565)
+- [Lessons from the NeurIPS 2023 HomeRobot OVMM Challenge, 2024](https://arxiv.org/abs/2407.06939)
+- [OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
+- [DynaMem: Online Dynamic Spatio-Semantic Memory for Open World Mobile Manipulation, 2024](https://arxiv.org/abs/2411.04999)
+- [ConceptFusion: Open-set Multimodal 3D Mapping, RSS 2023](https://arxiv.org/abs/2302.07241)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

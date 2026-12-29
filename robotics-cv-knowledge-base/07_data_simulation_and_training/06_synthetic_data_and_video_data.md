@@ -1,8 +1,8 @@
 # Synthetic Data and Video Data
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Synthetic Data and Video Data must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Synthetic Data and Video Data must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Sim2real and Domain Randomization](05_sim2real_and_domain_randomization.md), [Self Supervised Robot Perception](07_self_supervised_robot_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,60 @@ Robot data couples observations to actions, timing, embodiment, controller setti
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For synthetic data and video data, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Video and synthetic data are attractive because they scale without robots. The technical problem is always the same: where does the action label come from? The methods below answer it differently, and their evidence should be compared on that basis.
+
+### Six sources of extra data
+
+| Approach | Where the action comes from | Reported evidence | Main limit |
+|---|---|---|---|
+| Video-prediction pretraining (GR-1, GR-2) | None; later robot fine-tuning adds it | GR-1: unseen-scene success on CALVIN from 53.3% to 85.4% | Helps representation, still needs robot data |
+| Latent actions (LAPA) | Learned code between two frames | With human video only, beat a policy pretrained on BridgeData V2 on average | Weaker than real actions for fine grasping |
+| Inverse dynamics labels (VPT, DreamGen) | Model trained on a small labeled set | VPT: 1,962 labeled hours labeled 70,000 hours of Minecraft video | Labels degrade outside the labeled domain |
+| Tracked hands (EgoMimic, Phantom) | Hand pose retargeted to the gripper | EgoMimic: 34–228% better scores; Phantom: up to 92% success with no robot data | Tracking noise, grasps the robot cannot do |
+| Generated robot video (DreamGen) | Inverse dynamics or latent model on the generated clip | New verbs from about 0% to 43.2%, and 28.5% in new rooms | Heavy compute, physical errors in clips |
+| Synthesized demonstrations (MimicGen) | Replay of human segments moved to new object poses | About 200 demonstrations became over 50,000 in simulation | Needs object poses and a simulator |
+
+### Inverse dynamics and latent actions
+
+An inverse dynamics model is supervised: $`\hat a_t=f(o_t,o_{t+k})`$. Because it sees the future frame, it needs far fewer labels than a policy. In VPT, 100 hours of labels were nearly enough.
+
+A latent action model has no labels. An encoder compresses the change between frames into a code and a decoder must rebuild the next frame from it:
+
+```math
+z_t=q(o_t,o_{t+k}),\qquad \hat o_{t+k}=g(o_t,z_t).
+```
+
+[Genie](https://arxiv.org/abs/2402.15391) (2024) used only 8 codes to learn controllable game worlds from 30,000 hours of video. LAPA pretrains a vision-language model to predict such codes, then replaces the output layer and fine-tunes on real actions.
+
+The weakness is identifiability. The code stores whatever explains the pixel change, including a moving camera, a second person or a shadow. A NeurIPS 2025 analysis shows that a linear latent action model reduces to principal component analysis of the frame changes, so it recovers the action only when the action causes the largest change. In a study with distracting backgrounds (ICML 2025), adding true actions for only 2.5% of the data improved downstream performance 4.2 times on average. The practical rule is to supervise the latent with whatever robot actions you have.
+
+### Human video as robot data
+
+Two gaps must be closed. The *action gap* is handled by estimating hand pose, mapping thumb and index finger to a gripper, and expressing motion relative to the camera or to the current pose. The *appearance gap* is handled by masking the arm, or by painting it out and rendering a robot in its place, as Phantom does. EgoMimic co-trains one policy on both kinds of data with a shared encoder. Two hours of robot data plus one hour of hand data scored 128 points, against 74 for a policy trained on three hours of robot data alone.
+
+Human video helps most with where to go and in which order. Fast regrasping, tool force and finger gaiting transfer poorly to a two-finger gripper.
+
+### Generated video
+
+DreamGen fine-tunes a video model on the target robot, prompts it with a first frame and an instruction, labels the result, and trains the policy on it. A humanoid whose real data contained only pick-and-place then performed 22 new behaviors with the success rates in the table. The cost is considerable: 240,000 samples for one simulated benchmark took 54 hours on 1,500 GPUs.
+
+Filter generated clips before use. Reject those in which objects appear, vanish or change size, and those whose inferred actions exceed joint speed limits.
+
+### Augmentation and simulated demonstrations
+
+- **Image augmentation.** [GenAug](https://arxiv.org/abs/2302.06671) repaints backgrounds and objects while keeping the actions. Success rose from 38% to 80% in unseen environments, and from 8% to 54% with unseen objects to place on. It cannot create a new motion.
+- **Demonstration synthesis.** In MimicGen, 200 synthetic demonstrations made from 10 human ones trained policies about as good as 200 human ones. Going from 1,000 to 5,000 gave diminishing returns. [DexMimicGen](https://arxiv.org/abs/2410.24185) extends this to two-arm, multi-finger tasks.
+- **Co-training with simulation.** An average gain of 38% on real tasks [has been reported](https://arxiv.org/abs/2503.24361). On one task, success fell from 95% to 60% when the simulated share was pushed from 99% towards 99.9%, so keep real data in every batch.
+
+### What to do
+
+1. Exhaust cheap steps first: color jitter, random crops, background repainting, and MimicGen if you have a simulator.
+2. If you need new places and objects, use handheld grippers before raw human video. Their action labels are measured.
+3. Use human video when a task has many object variants and a two-finger grasp is adequate.
+4. Use latent actions to exploit large unlabeled robot or human video for pretraining, with supervision from your labeled share.
+5. Report the gain against a baseline with the same real data *and* the same number of training steps, so that longer training is not mistaken for better data.
 
 ## Core Technical Ideas
 
@@ -149,7 +202,7 @@ is not an analysis.
 **Synthetic and video data became central to industrial recipes.**
 
 - NVIDIA trained GR00T N1.5 partly on Cosmos-generated "GR00T-Dreams" trajectories.
-- Cosmos Predict and Transfer 2.5 (October 2025) and Cosmos 3 (June 2026) are offered as open generators for robot training video.
+- Cosmos Predict and Transfer 2.5 (October 2025) and Cosmos 3 (May 2026) are offered as open generators for robot training video.
 - Unitree's UnifoLM-WMA-0 uses a world model both as a synthetic-data engine and as a policy enhancer.
 
 **Human video as a source of robot behavior**
@@ -160,12 +213,19 @@ is not an analysis.
 
 **The caution above still applies.** Action-free video does not identify forces, controller state or counterfactual outcomes. Every such recipe still ends with action-labeled robot data. Reported gains should be read with the amount of that final robot data in view.
 
+**Update: October to December 2026**
+
+- **Where the gains come from is disputed.** A small simulated study found that a [random subset of equal size](https://arxiv.org/abs/2611.22302) recovers most of the benefit credited to carefully selected human data.
+- **Scene editing.** [Xiaomi-Robotics-U1](https://arxiv.org/abs/2612.01730) (December 2026) is an open 34B model that edits robot scenes consistently across several camera views for data augmentation.
+
+**Sources:** [GR00T N1.5 (NVIDIA GEAR)](https://research.nvidia.com/labs/gear/gr00t-n1_5/) · [Cosmos Predict 2.5 and Transfer 2.5](https://arxiv.org/abs/2511.00062) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [UnifoLM-WMA-0 (Unitree)](https://raw.githubusercontent.com/unitreerobotics/unifolm-world-model-action/main/README.md) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [Project Go-Big (Figure)](https://www.figure.ai/news/project-go-big) · [1X world model](https://www.1x.tech/discover/world-model-self-learning)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
@@ -179,6 +239,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 
@@ -213,9 +274,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Latent Action Pretraining from Videos (LAPA), ICLR 2025](https://arxiv.org/abs/2410.11758)
+- [Latent Action Learning Requires Supervision in the Presence of Distractors, ICML 2025](https://arxiv.org/abs/2502.00379)
+- [What Do Latent Action Models Actually Learn?, NeurIPS 2025](https://arxiv.org/abs/2506.15691)
+- [Video PreTraining (VPT), arXiv 2022](https://arxiv.org/abs/2206.11795)
+- [DreamGen: Unlocking Generalization in Robot Learning through Video World Models, arXiv 2025](https://arxiv.org/abs/2505.12705)
+- [EgoMimic: Scaling Imitation Learning via Egocentric Video, ICRA 2025](https://arxiv.org/abs/2410.24221)
+- [Phantom: Training Robots Without Robots Using Only Human Videos, CoRL 2025](https://arxiv.org/abs/2503.00779)
+- [MimicGen: A Data Generation System for Scalable Robot Learning using Human Demonstrations, CoRL 2023](https://arxiv.org/abs/2310.17596)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

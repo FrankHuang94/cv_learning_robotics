@@ -1,9 +1,9 @@
 # 未来路线图
 
-> **英文原文：** [Future Roadmaps](../../robotics-cv-knowledge-base/10_frontier_2024_2026/07_future_roadmaps.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 前沿
-> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估未来路线图，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Future Roadmaps](../../robotics-cv-knowledge-base/10_frontier_2024_2026/07_future_roadmaps.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 前沿  
+> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估“未来路线图”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [2026 年产业现状](08_industry_status_2026.md)、[机器人视觉开放问题](06_robotics_cv_open_problems.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -94,22 +94,29 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-**以 2026 年 10 月的证据检验 2026 年 6 月的路线图**
+**以 2026 年 12 月的证据检验先前的预期**
 
 - **分层架构、连续动作头与端侧推理：** 按预期取得进展。
-- **世界模型作为数据引擎：** 实现速度快于预期。此外，世界模型还成为评估器与策略骨干网络。
-- **恢复与无人值守运行：** 仍是证据最为薄弱的能力。
+- **世界模型作为数据引擎：** 实现速度快于预期。世界模型还成为评估器与策略骨干网络，GR00T 2 是最明显的例子。
+- **恢复与无人值守运行：** 首批人工干预率数据已经出现，例如 Boston Dynamics 的 Atlas 试点。独立测量仍然缺失。
 
-**近期值得关注的事项（截至 2026 年 10 月 18 日）**
+**自 2026 年 10 月快照以来已有结果的事项**
 
-- **GR00T N2：** NVIDIA 承诺于 2026 年底前发布。
-- **Tesla Optimus V3** 的发布亮相及实际产量。
-- **1X NEO** 首批面向消费者的交付。
-- **Agility 的公开上市**（继其 SPAC 交易之后）。
-- **AgiBot 的香港 IPO。**
-- **CoRL 2026**，于奥斯汀举行，11 月 9–12 日。
-- **第二届 BEHAVIOR 类挑战赛的结果**（如举办）。
-- **ISO 25785-1：** 这一面向动态稳定型工业移动机器人的安全标准的进展；该标准此前仍处于委员会草案阶段。
+- NVIDIA 于 11 月 9 日以 GR00T 2 之名发布了 GR00T N2。
+- Agility 于 11 月 5 日完成上市。
+- CoRL 2026 与 2026 年 BEHAVIOR Challenge 均于 11 月举行。
+
+**2027 年值得关注的事项**
+
+- **GR00T 2：** 所承诺的代码与权重的发布，以及独立评估。
+- **Tesla Optimus V3：** 设计亮相与真实产量。
+- **1X NEO：** 首批得到确认的家庭交付。
+- **Hyundai 与 Boston Dynamics：** Atlas 能否在 2027 年内于生产中达到要求的速度。
+- **香港上市：** AgiBot（智元）及其他中国人形机器人厂商的进展。
+- **ISO 25785-1：** 该标准针对必须主动保持平衡的机器人，看其能否走出委员会草案阶段。
+- **贸易规则：** 美国设备授权限制与中国出口许可对科研硬件的影响。
+
+**来源：** [NVIDIA GEAR: GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/) · [Tesla Q3 2026 update](https://assets-ir.tesla.com/tesla-contents/IR/TSLA-Q3-2026-Update.pdf) · [Humanoids Daily: NEO delivery status](https://www.humanoidsdaily.com/news/1x-neo-update-hints-bornich-christmas-present) · [Agility: Nasdaq listing](https://www.agilityrobotics.com/content/agility-becomes-first-u-s-publicly-listed-pure-play-humanoid-robotics-company-begins-trading-today-on-nasdaq-as-aglt) · [ISO/CD 25785-1 stage (Genorma)](https://genorma.com/en/standards/iso-cd-25785-1) · [The Robot Report: ANSI/A3 R15.06-2025](https://www.therobotreport.com/now-available-full-403-page-ansi-a3-r15-06-2025-robot-safety-standard/) · [Hyundai: Atlas roadmap to 2028 and 2030](https://www.hyundai.com/worldwide/en/newsroom/detail/0000001100) · [XPeng: IRON schedule](https://www.xpeng.com/news/01a212b0d830a1e838d68a02a2110174)
 
 ## 关键系统/方法/论文
 
@@ -120,11 +127,12 @@
 | Gemini Robotics | 2025 | VLA | 将多模态模型扩展到灵巧的物理动作 |
 | Helix | 2025 | 人形机器人 VLA | 展示了异步的语义推理与 200 Hz 控制 |
 | pi0.5 | 2025 | VLA | 借助异构联合训练面向未见家庭环境的泛化 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
 | V-JEPA 2 | 2025 | 隐空间世界模型 | 支持动作条件规划的自监督视频模型 |
 | Helix 02 | 2026 | 人形机器人 VLA | 在 200 Hz 策略之下新增 1 kHz 的学习型全身控制器 |
 | Cosmos 3 | 2026 | 世界基础模型 | 统一物理推理、视频生成与动作生成的开放模型 |
+| GR00T 2 | 2026 | 世界动作模型 | 在夹爪、灵巧手与人形机器人上联合预测未来视频与动作 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -177,10 +185,12 @@
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Geometry and Coordinate Frames
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Geometry and Coordinate Frames must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Geometry and Coordinate Frames must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Robot Perception Overview](00_robot_perception_overview.md), [Camera Models Calibration](02_camera_models_calibration.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,85 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For geometry and coordinate frames, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Rigid transforms and what the notation means
+
+A rigid transform is an element of SE(3), a rotation and a translation:
+
+```math
+T_{ab}=\begin{bmatrix}R_{ab} & p_{ab}\\ 0 & 1\end{bmatrix},\qquad
+p_a=T_{ab}\,p_b,\qquad
+T_{ab}^{-1}=T_{ba}=\begin{bmatrix}R_{ab}^{\top} & -R_{ab}^{\top}p_{ab}\\ 0 & 1\end{bmatrix}.
+```
+
+Read $`T_{ab}`$ as "maps coordinates written in frame b into frame a". It is also the pose of frame b seen from frame a. With this naming, composition is a check on the subscripts: $`T_{ac}=T_{ab}T_{bc}`$ is valid because the inner letters match. Encode the pair in variable names (`T_base_cam`) and most frame bugs become visible in code review. In ROS, `lookupTransform(target, source)` returns $`T_{\mathrm{target},\mathrm{source}}`$, and a message with a parent frame and a child frame holds $`T_{\mathrm{parent},\mathrm{child}}`$.
+
+### ROS frame conventions
+
+[REP 103](https://reps.openrobotics.org/rep-0103/) fixes SI units and right-handed frames with x forward, y left, z up for bodies. Camera frames with the `_optical` suffix use z forward, x right, y down. Mixing the two permutes the axes of the point cloud and is a very common first-day error.
+
+[REP 105](https://reps.openrobotics.org/rep-0105/) defines the chain `map` → `odom` → `base_link`. The pose in `odom` is continuous but drifts without bound. The pose in `map` does not drift but can jump when localisation corrects itself. Local control and obstacle avoidance should therefore run in `odom`, and stored goals belong in `map`. The localisation node publishes the `map` to `odom` correction, because each frame may have only one parent.
+
+### Rotation representations
+
+| Representation | Numbers | Failure mode | Good use |
+|---|---|---|---|
+| Euler angles | 3 | Gimbal lock, 24 conventions, wrap at 180 degrees | Human display |
+| Rotation vector | 3 | Ambiguous near 180 degrees | Small increments, filter error states |
+| Unit quaternion | 4 | Double cover: q and -q are the same rotation | Storage, interpolation, messages |
+| 6D (two columns) | 6 | Needs Gram-Schmidt | Network outputs |
+| Matrix with SVD | 9 | Must be projected back to a rotation | Network outputs, averaging |
+
+[Zhou et al. (CVPR 2019)](https://arxiv.org/abs/1812.07035) showed that every representation of 3D rotation with four or fewer real dimensions is discontinuous, and that continuous ones exist in five and six. A network regressing Euler angles must jump from 179 to -179 degrees for a tiny motion, and it averages the two into zero. The 6D recipe takes two raw vectors and orthonormalises them:
+
+```math
+b_1=\frac{a_1}{\lVert a_1\rVert},\quad
+b_2=\frac{a_2-(b_1^{\top}a_2)b_1}{\lVert a_2-(b_1^{\top}a_2)b_1\rVert},\quad
+b_3=b_1\times b_2.
+```
+
+[Geist et al. (ICML 2024)](https://arxiv.org/abs/2404.11735) survey the evidence. They recommend 9D with SVD or 6D with Gram-Schmidt when rotations are predicted, and accept quaternions restricted to a half-space when all target rotations are small. Discontinuity matters much less when a rotation is only an input.
+
+Quaternions bring two extra traps. Component order differs: ROS messages use (x, y, z, w), while other libraries put w first. The multiplication convention also differs: [Sommer et al.](https://arxiv.org/abs/1801.07478) document the Hamilton and the flipped (JPL) products, and OpenVINS, for example, uses the JPL form. Compare rotations by geodesic angle, which handles the sign ambiguity:
+
+```math
+\theta(q_1,q_2)=2\arccos\left(\lvert q_1^{\top}q_2\rvert\right).
+```
+
+### Perturbations, velocities and the adjoint
+
+Estimators and policies need small motions. Write them with the exponential map as $`T=\hat T\,\mathrm{Exp}(\xi)`$, with $`\xi=(\delta t,\delta\phi)`$ expressed in the body frame, or as $`T=\mathrm{Exp}(\xi)\hat T`$ in the reference frame. The two differ by the adjoint. Ordered as linear then angular,
+
+```math
+V_a=\mathrm{Ad}_{T_{ab}}V_b,\qquad
+\mathrm{Ad}_{T_{ab}}=\begin{bmatrix}R_{ab} & [p_{ab}]_{\times}R_{ab}\\ 0 & R_{ab}\end{bmatrix}.
+```
+
+The same matrix moves covariances: $`\Sigma_a=\mathrm{Ad}\,\Sigma_b\,\mathrm{Ad}^{\top}`$. The off-diagonal block causes surprises. A mobile base turning in place at 1 rad/s, 10 m from the map origin, has a spatial twist with a 10 m/s linear part, because that part is the velocity of the point passing through the origin. Always state the frame a twist is expressed in and the point it refers to. Some textbooks order the twist as angular then linear, which permutes the blocks. [Solà et al.](https://arxiv.org/abs/1812.01537) give a compact reference with all Jacobians.
+
+### How a hand-eye error becomes a grasp error
+
+A wrist camera sees an object at $`p_c`$. The hand-eye estimate has a small error $`(\delta t,\delta\phi)`$ in the camera frame. To first order, the object lands at the wrong place by
+
+```math
+e\approx R_{bc}\left(\delta t+\delta\phi\times p_c\right).
+```
+
+Take a rotation error of 0.5 degrees, a translation error of 2 mm and an object 0.6 m away. The rotation contributes $`0.6\ \mathrm{m}\times 0.0087=5.2\ \mathrm{mm}`$. Together the error is 5.6 mm as a root sum of squares and 7.2 mm in the worst case. An 85 mm gripper closing on a 70 mm box has 7.5 mm of clearance per side, so nearly all the margin is gone before any perception error. Repeating the look from 0.2 m cuts the rotational part to 1.7 mm.
+
+The error pattern identifies the cause:
+
+- An offset that is constant in the gripper frame points to the hand-eye transform.
+- An offset that is constant in the base frame points to a static camera's extrinsics.
+- An offset along the viewing ray points to depth or focal length.
+
+### Practical defaults
+
+- Store quaternions, optimise with rotation vectors around a current estimate, and predict 6D or 9D from networks.
+- Re-normalise after repeated multiplication, and average rotations by summing matrices and projecting with an SVD.
+- Interpolate rotation with slerp and look up transforms at the image capture time, never at "latest".
+- Unit-test one known point through the whole chain on the real robot: touch it with the tool tip and compare with the camera estimate.
 
 ## Core Technical Ideas
 
@@ -199,9 +277,16 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [A micro Lie theory for state estimation in robotics, 2018](https://arxiv.org/abs/1812.01537)
+- [On the Continuity of Rotation Representations in Neural Networks, CVPR 2019](https://arxiv.org/abs/1812.07035)
+- [Learning with 3D rotations, a hitchhiker's guide to SO(3), ICML 2024](https://arxiv.org/abs/2404.11735)
+- [An Analysis of SVD for Deep Rotation Estimation, 2020](https://arxiv.org/abs/2006.14616)
+- [Why and How to Avoid the Flipped Quaternion Multiplication, 2018](https://arxiv.org/abs/1801.07478)
+- [REP 103: Standard Units of Measure and Coordinate Conventions](https://reps.openrobotics.org/rep-0103/)
+- [REP 105: Coordinate Frames for Mobile Platforms](https://reps.openrobotics.org/rep-0105/)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

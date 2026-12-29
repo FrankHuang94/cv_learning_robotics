@@ -1,9 +1,9 @@
 # 神经场景表示
 
-> **英文原文：** [Neural Scene Representations](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/03_neural_scene_representations.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估神经场景表示，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Neural Scene Representations](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/03_neural_scene_representations.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“神经场景表示”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [SfM、SLAM 与视觉里程计](02_sfm_slam_and_visual_odometry.md)、[面向机器人的 3D 高斯泼溅](04_3d_gaussian_splatting_for_robotics.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,64 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就神经场景表示而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 辐射场
+
+神经辐射场（NeRF）是从位置 $`x`$ 和观察方向 $`d`$ 到密度 $`\sigma`$ 和颜色 $`c`$ 的函数。相机射线 $`r(t)=o+td`$ 的颜色为
+
+```math
+C(r)=\int_{t_n}^{t_f} T(t)\,\sigma(r(t))\,c(r(t),d)\,dt,\qquad T(t)=\exp\!\left(-\int_{t_n}^{t}\sigma(r(s))\,ds\right)
+```
+
+并用间隔为 $`\delta_i`$ 的采样点求值：
+
+```math
+\hat C(r)=\sum_i T_i\left(1-e^{-\sigma_i\delta_i}\right)c_i,\qquad T_i=\exp\!\left(-\sum_{j=1}^{i-1}\sigma_j\delta_j\right)
+```
+
+带位姿的图像是唯一的监督。最初的模型每条射线使用 64 个粗采样点和额外 128 个细采样点，占 5 MB，在 V100 上训练一到两天。Instant-NGP 用多分辨率哈希特征栅格取代了大部分网络，把训练缩短到数秒或数分钟。
+
+密度本身没有天然的表面。用任意密度阈值提取的网格噪声很大，这就引出了第二类方法。
+
+### 有符号距离场
+
+这里网络输出有符号距离 $`f(x)`$，并以 $`\lVert\nabla f\rVert=1`$（程函条件）作为正则。NeuS 和 VolSDF 把 $`f`$ 转换为密度以便用图像监督，因此零水平集就是表面。在 DTU 物体基准上，NeuS 的平均 Chamfer 距离为 0.84 mm，NeRF 为 1.49 mm，两者训练均超过 12 小时。
+
+有深度相机时，可以直接监督距离。iSDF（RSS 2022）用带位姿的深度在线训练，每步 33 ms，一个房间只需约 1 MB 权重和约 20 个关键帧，在其测试序列结束时 SDF 误差保持在 6 cm 以下。它在远离表面处也能给出距离和梯度，而截断地图在那里没有数值。HIO-SDF 在另一组场景上测得 iSDF 的全局误差为 10.3 cm，其自身的栅格加网络混合方法为 5.6 cm。
+
+### 以神经场作为 SLAM 地图
+
+| 系统 | 地图 | 跟踪 / 建图时间 | 三个 TUM RGB-D 序列上的平均 ATE |
+|---|---|---|---|
+| iMAP（ICCV 2021） | 单个 MLP，1 MB | 101 / 448 ms | 4.2 cm |
+| NICE-SLAM（CVPR 2022） | 特征栅格加预训练解码器，在 Replica 上 12 MB | 47 / 130 ms | 2.5 cm |
+| ORB-SLAM2（参考） | 稀疏路标 | CPU 上达相机帧率 | 1.0 cm |
+
+单个网络在学习新区域时会遗忘旧区域，因此 iMAP 会回放选定的关键帧。NICE-SLAM 把特征存入栅格，使更新局部化。两者都能合理地填补未观测的小孔洞，这有利于渲染，但对规划是危险的。两者的位姿精度都没有超过稀疏特征系统。
+
+### 特征场
+
+场也可以输出特征向量，并训练它在每个视角下与 2D 基础模型一致。LERF 蒸馏多尺度 CLIP 特征，因此一段文本提示就能得到 3D 相关性图；论文报告，从手机采集到得到结果最多 45 分钟，约需 20 GB 显存。F3RM 把这一思路用于抓取。它用 100 s 拍摄 50 张图像扫描桌面，约 90 s 拟合特征场，并根据两条示范优化 6-DoF 夹爪位姿。它在 50 条语言查询中成功 31 条。19 次失败中有 13 次源于 CLIP 把短语当作词袋（“mug on a can of spam”把它引向了罐头）。
+
+留下来的经验是，在 3D 中跨视角融合 2D 特征可以起到去噪作用。同样的做法如今以更低成本运行在高斯和物体地图上。
+
+### 机器人领域为何大多转向别处
+
+- **渲染成本。** 每条射线需要许多次网络查询，而泼溅可以光栅化。在 Mip-NeRF 360 场景上，Mip-NeRF 360 训练 48 小时后以 0.06 帧/s 达到 27.69 dB；3D 高斯泼溅训练 42 分钟后以 134 帧/s 达到 27.21 dB。
+- **编辑。** 移动一个杯子意味着重新训练共享权重。显式基元可以直接移动。
+- **没有未知状态。** 网络在任何地方都会返回一个值，包括从未有相机看到的地方。
+- **逐场景优化。** VGGT 等前馈模型如今可在一秒之内由少量图像给出几何。
+
+### 隐式场仍占优势的场合
+
+- **带梯度的平滑距离**，用于轨迹优化，尤其是机器人自身连杆：学习得到的连杆 SDF 紧凑且可微，而构型空间距离场将其扩展到关节空间。
+- **由局部视图重建未知物体。** BundleSDF 在跟踪新物体的同时构建其神经 SDF。没有 CAD 模型时，FoundationPose 会构建神经物体场。
+- **大型 LiDAR 地图。** SHINE-Mapping 把特征存入稀疏八叉树。PIN-SLAM 把特征附着在随位姿图移动的神经点上，因此回环检测后地图能正确变形。
+- **透明物体。** Dex-NeRF 由 NeRF 密度渲染深度，在基线失败的物体上，物理实验的抓取成功率达到 90% 和 100%。
+- **形状先验。** DeepSDF 式的隐编码可由少量点补全某一类别的实例。
+
+**默认选择：** 导航和机械臂碰撞检测使用融合得到的 TSDF 或 ESDF，外观使用泼溅；当需要物体级形状补全、用于低带宽链路的紧凑地图，或体素栅格无法平滑提供的梯度时，使用神经 SDF。
 
 ## 核心技术思想
 
@@ -96,6 +153,7 @@
 | ConceptFusion | 2023 | 开放集建图 | 将语言对齐特征融合进三维地图 |
 | VGGT | 2025 | 前馈式三维重建 | 单次前向即可从多视图推断相机、深度与点图 |
 | D4RT | 2025 | 前馈式四维重建 | 可在任意时刻查询任意点的动态几何与运动 |
+| LERF | 2023 | 语言场 | 神经三维场景中的开放词汇查询 |
 | iSDF | 2022 | 神经场 | 面向机器人的实时有符号距离场学习 |
 | NICE-SLAM | 2022 | 神经 SLAM | 分层隐式室内建图 |
 
@@ -107,7 +165,7 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -140,9 +198,17 @@
 
 ## 延伸阅读
 
+- [NeRF, ECCV 2020](https://arxiv.org/abs/2003.08934)
+- [NeuS: Learning Neural Implicit Surfaces by Volume Rendering, NeurIPS 2021](https://arxiv.org/abs/2106.10689)
+- [iMAP: Implicit Mapping and Positioning in Real-Time, ICCV 2021](https://arxiv.org/abs/2103.12352)
+- [NICE-SLAM, CVPR 2022](https://arxiv.org/abs/2112.12130)
+- [iSDF: Real-Time Neural Signed Distance Fields for Robot Perception, RSS 2022](https://arxiv.org/abs/2204.02296)
+- [LERF: Language Embedded Radiance Fields, ICCV 2023](https://arxiv.org/abs/2303.09553)
+- [F3RM: Distilled Feature Fields Enable Few-Shot Language-Guided Manipulation, CoRL 2023](https://arxiv.org/abs/2308.07931)
+- [PIN-SLAM, IEEE T-RO 2024](https://arxiv.org/abs/2401.09101)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

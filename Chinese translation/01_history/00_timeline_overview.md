@@ -1,9 +1,9 @@
 # 时间线概览
 
-> **英文原文：** [Timeline Overview](../../robotics-cv-knowledge-base/01_history/00_timeline_overview.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。评估时间线概览，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Timeline Overview](../../robotics-cv-knowledge-base/01_history/00_timeline_overview.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。  
 > **相关章节：** [经典机器人视觉](01_classical_robot_vision.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,70 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就时间线概览而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 1961 至 2026 年大事表
+
+表中年份指系统投入运行、论文在会议或期刊发表，或预印本公开的年份。同一年有多件事时，另注月份。
+
+| 年份 | 里程碑 | 为何改变了机器人视觉 |
+|---|---|---|
+| 1961 | Unimate 在新泽西州 Ewing Township 的 General Motors 工厂投入工作 | 只靠重放示教位置、没有相机的机械臂也能赚钱，视觉从此要与工装夹具竞争 |
+| 1963 | Lawrence Roberts 的 MIT 博士论文 "Machine perception of three-dimensional solids" | 把图像看作三维模型的投影，并由软件完成拟合 |
+| 1966 | MIT AI Memo 100，"The Summer Vision Project" | 计划用一个夏天做出视觉系统的重要部分，而这个问题花了几十年 |
+| 1966-1972 | SRI 的 Shakey | 把电视摄像机、符号规划器和移动底盘连成一个闭环 |
+| 1973-1976 | 爱丁堡大学的 Freddy II | 用摄像机定位木制零件，装配玩具汽车和玩具船 |
+| 1979 | General Motors 的 CONSIGHT-I | 由视觉控制，从运动的传送带上转移零件 |
+| 1980 | Hans Moravec 的 Stanford Cart 博士论文 | 实现视觉避障，速度约为每 10 到 15 分钟前进一米 |
+| 1981 | RANSAC（Fischler 与 Bolles）和 Lucas-Kanade 配准 | 鲁棒拟合与梯度跟踪，至今仍在大多数视觉里程计之中 |
+| 1985 | 基于声呐的占据栅格（Moravec 与 Elfes） | 每个栅格存储置信度的地图，可融合含噪声的测距 |
+| 1986-1987 | VaMoRs 自动行驶，到 1987 年车速最高达 96 km/h | Dickmanns 证明，运动模型加预测可使道路视觉实时运行 |
+| 1987 | Tsai 相机标定；Weiss、Sanderson 与 Neuman 的视觉反馈控制 | 现成相机具备了度量能力；视觉进入伺服回路 |
+| 1988 | ALVINN（Pomerleau，NIPS） | 用小型神经网络把道路图像映射为转向 |
+| 1989 | Tsai-Lenz 手眼标定 | 给出求解相机到夹爪变换的完整流程 |
+| 1992 | Espiau、Chaumette 与 Rives 的视觉伺服；Besl 与 McKay 发表 ICP | 图像误差变成控制律；三维形状可以自动配准 |
+| 1995 | No Hands Across America | CMU 的 Navlab 5 依靠视频转向，完成 2849 英里中的 2797 英里 |
+| 1999 | SIFT（Lowe，ICCV） | 可跨尺度、跨视角匹配的特征 |
+| 2000 | Zhang 的平面标定法 | 有一张打印的棋盘格就能标定 |
+| 2003 | Davison 的单相机 SLAM（ICCV） | 用一台运动相机实时定位与建图 |
+| 2004 | Spirit 与 Opportunity 登陆火星 | 双目视觉里程计成为飞行软件 |
+| 2005 | Stanley 赢得 DARPA Grand Challenge（10 月 8 日） | 用激光标签在线训练道路外观模型 |
+| 2006 | Saxena 等人抓取新物体的工作（NIPS） | 在合成图像上学到的抓取点可用于真实物体 |
+| 2007 | PTAM；Boss 赢得 DARPA Urban Challenge | 跟踪与光束法平差并行；在车流中感知 |
+| 2008 | FAB-MAP | 地点识别给出“这是新地点”的明确概率 |
+| 2010 | ROS 1.0（1 月）；Kinect（11 月 4 日） | 共享的软件，以及消费级深度相机 |
+| 2011 | Point Cloud Library；KinectFusion；LINEMOD | 稠密深度有了工具库、实时建图和模板位姿估计 |
+| 2012 | AlexNet；KITTI | 学习到的特征在识别中胜出；自动驾驶有了基准 |
+| 2013 | Lenz、Lee 与 Saxena 的深度抓取检测（1 月）；R-CNN（11 月） | 深度特征进入抓取和目标检测 |
+| 2015 | 首届 Amazon Picking Challenge；端到端视觉运动策略；ORB-SLAM | 感知的实地检验；从像素到力矩；完整的特征法 SLAM |
+| 2016 | Google 用超过 80 万次尝试训练抓取 | 机器人大规模自行标注数据 |
+| 2017 | 域随机化；Dex-Net 2.0；PointNet | 合成训练可以迁移；网络可直接读取点集 |
+| 2018 | QT-Opt；OpenAI 的手内操作 | 在硬件上开展大规模视觉强化学习 |
+| 2020 | NeRF | 把场景表示为可微的辐射场 |
+| 2021 | CLIP（2 月）；Isaac Gym（8 月）；CLIPort（9 月） | 与语言对齐的特征、GPU 仿真，以及进入操作策略的 CLIP 特征 |
+| 2022 | SayCan（4 月）；RT-1（12 月） | 用语言模型做规划；一个 Transformer 覆盖 700 多条指令 |
+| 2023 | Diffusion Policy、ACT 与 ALOHA、Segment Anything、RT-2、3D Gaussian Splatting、Open X-Embodiment | 生成式动作头、低成本双臂数据、首个以 VLA 命名的模型、汇集的机器人数据 |
+| 2024 | UMI、DROID、OpenVLA（6 月）、π0（10 月） | 开放权重与数据；在视觉语言骨干上做流匹配 |
+| 2025 | Gemini Robotics、GR00T N1、π0.5、π\*0.6 | 先是异构数据联合训练，再是部署之后的强化学习 |
+| 2026 年 2 月 | DreamZero，一种“世界动作模型” | 视频预测与语言模型竞争预训练骨干的位置 |
+| 2026 年 8 月 19 日 | Unitree（宇树）在上海上市，市值 3417 亿元人民币 | 公开市场开始为人形机器人定价；到 9 月 9 日，股价比首日收盘价低 39% |
+| 2026 年 10 月 | RoboJEPA | 报告了隐空间世界模型在 12 种具身形态上的扩展律 |
+
+### 五个转折点
+
+**1981 至 2000 年：图像变成测量。** RANSAC 能容忍错误匹配，Tsai 与 Zhang 使标定成为常规操作，SIFT 提供了匹配。此后，机器人可以给出带误差范围的相机位姿。
+
+**2003 至 2007 年：估计走向实时。** Davison 把相机与地图放在一起滤波。PTAM 把跟踪与建图分开，并在关键帧上做批量优化，可处理数千个点。这种划分至今仍是标准的 SLAM 架构。
+
+**2010 至 2011 年：深度变得便宜。** Kinect 在最初 60 天售出八百万台。一年之内，它就有了程序库和稠密实时建图系统，桌面操作也从彩色图像转向点云。
+
+**2012 至 2018 年：先学习特征，再学习行为。** ImageNet 预训练取代了手工描述子。随后，机器人连续运行数月来标注抓取，这说明监督才是稀缺的投入。
+
+**2021 至 2024 年：语义以预训练的形式到来。** CLIP 与视觉语言模型带来了任何机器人数据集都没有的物体知识和指令知识。扩散头与流匹配头把这些特征变成平滑、多模态的动作序列。
+
+### 如何阅读这张表
+
+滞后时间长而且不规则。RANSAC 与梯度跟踪出现于 1981 年，而用一台相机实时建图要到 2003 至 2007 年才实现。ALVINN 把图像映射为转向，比端到端视觉运动策略在真实机械臂上运行早了 27 年。两个例子缺少的都是算力和数据。评价 2026 年的方法时，应当问一问哪种投入最近变得便宜，因为在过去的转变中，这一点比想法的新颖程度更有预测力。这是一种解读，而且受幸存者偏差影响：表中没有列出那些始终没等到所需投入的想法。
 
 ## 核心技术思想
 
@@ -101,7 +164,7 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| KITTI | 自动驾驶感知 | ATE、AP | 标准化了真实移动平台感知评测 |
+| KITTI | 自动驾驶感知 | 相对位姿误差、AP | 标准化了真实移动平台感知评测 |
 | NYU Depth V2 | 室内 RGB-D | 深度误差、mIoU | 支撑室内几何与语义研究 |
 | ImageNet | 视觉预训练 | top-1 | 提供了可迁移的视觉特征，但并非具身监督 |
 
@@ -136,9 +199,17 @@
 
 ## 延伸阅读
 
+- [Roberts, Machine Perception of Three-Dimensional Solids, MIT PhD thesis 1963](https://dspace.mit.edu/handle/1721.1/11589)
+- [Papert, The Summer Vision Project, MIT AI Memo 100, 1966](https://dspace.mit.edu/handle/1721.1/6125)
+- [SRI International, Shakey the Robot (project history)](https://www.sri.com/hoi/shakey-the-robot/)
+- [Moravec, Obstacle Avoidance and Navigation in the Real World by a Seeing Robot Rover, Stanford 1980](https://frc.ri.cmu.edu/~hpm/project.archive/robot.papers/1975.cart/1980.html.thesis/)
+- [Thrun et al., Stanley: The Robot that Won the DARPA Grand Challenge, Journal of Field Robotics 2006](http://robots.stanford.edu/papers/thrun.stanley05.pdf)
+- [Krizhevsky et al., ImageNet Classification with Deep Convolutional Neural Networks, NIPS 2012](https://papers.nips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf)
+- [Open X-Embodiment: Robotic Learning Datasets and RT-X Models, 2023](https://arxiv.org/abs/2310.08864)
+- [RoboJEPA: Scaling Robotic Latent World Models, 2026](https://arxiv.org/abs/2610.10515)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

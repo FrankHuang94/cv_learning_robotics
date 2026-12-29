@@ -132,8 +132,8 @@ RECENT_UPDATES_ZH_B = {
 - **Newton：** 由 Disney Research、Google DeepMind 和 NVIDIA 基于 NVIDIA Warp 与 OpenUSD 构建的开放 GPU 物理引擎，于 2025 年 9 月贡献给 Linux Foundation。Newton 是位于多个求解器（包括 MuJoCo Warp）之上的统一层，NVIDIA 的 Isaac Lab 和 Isaac Sim 可以将其用作物理后端。
 - **NVIDIA Isaac Sim 与 Isaac Lab：**
   - Isaac Sim 5.0 与 Isaac Lab 2.2 在 SIGGRAPH（2025 年 8 月）上正式发布（GA），Isaac Sim 扩展同时开源。
-  - Isaac Lab 3.0 于 2026 年 3 月进入 beta 阶段，带有 Newton 后端。
-  - Isaac Sim 6.0 于 2026 年 6 月正式发布，对 Newton 后端提供实验性支持。
+  - Isaac Lab 3.0 于 2026 年 3 月开放早期访问，2026 年 10 月正式发布，可在 PhysX 与 Newton 后端之间切换。
+  - Isaac Sim 6.0 于 2026 年 6 月 8 日正式发布，对 Newton 后端提供实验性支持。6.3 版随后于 2026 年 12 月 18 日推出。
 - **MuJoCo Playground**（RSS 2025）将 MJX 与批量渲染相结合，并报告了基于状态和基于像素两种输入的零样本仿真到现实迁移。
 - **ManiSkill3** 报告，在其做过基准测试的操作环境中，速度可达 30,000 FPS 或更高。
 - **Genesis：** 其背后的公司 Genesis AI 于 2025 年 7 月公开亮相，并获得 1.05 亿美元种子轮融资。
@@ -146,7 +146,7 @@ RECENT_UPDATES_ZH_B = {
 
 **学习式模拟器**
 
-学习式模拟器如今已成为一个互补类别：基于 Veo 的策略评估、Ctrl-World、Cosmos 和 Genie。由高斯泼溅构建的真实到仿真（real-to-sim）孪生也是如此；arXiv 2511.04665 报告，在软体任务上仿真成功率与真实成功率之间的相关系数至少为 0.897。它们提供外观真实感和低成本评测，但接触保真度仍是悬而未决的问题。
+学习式模拟器如今已成为一个互补类别：基于 Veo 的策略评估、Ctrl-World、Cosmos 和 Genie。由高斯泼溅构建的真实到仿真（real-to-sim）孪生也是如此；arXiv 2511.04665 报告，在三项软体任务上，仿真成功率与真实成功率之间的 Pearson 相关系数高于 0.9，而 Isaac Lab 基线为 0.24 到 0.65。它们提供外观真实感和低成本评测，但接触保真度仍是悬而未决的问题。
 
 **更新：2026 年 10 月至 12 月**
 

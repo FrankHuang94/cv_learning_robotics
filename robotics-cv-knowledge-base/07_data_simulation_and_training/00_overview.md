@@ -1,8 +1,8 @@
 # Overview
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Robot Data Bottleneck](01_robot_data_bottleneck.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,68 @@ Robot data couples observations to actions, timing, embodiment, controller setti
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+This directory covers how robot policies get their training data, how the data is mixed, and how the result is measured. The central fact is a trade between quantity and relevance: the data that is easiest to collect says least about what motor command to send.
+
+### The data pyramid
+
+| Source | What it costs | What it teaches | What is missing |
+|---|---|---|---|
+| Web images and video | Almost nothing | Object names, scene layout, typical event order | Actions, contact, metric scale |
+| Egocentric human video with hand tracking | One person-hour gave 1,400 demonstrations in EgoMimic, against 135 by teleoperation | Hand paths, grasp choice, task order | Robot kinematics, gripper commands |
+| Handheld grippers and exoskeletons | About 3 times teleoperation speed (UMI, DexCap) | End-effector paths in many real places | Feasibility for the target arm |
+| Simulation and synthesized demonstrations | Compute, plus asset and scene building | Coverage, reinforcement learning, rare states | True contact and appearance |
+| Teleoperation on the target robot | One operator and one robot, in real time | Executable commands with correct timing | Scale and variety |
+| Autonomous rollouts with interventions | A supervised fleet | Recovery from the policy's own mistakes | Anything the policy never reaches |
+
+NVIDIA described this layering as a pyramid when it introduced GR00T N1 (March 2025). That model used 88 hours of in-house teleoperation at the top, about 827 hours of generated robot video, and 780,000 simulated trajectories equal to 6,500 hours, produced in 11 hours of compute time. π0.5 (April 2025) made the same point with real data: about 400 hours of mobile manipulation were only 2.4% of its first training phase, and removing the other sources clearly reduced performance.
+
+### How sources are combined
+
+There are three common patterns, and large systems use all of them.
+
+1. **Pretrain, then fine-tune.** Broad data first, target-robot data last. Simple, but late fine-tuning can erase skills and language following.
+2. **Co-train.** Sample simulated or foreign data and target-robot data in every batch.
+3. **Label, then merge.** Action-free video gets pseudo-actions from an inverse dynamics model, a latent action model or hand retargeting, and then joins the robot data.
+
+For co-training with simulation the loss is
+
+```math
+\mathcal{L}=\alpha\,\mathcal{L}_{\mathrm{sim}}+(1-\alpha)\,\mathcal{L}_{\mathrm{real}},
+```
+
+where $`\alpha`$ is the probability of drawing a simulated sample. Maddukuri et al. (RSS 2025) measured an average gain of 38% on real tasks. The ratio mattered: on one task with 20 real and 1,000 simulated demonstrations, $`\alpha=0.99`$ was best and equal mixing was worse.
+
+Weights between datasets matter as much as size. Re-Mix (CoRL 2024) learned domain weights for Open X-Embodiment data that beat uniform weights by 38% and expert-chosen weights by 32% on average. A quarter of the data, chosen with those weights, performed about as well as all of it.
+
+### Reference quantities
+
+- **One narrow task, one location.** 50 demonstrations, or 10–20 minutes of recorded data per task in the original ALOHA work.
+- **One task, any room and any object of the category.** About 32 environments with 50 demonstrations each. Four collectors with handheld grippers did this in one afternoon (ICLR 2025).
+- **An open multi-task policy.** Roughly 100,000 to 1,000,000 trajectories: OpenVLA used 970,000.
+- **Industrial pretraining.** Tens of thousands of hours or more; see [Robot Data Bottleneck](01_robot_data_bottleneck.md) for company-reported figures.
+
+### A working order of decisions
+
+1. Write down the deployment distribution: rooms, objects, instructions, camera mounts and success criterion.
+2. Pick the evaluation first, with enough trials to see the improvement you hope for. The arithmetic is in [Evaluation and Benchmarks](08_evaluation_and_benchmarks.md).
+3. Collect a small set on the target robot and train a baseline. Its failures tell you which layer of the pyramid to buy next.
+4. Failures on new rooms or objects call for diverse data from handheld devices or human video. Failures near contact call for target-robot demonstrations and interventions. Failures on rare states call for simulation.
+5. Fix action conventions, normalization and time alignment before merging anything. Check these first when a merge makes a policy worse.
+6. Tune mixture weights, then retrain and repeat from step 3.
+
+### Where each topic is covered
+
+- Collection hardware, quality control and interventions: [Teleoperation and Demonstrations](02_teleoperation_and_demonstrations.md).
+- Public datasets, licences and format problems: [Cross Embodiment Datasets](03_cross_embodiment_datasets.md).
+- Physics engines and how to choose one: [Simulation Platforms](04_simulation_platforms.md), and transfer methods in [Sim2real and Domain Randomization](05_sim2real_and_domain_randomization.md).
+- Latent actions, retargeted video and augmentation: [Synthetic Data and Video Data](06_synthetic_data_and_video_data.md).
+- Visual encoders: [Self Supervised Robot Perception](07_self_supervised_robot_perception.md).
+
+### What is contested
+
+Groups disagree on which layer should grow. Companies with fleets argue for real robot hours, others for egocentric human video, others for generated video or simulation. No public study compares them at equal cost on the same robot and tasks. Until one exists, treat a claim that one source is enough as a statement about that group's tasks.
 
 ## Core Technical Ideas
 
@@ -149,7 +210,7 @@ is not an analysis.
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
@@ -163,6 +224,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 
@@ -197,9 +259,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [GR00T N1: An Open Foundation Model for Generalist Humanoid Robots, arXiv 2025](https://arxiv.org/abs/2503.14734)
+- [Sim-and-Real Co-Training: A Simple Recipe for Vision-Based Robotic Manipulation, RSS 2025](https://arxiv.org/abs/2503.24361)
+- [Re-Mix: Optimizing Data Mixtures for Large Scale Imitation Learning, CoRL 2024](https://arxiv.org/abs/2408.14037)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, ICLR 2025](https://arxiv.org/abs/2410.18647)
+- [π0.5: a Vision-Language-Action Model with Open-World Generalization, arXiv 2025](https://arxiv.org/abs/2504.16054)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

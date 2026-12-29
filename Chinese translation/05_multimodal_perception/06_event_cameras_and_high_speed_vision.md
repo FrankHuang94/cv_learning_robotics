@@ -1,9 +1,9 @@
 # 事件相机与高速视觉
 
-> **英文原文：** [Event Cameras and High Speed Vision](../../robotics-cv-knowledge-base/05_multimodal_perception/06_event_cameras_and_high_speed_vision.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估事件相机与高速视觉，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Event Cameras and High Speed Vision](../../robotics-cv-knowledge-base/05_multimodal_perception/06_event_cameras_and_high_speed_vision.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 视觉在接触发生之前提供信息，而触觉、力、本体感觉、深度与语言能够消解仅凭 RGB 无法观测的歧义。评估“事件相机与高速视觉”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [场景记忆的记录与组织](05_documentation_of_scene_memory.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,92 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-事件相机以异步方式报告亮度变化，具有微秒级延迟、高动态范围和极小的运动模糊。它们适用于高速拦截、无人机飞行和视觉伺服，但需要新的表示、标定、融合方法与基准。大多数基础模型都假设输入为图像帧，因此事件到词元的预训练以及低功耗部署仍是开放问题。
+事件相机以异步方式报告亮度变化，具有微秒级时间分辨率、高动态范围和极小的运动模糊。它们适用于高速拦截、无人机飞行和视觉伺服，但需要新的表示、标定、融合方法与基准。大多数基础模型都假设输入为图像帧，因此事件到词元的预训练以及低功耗部署仍是开放问题。
+
+## 专题内容
+
+### 事件如何产生
+
+每个像素独立工作。它记住上一次事件时的对数强度 $`L=\log I`$，并在变化达到对比度阈值 $`C`$ 时触发：
+
+```math
+\Delta L(\mathbf{x}_k,t_k) = L(\mathbf{x}_k,t_k) - L(\mathbf{x}_k,t_k-\Delta t_k) = p_k\,C, \qquad p_k\in\{+1,-1\}
+```
+
+一个事件就是元组 $`(\mathbf{x}_k, t_k, p_k)`$。在光照恒定时，变化由运动的边缘引起：
+
+```math
+\Delta L \approx -\nabla L\cdot \mathbf{v}\,\Delta t
+```
+
+因此，与自身运动方向平行的边缘不产生任何事件，静态场景也不产生。亮度比为 2:1 的边缘在阈值为 0.25 时得到 $`\ln 2/0.25\approx 2.8`$，即每个像素约两个事件。
+
+其收益很容易估算。在焦距为 554 像素的相机中，一个在 3 m 距离处以 10 m/s 横穿的物体每秒移动约 1,850 像素。10 ms 的曝光会把它拖影到 18 个像素上。1 ms 的传感器延迟则对应不到 2 个像素。
+
+### 传感器规格
+
+| 传感器 | 分辨率 | 延迟 | 动态范围 |
+|---|---|---|---|
+| [Sony/Prophesee IMX636](https://www.prophesee.ai/event-based-sensor-imx636-sony-prophesee/) | 1280×720 | 1,000 lux 下低于 100 µs；5 lux 下低于 1,000 µs | 高于 86 dB，从弱光截止点算起则高于 120 dB |
+| [iniVation DVXplorer](https://inivation.com/wp-content/uploads/2023/11/2023-11-iniVation-devices-Specifications.pdf) | 640×480 | 典型值低于 1 ms | 约 90-110 dB |
+| [iniVation DAVIS346](https://inivation.com/wp-content/uploads/2023/11/2023-11-iniVation-devices-Specifications.pdf) | 346×260，另可输出图像帧 | 典型值低于 1 ms | 事件约 120 dB，图像帧为 55 dB |
+
+所有数值均来自厂商。昏暗光线下延迟增大十倍，而两种动态范围定义会对同一芯片给出差别很大的数字。比较数据手册时要小心。
+
+### 表示方式
+
+| 表示 | 保留 | 丢失 | 典型用途 |
+|---|---|---|---|
+| 事件帧（每像素计数） | 边缘 | 窗口内的时间信息 | 复用图像网络 |
+| 时间表面（每像素最后一次事件的时间） | 新近程度和运动方向 | 较早的事件；在密集纹理下效果差 | 角点、跟踪、立体匹配 |
+| 体素网格（$`B`$ 个时间区间） | 粗略的时间信息 | 精确的时间信息 | 光流、里程计、检测 |
+| 原始事件（脉冲、图或点网络） | 全部信息 | 成熟的工具链和预训练权重 | 低功耗研究 |
+
+[体素网格](https://arxiv.org/abs/1812.08156)把每个事件分摊到相邻的时间区间：
+
+```math
+V(x,y,b) = \sum_k p_k \max\big(0, 1-|b-t_k^*|\big), \qquad t_k^* = (B-1)\frac{t_k-t_1}{t_N-t_1}
+```
+
+其中求和针对像素 $`(x,y)`$ 处的事件。它是学习方法常用的默认选择。
+
+### 对比度最大化
+
+[Gallego 等人（2018）](https://arxiv.org/abs/1804.01306)无需图像帧或训练即可估计运动。在候选运动 $`\theta`$ 下把事件变换到参考时刻，进行累积，并使结果的方差最大：
+
+```math
+\mathbf{x}_k' = \mathbf{W}(\mathbf{x}_k,t_k;\theta), \quad H(\mathbf{x};\theta)=\sum_k \delta(\mathbf{x}-\mathbf{x}_k'), \quad \theta^*=\arg\max_\theta \mathrm{Var}\big(H(\cdot;\theta)\big)
+```
+
+正确的运动会把事件对齐成清晰的边缘。它对旋转、平面运动和局部光流效果良好。对于缩放等会收缩的变换，所有事件可能堆积到少数像素上，形成虚假的最大值。这就是[事件坍缩](https://arxiv.org/abs/2207.04007)，需要加入正则化。
+
+### 主要算法
+
+- **重建**：[E2VID](https://arxiv.org/abs/1906.07165) 把事件转换为视频，从而可以使用普通视觉网络。
+- **光流**：[E-RAFT](https://arxiv.org/abs/2108.10552) 在 MVSEC 基准上把端点误差降低了 23%。
+- **里程计**：[Ultimate SLAM](https://arxiv.org/abs/1709.06310) 融合事件、图像帧和 IMU，报告精度比图像帧加 IMU 高 85%。[DEVO](https://arxiv.org/abs/2312.09800) 只使用事件。
+- **检测**：[RVT](https://arxiv.org/abs/2212.05598) 在 Gen1 汽车数据集上达到 47.2% mAP，在 T4 GPU 上耗时不到 12 ms。
+
+### 机器人结果
+
+| 任务 | 结果 | 来源 |
+|---|---|---|
+| 四旋翼躲避快速运动的障碍物 | 总延迟 3.5 ms，相对速度最高 10 m/s | [Falanga 等人，2020](https://doi.org/10.1126/scirobotics.aaz9712) |
+| 四足机器人用网接物 | 4 m 处抛出、最高 15 m/s 时为 83%；记录了 22 次抛掷 | [Forrai 等人，2023](https://arxiv.org/abs/2303.17479) |
+| 接乒乓球 | 在 Jetson NX 上，最高 13 m/s 时为 81% | [EV-Catcher，2022](https://arxiv.org/abs/2304.07200) |
+| 用 20 fps 相机加事件检测道路使用者 | 以 45 fps 相机的带宽达到 5,000 fps 相机的延迟 | [Gehrig 与 Scaramuzza，2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11136662/) |
+
+### 为何应用有限
+
+- **多数机器人并不需要它**：操作速度慢且常有停顿，而停顿的场景不产生事件。光照良好、帧率高于 100 fps 的全局快门相机可以胜任许多快速任务。
+- **感知只是延迟的一部分**：只有当计算和执行器也很快时，收益才会显现。
+- **数据率取决于场景**：在丰富纹理上的自身运动可能使链路饱和。[Gehrig 与 Scaramuzza（2022）](https://arxiv.org/abs/2203.14672)发现，在弱光和高速条件下，分辨率较低的传感器可能表现更好。
+- **预训练模型需要图像帧**：把事件转换为帧可以复用这些模型，但会放弃一部分时间优势。
+- **价格**：2026 年 12 月，iniVation 的[在线商店](https://shop.inivation.com/)中单台相机标价为 €1,400 至 €5,900。
+
+### 合理的默认选择
+
+当相对运动超过每秒数米、光照变化剧烈或功耗极为受限时，选择事件相机。将其与图像帧和 IMU 搭配使用。从体素网格和预训练循环网络入手，缺少训练数据时使用对比度最大化。在现场调节阈值偏置，并检查 LED 灯具造成的闪烁。
 
 ## 核心技术思想
 
@@ -89,18 +174,26 @@
 **事件视觉开始与基础模型交汇**
 
 - **新基准：** EventBench（arXiv 2511.18448），用于在事件流上评测多模态模型。
-- **数据集：** MTevent 6D 位姿数据集，基于帧的 FoundationPose 在其上表现不佳。
+- **数据集：** MTevent 6D 位姿数据集（75 个场景、16 个物体）；在使用真值掩码的情况下，基于帧的 FoundationPose 在其上的平均召回率为 0.22。
 - **预印本：** 2026 年提出以事件为条件的 VLA 的工作，以及若干表征综述。
 
 **仍然缺失的部分。** 主流机器人基础模型仍是基于帧的。上文列出的开放问题没有变化：事件词元化、大规模预训练以及低功耗部署。
+
+**更新：2025 年下半年至 2026 年**
+
+- **[Event6D](https://arxiv.org/abs/2603.28045)**（CVPR 2026）利用事件和深度，以超过 120 FPS 的速度跟踪新物体。
+- **[基于事件的无人机飞行](https://arxiv.org/abs/2603.07578)**（CoRL 2026）将策略训练时间从 52.4 小时缩短到 1.9 小时。
+- **[1000 Rallies](https://arxiv.org/abs/2606.25620)**（2026 年 6 月）以 1 kHz 的频率标注乒乓球的状态。
+
+**来源：** [EventBench](https://arxiv.org/abs/2511.18448) · [MTevent](https://arxiv.org/abs/2505.11282) · [FlashVLA](https://arxiv.org/abs/2612.14717)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | CLIP | 2021 | 视觉语言模型 | 提供开放词汇语义先验 |
-| GelSight | 2017 | 触觉传感器 | 获取高分辨率接触几何 |
-| ViViDex | 2023 | 视触觉策略 | 利用人类视频与触觉传感实现灵巧操作 |
+| GelSight | 2009 | 触觉传感器 | 获取高分辨率接触几何 |
+| 3D-ViTac | 2024 | 视触觉策略 | 在统一的 3D 表示中融合密集触觉与视觉，用于双臂操作 |
 | Grounding DINO | 2023 | 开放集检测器 | 将自由文本定位到图像中 |
 | DINOv3 | 2025 | 自监督主干网络 | 冻结的稠密特征可与专用模型相媲美 |
 | SAM 3 | 2025 | 概念分割 | 分割并跟踪文本或示例所指概念的全部实例 |
@@ -113,9 +206,9 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| Touch and Go | 视触觉学习 | 检索与分类 | 配对真实场景中的视觉与触觉 |
+| Touch and Go | 视触觉学习 | 材质分类与触觉预测 | 配对真实场景中的视觉与触觉 |
 | Ego4D | 第一人称视频 | 任务特定指标 | 提供第一人称时序先验 |
-| ObjectFolder 2.0 | 多感官物体 | 识别与生成 | 对视觉、听觉与触觉建模 |
+| ObjectFolder 2.0 | 多感官物体 | 尺度、接触与形状误差 | 为 1,000 个虚拟物体建模视觉、听觉与触觉 |
 | MVSEC | 基于事件的运动估计 | 光流与轨迹误差 | 同步的事件、图像帧、IMU 与深度 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
@@ -149,9 +242,16 @@
 
 ## 延伸阅读
 
+- [Event-based Vision: A Survey, TPAMI 2020](https://arxiv.org/abs/1904.08405)
+- [A Unifying Contrast Maximization Framework for Event Cameras, CVPR 2018](https://arxiv.org/abs/1804.01306)
+- [Unsupervised Event-based Learning of Optical Flow, Depth, and Egomotion, CVPR 2019](https://arxiv.org/abs/1812.08156)
+- [Low-latency automotive vision with event cameras, Nature 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11136662/)
+- [Event-based Agile Object Catching with a Quadrupedal Robot, ICRA 2023](https://arxiv.org/abs/2303.17479)
+- [Are High-Resolution Event Cameras Really Needed?, 2022](https://arxiv.org/abs/2203.14672)
+- [Recurrent Vision Transformers for Object Detection with Event Cameras, CVPR 2023](https://arxiv.org/abs/2212.05598)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

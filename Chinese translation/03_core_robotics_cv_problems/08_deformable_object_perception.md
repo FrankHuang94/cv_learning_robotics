@@ -1,9 +1,9 @@
 # 可变形物体感知
 
-> **英文原文：** [Deformable Object Perception](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/08_deformable_object_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估可变形物体感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Deformable Object Perception](../../robotics-cv-knowledge-base/03_core_robotics_cv_problems/08_deformable_object_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 该问题将视觉证据转化为状态变量，供操作、导航与交互策略在杂乱、遮挡、接触和时间压力下使用。评估“可变形物体感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [人机场景理解](09_human_robot_scene_understanding.md)、[第一人称（自我中心）感知](07_egocentric_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -93,6 +93,15 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **[PhysTwin](https://arxiv.org/abs/2503.17973)**（ICCV 2025）把弹簧-质点模型与高斯泼溅结合起来，从稀疏视频构建可变形物体的可交互孪生。
+- **[Deform360](https://arxiv.org/abs/2607.05390)**（ECCV 2026）用 41 台相机和触觉夹爪录制了 198 个物体，总时长超过 215 小时。
+- **[FoldNet++](https://arxiv.org/abs/2609.12433)**（CoRL 2026）提供六种具身形态的 120,000 个合成 T 恤回合，并报告仅凭合成数据，真实折叠成功率就超过 90%。
+- **解读：** 衣物折叠拥有最大的数据集和最好的结果。线缆、袋子和食物仍然缺少可与之相比的数据和共用测试。
+
+**来源：** [WireCraft](https://arxiv.org/abs/2606.18097)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -101,6 +110,7 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 | DenseFusion | 2019 | 6D 位姿 | 在像素级融合 RGB 与深度 |
 | Contact-GraspNet | 2021 | 抓取感知 | 在杂乱场景中生成考虑碰撞的 6 自由度抓取 |
 | Grounded SAM | 2023 | 开放词汇分割 | 将语言定位与分割组合使用 |
+| SAM 2 | 2024 | 视频分割 | 带流式记忆的可提示分割，面向实时视频 |
 | SoftGym | 2020 | 基准 | 标准化的可变形物体操作仿真 |
 | Diffusion Policy | 2023 | 策略 | 面向双臂任务的强视觉运动序列建模 |
 
@@ -148,8 +158,8 @@ J(\pi^\star,x)-J(\pi(f_\theta(o)),x)\right].
 ## 延伸阅读
 
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

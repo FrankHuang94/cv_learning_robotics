@@ -1,8 +1,8 @@
 # Research Questions Backlog
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes. Research Questions Backlog must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes.  
 > **Related Sections:** [How to Update This Database](02_how_to_update_this_database.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,87 @@ A living survey should separate stable foundations from frontier claims, record 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For research questions backlog, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Each question names a minimal experiment and the result that should change your mind. Thresholds are proposals; fix your own before collecting data. "Points" means percentage points of success.
+
+Sizes: **S** is one person for up to a month with public data, simulation or logged trials. **M** is two to four months with one robot and a few GPUs. **L** is six months or more with several robots, sites or large compute.
+
+### Calibration and geometry
+
+- **G1 (S). Do image-based policies need extrinsic calibration?** *Experiment:* rotate the external camera by 0, 1, 2, 5 and 10 degrees at test time and run 50 trials each for an RGB policy and a point-cloud policy with updated extrinsics. *Change of mind:* if the RGB policy loses under 5 points at 5 degrees, calibration matters less than this database claims. [Zhu et al.](https://arxiv.org/abs/2402.02500) saw losses at 5 degrees in simulation.
+- **G2 (S). Can calibration be maintained without a target?** *Experiment:* nudge a fixed camera by 0.5-2 degrees at random times for a month, refine from arm motion alone, and check weekly against a target. *Change of mind:* if the held-out error stays below 2 mm, drop scheduled calibration.
+- **G3 (M). Can feed-forward reconstruction replace a depth camera for grasping?** *Experiment:* give one grasp planner sensor depth, learned stereo, and [VGGT](https://arxiv.org/abs/2503.11651) scaled by the known arm geometry; 200 grasps each, one quarter on transparent objects. *Change of mind:* if VGGT is within 3 points on opaque objects and ahead on transparent ones, the depth camera is optional.
+- **G4 (S). Is predicted depth uncertainty useful for refusing a grasp?** *Experiment:* rank logged grasps by uncertainty at the contact points and plot failure rate against the share of grasps kept. *Change of mind:* if rejecting the worst 20% removes less than 30% of failures, the uncertainty is not decision-relevant.
+
+Background: [Camera Models and Calibration](../02_robot_perception_foundations/02_camera_models_calibration.md).
+
+### Mapping and memory
+
+- **M1 (M). How fast does an object map go stale in a lived-in home?** *Experiment:* scan three homes daily for 30 days and fit the half-life of each object category. *Change of mind:* if small objects stay put for two weeks at the median, periodic rebuilding is enough and probabilistic memory is unnecessary.
+- **M2 (S). Does an explicit scene graph beat a long-context video model for object search?** *Experiment:* 100 queries on the same recorded tours, with equal answer delay, scored by SPL. *Change of mind:* if the video model matches the graph, graph building is overhead for this task.
+- **M3 (S). Do learned place descriptors reduce false loop closures in repetitive buildings?** *Experiment:* compare with a bag-of-words baseline at equal recall on corridors and warehouses, with the same geometric check. *Change of mind:* if false closures per kilometer do not halve, invest in the geometric check.
+- **M4 (M). Can a Gaussian splat map support collision checking?** *Experiment:* test 1,000 planned arm motions against a splat map, a TSDF and a laser scan. *Change of mind:* if the splat map misses no more collisions than the TSDF at equal compute, one map can serve rendering and planning.
+
+Background: [Scene Memory](../05_multimodal_perception/05_documentation_of_scene_memory.md).
+
+### Recognition and grounding
+
+- **R1 (S). Can open-vocabulary detectors say that an object is absent?** *Experiment:* query 200 scenes, half without the object, and tune one threshold on other scenes. *Change of mind:* if false accepts stay under 5% at 90% recall, a separate verification step is unnecessary.
+- **R2 (S). Which offline metric predicts grasp success?** *Experiment:* for 500 logged grasps, correlate success with mask IoU, boundary error, depth error at contact and pose error. *Change of mind:* if mask IoU predicts best, ordinary segmentation benchmarks are good proxies after all.
+- **R3 (M). Do VLMs choose functional grasps or merely visible ones?** *Experiment:* 15 tools, each with a use and a handover instruction, compared with a geometric planner and a part-labeled oracle. *Change of mind:* if the VLM comes within 5 points of the oracle, part-level affordance training is redundant.
+
+Background: [Open-Vocabulary Robot Perception](../05_multimodal_perception/04_open_vocabulary_robot_perception.md).
+
+### Contact and touch
+
+- **T1 (M). At what clearance does touch start to matter?** *Experiment:* insertion at 2, 1, 0.5 and 0.2 mm with a compliant arm, with and without touch, 100 trials per cell. *Change of mind:* if the two curves overlap down to 0.2 mm, compliance is enough.
+- **T2 (S). Do published visuotactile policies use touch?** *Experiment:* feed released checkpoints a touch recording from another trial. *Change of mind:* if success holds for most of them, reported gains come from something else, such as extra parameters.
+- **T3 (M). Do tactile policies survive a sensor swap?** *Experiment:* train on one sensor unit, test on five others, then retest after 5,000 contacts. *Change of mind:* if the loss is under 5 points, variation between units does not block shared tactile datasets.
+
+Background: [Visuotactile Learning](../05_multimodal_perception/02_visuotactile_learning.md).
+
+### Policies and action generation
+
+- **P1 (S). Do generative action heads need multimodal data to win?** *Experiment:* build a task with one, two or four equally valid solutions, and compare regression, two-step and flow heads on one backbone. *Change of mind:* if regression keeps up at four solutions, choose heads by delay alone. See [Pan et al.](https://arxiv.org/abs/2512.01809).
+- **P2 (S). Is there one good chunk length?** *Experiment:* sweep the executed length from 0.1 to 1 s while adding delay and pushing the object mid-motion. *Change of mind:* if one setting stays within 3 points of the best everywhere, adaptive chunking is not worth building.
+- **P3 (M). Do VLAs follow the instruction or the scene?** *Experiment:* put two plausible targets in view, ask for the less usual one, and repeat with wrong instructions. *Change of mind:* if success on the usual target is the same with a wrong instruction, the language input is ignored.
+- **P4 (M). How many recovery demonstrations are best?** *Experiment:* keep operator hours fixed and vary the share of recovery data over 0, 10, 25 and 50%; score success after an induced slip. *Change of mind:* if no share helps, use corrections during autonomous runs instead.
+- **P5 (L). Is cross-embodiment gain due to actions or to images?** *Experiment:* co-train with other robots' data, once with their actions and once with the actions masked. *Change of mind:* if both help equally, buy scene diversity, not robot diversity.
+
+Background: [Diffusion Policy and Action Generation](../06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation.md).
+
+### World models
+
+- **W1 (M). Do video world models predict failure?** *Experiment:* condition on 300 recorded actions that missed by 1-3 cm and score the predicted outcome blind. *Change of mind:* if fewer than 10% of real failures are shown as successes, imagined rollouts can screen actions.
+- **W2 (M). Can imagined rollouts rank strong policies?** *Experiment:* rank eight policies with real success above 70% in the model and on the robot. *Change of mind:* if the rank correlation exceeds 0.8, use the model for selection; below 0.5, use it only for debugging.
+- **W3 (M). What limits video-then-inverse-dynamics control: the video or the inverse model?** *Experiment:* replace the generated future with a real recorded one. *Change of mind:* if success rises by less than 10 points, improve the inverse model first.
+
+Background: [World Models for Robotics](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md).
+
+### Data and simulation
+
+- **D1 (M). What is the exchange rate between simulated and real data?** *Experiment:* for one rigid and one deformable task, find the number of simulated demonstrations that matches 50, 100 and 200 real ones. *Change of mind:* if the rate is similar for both tasks, simulating soft contact is less of a barrier than assumed.
+- **D2 (S). Is a new scene worth more than a new object?** *Experiment:* take logged data with both factors, and train on equal-sized subsets that vary one or the other. *Change of mind:* if the two are equal, collect whichever is cheaper. See [Lin et al.](https://arxiv.org/abs/2410.18647).
+- **D3 (L). Does human video help when contact force matters?** *Experiment:* add 0, 10, 50 and 200 hours of egocentric video to a fixed robot dataset, and test wiping and insertion next to pick-and-place. *Change of mind:* if contact tasks gain as much as pick-and-place, missing force data is not the limit.
+- **D4 (S). How much benchmark success is memorized?** *Experiment:* on a saturated simulation suite, shift object positions beyond the training range and paraphrase instructions. *Change of mind:* if top policies lose under 10 points, saturation reflects skill.
+
+Background: [Robot Data Bottleneck](../07_data_simulation_and_training/01_robot_data_bottleneck.md).
+
+### Evaluation and deployment
+
+- **E1 (S). How many published comparisons survive a confidence interval?** *Experiment:* recompute intervals for the main claim in 100 recent papers that report trial counts. *Change of mind:* if over 70% remain significant, small samples are not the main problem.
+- **E2 (M). Does a checkpoint perform the same in another laboratory?** *Experiment:* run one policy on three [DROID](https://droid-dataset.github.io/) setups with shared objects, 100 trials each. *Change of mind:* if the spread between sites is smaller than between policies, single-site results can be trusted.
+- **E3 (M). How early can a robot tell that it is about to fail?** *Experiment:* train a detector on policy features and measure warning time at one false alarm per hour. *Change of mind:* if the median warning exceeds 2 s, asking for help is a practical safety layer.
+- **E4 (M). Is the failure rate constant over a week?** *Experiment:* eight hours a day for five days, logging every intervention by cause. *Change of mind:* if the hourly rate stays within its interval, short tests extrapolate to long runs.
+- **E5 (S). Can a VLM replace a human judge of success?** *Experiment:* label 1,000 clips blind, one third of them near misses. *Change of mind:* if agreement on near misses matches that between two people, automatic scoring is safe to use.
+- **E6 (S). Does jitter hurt more than constant delay?** *Experiment:* give a policy a constant 80 ms delay, then a variable delay with the same mean. *Change of mind:* if success is equal, reduce average delay first.
+
+Background: [Evaluation and Benchmarks](../07_data_simulation_and_training/08_evaluation_and_benchmarks.md), [Compute, Latency and Deployment](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md).
+
+### How to pick one
+
+Start with an S question whose answer would change what you build next. Do a power calculation before the first trial: separating 60% from 80% takes about 80 trials per arm, and 80% from 90% about 200. Write down the threshold, the exclusion rules and the person who scores the trials. Report the result either way, and add it to this page.
 
 ## Core Technical Ideas
 
@@ -146,7 +226,7 @@ is not an analysis.
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
-| PRISMA | 2020 | review protocol | Provides transparent literature selection practices |
+| PRISMA 2020 | 2021 | review protocol | Provides transparent literature selection practices |
 | Semantic Scholar | 2015 | literature graph | Supports citation tracing |
 | Connected Papers | 2020 | discovery tool | Maps neighboring literature |
 | Zotero | 2006 | reference manager | Maintains source metadata and snapshots |
@@ -192,9 +272,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Is Your Imitation Learning Policy Better than Mine? Policy Comparison with Near-Optimal Stopping, RSS 2025](https://arxiv.org/abs/2503.10966)
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, 2024](https://arxiv.org/abs/2409.09491)
+- [AutoEval: Autonomous Evaluation of Generalist Robot Manipulation Policies in the Real World, 2025](https://arxiv.org/abs/2503.24278)
+- [Point Cloud Matters: Rethinking the Impact of Different Observation Spaces on Robot Learning, NeurIPS 2024](https://arxiv.org/abs/2402.02500)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, 2024](https://arxiv.org/abs/2410.18647)
+- [DROID: A Large-Scale In-The-Wild Robot Manipulation Dataset, 2024](https://arxiv.org/abs/2403.12945)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 仿真到现实与域随机化
 
-> **英文原文：** [Sim2real and Domain Randomization](../../robotics-cv-knowledge-base/07_data_simulation_and_training/05_sim2real_and_domain_randomization.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估仿真到现实与域随机化，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Sim2real and Domain Randomization](../../robotics-cv-knowledge-base/07_data_simulation_and_training/05_sim2real_and_domain_randomization.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“仿真到现实与域随机化”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [仿真平台](04_simulation_platforms.md)、[合成数据与视频数据](06_synthetic_data_and_video_data.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -92,7 +92,7 @@
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -106,6 +106,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -141,8 +142,8 @@
 ## 延伸阅读
 
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

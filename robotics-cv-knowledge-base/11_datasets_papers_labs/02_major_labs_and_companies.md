@@ -1,8 +1,8 @@
 # Major Labs and Companies
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** A research database is useful only if it distinguishes landmark evidence, reproducible resources, institutional incentives, and benchmark blind spots. Major Labs and Companies must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** A research database is useful only if it distinguishes landmark evidence, reproducible resources, institutional incentives, and benchmark blind spots.  
 > **Related Sections:** [Must Read Papers](01_must_read_papers.md), [Open Source Ecosystem](03_open_source_ecosystem.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,66 @@ Resources should be selected by the decision they enable. Dataset size alone hid
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For major labs and companies, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Academic groups
+
+Leads and affiliations were checked on the groups' own pages on 2026-12-29. The list favors groups whose code, data or methods are widely reused. It is not a ranking.
+
+| Group | Lead | Focus | Reused output or industry tie |
+|---|---|---|---|
+| [IRIS, Stanford](https://irislab.stanford.edu/) | Chelsea Finn | Robot learning at scale | Co-founder of Physical Intelligence |
+| [REAL, Stanford](https://real.stanford.edu/) | Shuran Song | Manipulation, data collection devices | Diffusion Policy, UMI |
+| [IPRL, Stanford](https://web.stanford.edu/~bohg/) | Jeannette Bohg | Perception and touch for manipulation | Interactive perception |
+| [SVL, Stanford](https://svl.stanford.edu/) | Fei-Fei Li, Jiajun Wu and others | Scene and object understanding, simulation | BEHAVIOR, ObjectFolder |
+| [RAIL, Berkeley](https://rail.eecs.berkeley.edu/) | Sergey Levine | Reinforcement and offline learning | BridgeData V2 |
+| [Robot Locomotion Group, MIT](https://locomotion.csail.mit.edu/) | Russ Tedrake | Optimization-based planning and control | Drake |
+| [Improbable AI, MIT](https://people.csail.mit.edu/pulkitag/) | Pulkit Agrawal | Dexterity, legged control | Co-founder of Eka Robotics |
+| [SPARK, MIT](https://web.mit.edu/sparklab/) | Luca Carlone | Robust estimation, metric-semantic mapping | Certifiable perception, 3D scene graphs |
+| [AirLab, CMU](https://theairlab.org/) | Sebastian Scherer | Field autonomy, learned SLAM | TartanAir, MAC-VO |
+| [Pathak group, CMU](https://deepakpathak.com/) | Deepak Pathak | Sim-to-real, low-cost hands | LEAP Hand; CEO of Skild AI |
+| [RPL, UT Austin](https://ut-austin-rpl.github.io/) | Yuke Zhu | Generalist robots, simulation | robosuite, RoboCasa; co-leads NVIDIA GEAR |
+| [RSE, Washington](https://rse-lab.cs.washington.edu/) | Dieter Fox | State estimation, manipulation | PoseCNN and YCB-Video; also at Ai2 |
+| [WEIRD, Washington](https://weirdlab.cs.washington.edu/) | Abhishek Gupta | Home manipulation, learning on real robots | Real-world reinforcement learning methods |
+| [GRAIL, New York University](https://www.lerrelpinto.com/) | Lerrel Pinto | Affordable robots, touch, homes | AnySkin; also at Meta |
+| [RoboPIL, Columbia](https://yunzhuli.github.io/) | Yunzhu Li | Learned dynamics, 3D interaction | Leads robotics at World Labs |
+| [RSL, ETH Zurich](https://rsl.ethz.ch/) | Marco Hutter | Legged and field robots | legged_gym, elevation mapping |
+| [ASL, ETH Zurich](https://asl.ethz.ch/) | Roland Siegwart | Mapping, drones, localization | EuRoC dataset |
+| [Robot Vision, Imperial](https://www.doc.ic.ac.uk/~ajd/) | Andrew Davison | Real-time SLAM, neural maps | MonoSLAM line of work |
+| [Robot Learning Lab, Imperial](https://www.imperial.ac.uk/robot-learning/) | Edward Johns | Learning from few demonstrations | In-context imitation |
+| [Computer Vision Group, TU Munich](https://cvg.cit.tum.de/) | Daniel Cremers | Direct SLAM, 3D reconstruction | LSD-SLAM, TUM RGB-D |
+| [H2T, Karlsruhe](https://h2t.iar.kit.edu/) | Tamim Asfour | Humanoids for human environments | ARMAR robot family |
+| [MVIG, Shanghai Jiao Tong](https://www.mvig.org/) | Cewu Lu | Grasping, contact-rich data | GraspNet-1Billion, RH20T |
+| [EPIC, Peking University](https://hughw19.github.io/) | He Wang | Dexterous grasping, synthetic data | DexGraspNet; founder and CTO of Galbot |
+| [OpenDriveLab, Hong Kong](https://opendrivelab.com/) | Hongyang Li | Embodied AI and driving | AgiBot World |
+
+The line between university and company has thinned. In this table alone, eight leads hold a role in a company or nonprofit lab. For a student this means fast access to hardware and compute, and also a higher chance that results stay unpublished or that the lead is part-time. Ask about both before joining.
+
+### Corporate groups by strategy
+
+| Strategy | Examples | What they publish | What to look for |
+|---|---|---|---|
+| Model vendor: sell or license the policy | Physical Intelligence, Skild AI, Google DeepMind robotics | Technical reports, videos; sometimes weights | Trial counts, unseen homes, third-party evaluation |
+| Vertical integrator: own robot, model and data | Figure, Tesla, 1X | Videos, launch posts, few papers | Hours between interventions, paying customers |
+| Platform supplier: sell compute and tools | NVIDIA | Open code, models, benchmarks | Whether results hold without their hardware |
+| Robot maker: sell hardware | Unitree, AgiBot, Universal Robots, Franka | Data sheets, filings, some open models | Shipments by use case, SDK quality, spares |
+| Industrial research lab | Toyota Research Institute, RAI Institute, Ai2 | Peer-reviewed papers, open data, careful trials | Method detail; usually the most reproducible |
+| Operator: use robots in its own business | Amazon, BMW, logistics firms | Fleet counts, case studies | Tasks actually automated, downtime |
+
+Financing, launches and shipments are in the status table of this note and in [industry status 2026](../10_frontier_2024_2026/08_industry_status_2026.md).
+
+### Reading incentives
+
+- **Who benefits if the number is believed?** A start-up raising money, a chip maker selling modules and a university group seeking citations each have a preferred metric. Ask for the metric they did not report.
+- **Ladder of evidence**, weakest first: rendered or edited video, uncut video, technical report with trial counts, peer-reviewed paper, released code and weights, result reproduced by another group, paid deployment with intervention rates.
+- **Open release is a strategy.** Hardware and compute sellers gain when models are free. Model vendors usually release an earlier generation. Check the date and the licence of the weights, not only of the code.
+- **Benchmarks hosted by the winner** need a second source. Community arenas such as [RoboArena](https://robo-arena.github.io/) and [RoboChallenge](https://robochallenge.ai/) run policies on robots that the authors do not control.
+- **Negative results** come mostly from academic and nonprofit labs. If a method is absent from later work by its own authors, that is informative.
+- **Hiring and equipment** often reveal direction earlier than papers: tactile engineers, teleoperation operators, safety certification staff.
+
+### Contested
+
+Whether scaling needs a company is open. Industry holds most large proprietary demonstration sets and most training compute. Academic groups still originated much of what industry uses, including action chunking, diffusion policies, parallel-simulation locomotion and hand-held data collection.
 
 ## Core Technical Ideas
 
@@ -144,40 +203,45 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-Industry status as of October 2026. Funding figures are as reported at announcement; valuations are post-money unless noted.
+Company status on December 29, 2026. Funding figures are as reported at announcement.
 
-| Organization | Focus | Latest verified milestones |
-|--------------|-------|----------------------------|
-| Physical Intelligence | VLA foundation models | π\*0.6 (Nov 2025), π0.7 (Apr 2026), API beta (Oct 2026); $600M at ~$5.6B (Nov 2025); ~$11B round reported in 2026 |
-| Google DeepMind | Gemini Robotics VLA + ER | 1.5 (Sep 2025), ER 1.6 (Apr 2026), Gemini Robotics 2 / ER 2 / On-Device 2 (Jul 2026); partners include Apptronik, Boston Dynamics, Agile Robots |
-| NVIDIA | Compute, simulation, GR00T, Cosmos | Jetson Thor GA (Aug 2025); GR00T N1.6/N1.7, N2 preview; Cosmos 3 (Jun 2026); Newton physics (Linux Foundation, Sep 2025), Isaac Lab 3.0 beta (Mar 2026), Isaac Sim 6.0 (Jun 2026) |
-| Figure AI | Humanoids + Helix | $39B Series C (Sep 2025); Figure 03 (Oct 2025); Helix 02 (Feb 2026); BMW Spartanburg deployment (Jun 2026) |
-| Tesla | Optimus | Fremont line conversion; first units to internal data collection; V3 not yet unveiled (Oct 2026) |
-| Boston Dynamics / Hyundai | Electric Atlas | Production Atlas (Jan 2026); TRI LBM whole-body demo (Aug 2025); Hyundai target of 30k robots/yr capacity by 2028 |
-| Skild AI | Omni-bodied robot brain | Skild Brain (Jul 2025); ~$1.4B at >$14B (Jan 2026) |
-| Generalist AI | Large-scale real-world data models | GEN-0 (Nov 2025), GEN-1 (Apr 2026); $400M at ~$2B (Jun 2026) |
-| 1X | NEO home humanoid, world model | Preorders (Oct 2025); world model (Jan 2026); Hayward factory (Apr 2026) |
-| Agility Robotics | Digit logistics humanoid | SPAC agreement at $2.5B pre-money (Jun 2026) |
-| Apptronik | Apollo humanoid | $520M Series A extension (Feb 2026); Gemini Robotics 2 platform |
-| Unitree | Low-cost humanoids/quadrupeds | R1 (Jul 2025), H2 (Oct 2025); STAR Market IPO (Aug 19, 2026) |
-| AgiBot | Humanoids, GO-series models | Omdia #1 in 2025 shipments; GO-2 (Apr 2026); Hong Kong IPO process (Jul 2026) |
-| UBTech | Walker S industrial humanoids | 1,079 full-size humanoids sold in 2025 (annual results) |
-| Toyota Research Institute | Large behavior models | LBM study (Jul 2025); Atlas collaboration |
+| Organization | Focus | Latest milestones |
+|--------------|-------|-------------------|
+| Physical Intelligence | VLA foundation models | π0.7 (Apr 2026), API beta (Oct 2026), π1 (Dec 2026); reported round of $1.5B or more at $20.6B (Dec 2026, not announced by the company) |
+| Google DeepMind | Gemini Robotics VLA and embodied reasoning | Gemini Robotics 2 (Jul 2026) and 2.5 (Nov 2026, partners only); partners include Apptronik, Boston Dynamics and Agile Robots |
+| NVIDIA | Compute, simulation, GR00T, Cosmos | Cosmos 3 (May 2026), GR00T 2 and Isaac Lab 3.0 (autumn 2026); agreed to buy Hugging Face (Sep 2026, closing expected in the first half of 2027) |
+| Figure AI | Humanoids and Helix | $39B valuation (Sep 2025); Helix 02 (Jan 2026); Figure 03 test at BMW ended, according to BMW (Oct 2026); fleet RL "The Loop" (Dec 2026) |
+| Tesla | Optimus | Early production in Fremont (Oct 2026); outside deliveries targeted for around the end of 2027; V3 not yet shown |
+| Boston Dynamics / Hyundai | Electric Atlas | Production Atlas (Jan 2026); Georgia plant pilot (Dec 2026); Rohit Prasad became CEO (Oct 2026) |
+| Skild AI | One model for many robot bodies | About $1.4B at more than $14B (Jan 2026) |
+| Generalist AI | Large-scale human-recorded manipulation data | GEN-1 (Apr 2026), GEN-1.6 (Dec 2026); reported $3B valuation (Aug 2026) |
+| 1X | NEO home humanoid, world model | Preorders (Oct 2025); Hayward factory (Apr 2026); no announced home delivery by Dec 28, 2026 |
+| Agility Robotics | Digit logistics humanoid | Nasdaq listing (Nov 5, 2026); negligible 2026 revenue expected |
+| Apptronik | Apollo humanoid | $520M Series A extension (Feb 2026); GXO letter of intent for up to 1,000 units (Nov 2026) |
+| Agile Robots | Industrial robots and humanoids | $500M at $8.5B (Nov 2026) |
+| Unitree | Low-cost humanoids and quadrupeds | Shanghai listing (Aug 19, 2026); third-quarter revenue up 70%, net profit down 17.4% |
+| AgiBot | Humanoids and GO-series models | GO-2 (Apr 2026); largest share of third-quarter 2026 shipments (Counterpoint); Hong Kong listing process started (Jul 2026) |
+| UBTech | Walker S industrial humanoids | 1,079 full-size humanoids sold in 2025; Walker S3 (Nov 2026) |
+| Toyota Research Institute | Large behavior models | LBM study (Jul 2025); Walden Robotics spun out under Russ Tedrake (Jul 2026) |
 | Meta FAIR / AMI Labs | Latent world models | V-JEPA 2 (Jun 2025); AMI Labs $1.03B seed (Mar 2026) |
-| Hugging Face | Open tooling | SmolVLA (Jun 2025); LeRobot v0.6.0 (Jul 2026) |
+| OpenAI | General models applied to robots | Stand-alone robotics team dissolved (Nov 2026); GPT-Ada reported gains on internal robot tasks (Dec 2026) |
+| Amazon | Warehouse automation | One million robots and DeepFleet (Jul 2025); FAR-1 manipulation model, said to run about 500 robots (Dec 2026) |
+| Hugging Face | Open tooling | LeRobot v0.6.0 (Jul 2026); acquisition by NVIDIA pending |
 
 Other notable moves:
 
-- SoftBank agreed to acquire ABB Robotics for $5.375B (October 2025; no closing announcement had been found).
-- Mobileye agreed to acquire Mentee Robotics for about $900M (January 2026).
-- Microsoft entered robotics with Rho-alpha (January 2026).
-- Amazon passed one million deployed robots and released the DeepFleet coordination model (July 2025).
+- SoftBank's $5.375B purchase of ABB Robotics had not closed. China prohibited the acquisition of ABB's robotics business in China on November 4, 2026.
+- Mobileye completed its purchase of Mentee Robotics in February 2026.
+- SoftBank completed its purchase of the RAI Institute in November 2026.
+- Microsoft entered robotics with Rho-alpha in January 2026.
+
+**Sources:** [Figure Series C](https://www.figure.ai/news/series-c) · [Skild AI Series C](https://techcrunch.com/2026/01/14/robotic-software-maker-skild-ai-hits-14b-valuation/) · [TNW: Physical Intelligence round and pi1](https://thenextweb.com/news/physical-intelligence-1-5bn-20-6bn-valuation-pi1) · [Generalist valuation report](https://techcrunch.com/2026/08/25/robotics-startup-generalist-reaches-3b-valuation-sources-say/) · [Apptronik Series A extension](https://techcrunch.com/2026/02/11/humanoid-robot-startup-apptronik-has-now-raised-935m-at-a-5b-valuation/) · [AMI Labs seed](https://techcrunch.com/2026/03/09/yann-lecuns-ami-labs-raises-1-03-billion-to-build-world-models/) · [Agile Robots Series F](https://www.agile-robots.com/en/news/detail/physical-ai-leader-agile-robots-raises-500-million-series-f-funding/) · [Google DeepMind: Gemini Robotics 2.5](https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence) · [OpenAI Voyager and GPT-Ada](https://openai.com/index/voyager/) · [Fortune: OpenAI robotics team reorganized](https://fortune.com/2026/11/13/openai-disbands-robotics-team-as-its-general-models-start-running-robots/) · [NVIDIA 8-K: Hugging Face acquisition](https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000078/nvda-20260902.htm) · [ABB: update on Robotics divestment](https://resources.news.e.abb.com/attachments/published/140154/en-US/0A15DBC92198/20261105_Update_on_divestment_of_ABB_Robotics_EN.pdf) · [IEEE Spectrum: Walden Robotics, TRI spinout](https://spectrum.ieee.org/humanoid-robots-walden-robotics-toyota) · [Boston Dynamics: new CEO](https://bostondynamics.com/news/boston-dynamics-appoints-rohit-prasad-as-chief-executive-officer/) · [Microsoft Rho-alpha](https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/)
 
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
-| Papers with Code | 2018 | index | Links methods, code, and benchmarks |
+| Papers with Code | 2018 | index | Linked methods, code, and benchmarks; shut down in July 2025, relaunched at paperswithcode.co in May 2026 |
 | Hugging Face LeRobot | 2024 | open ecosystem | Standardizes datasets, policies, and hardware interfaces |
 | Open X-Embodiment | 2023 | community dataset | Coordinates cross-institution robot data |
 | ROS 2 | 2017 | middleware | Production-oriented communication and tooling |
@@ -223,9 +287,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [RoboArena: distributed real-world evaluation](https://robo-arena.github.io/)
+- [RoboChallenge: online real-robot testing](https://robochallenge.ai/)
+- [Toyota Research Institute, robotics](https://www.tri.global/our-work/robotics)
+- [Ai2 robotics: open models, simulation and data](https://allenai.org/robotics)
+- [Robotics and AI Institute](https://rai-inst.com/)
+- [NVIDIA GEAR: Generalist Embodied Agent Research](https://research.nvidia.com/labs/gear/)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

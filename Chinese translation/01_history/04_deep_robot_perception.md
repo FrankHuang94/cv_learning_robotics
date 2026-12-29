@@ -1,9 +1,9 @@
 # 深度学习机器人感知
 
-> **英文原文：** [Deep Robot Perception](../../robotics-cv-knowledge-base/01_history/04_deep_robot_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。评估深度学习机器人感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Deep Robot Perception](../../robotics-cv-knowledge-base/01_history/04_deep_robot_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。  
 > **相关章节：** [RGB-D 与三维感知](03_rgbd_and_3d_perception.md)、[多模态与基础模型](05_multimodal_and_foundation_models.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,58 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就深度学习机器人感知而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 引入的内容：预训练特征
+
+AlexNet 以 15.3% 的 top-5 错误率赢得 2012 年 ImageNet 挑战赛，第二名为 26.2%。对机器人学真正重要的结果在一年后出现。R-CNN（2013 年 11 月公开）表明，先在 ImageNet 分类上训练、再在小型检测数据集上微调的网络，把 PASCAL VOC 2012 的平均精度均值相对提高了 30% 以上，达到 53.3%。论文把其中的见解说成一个配方：标注数据稀缺时，先在大型辅助任务上预训练，然后微调。而机器人学的标签总是稀缺的。
+
+### 这个配方如何进入操作领域
+
+| 系统 | 网络的作用 | 结果 |
+|---|---|---|
+| Lenz、Lee 与 Saxena（2013） | 两个级联网络为 RGB-D 中的抓取矩形打分；采用自编码器预训练 | Baxter 上成功率 84%，PR2 上 89% |
+| Redmon 与 Angelova（2014） | 在 ImageNet 上预训练的 AlexNet 一次前向回归抓取；用深度替换蓝色通道 | Cornell 数据集上 88%，每张图像 76 ms，而 Lenz 的检测器需要 13.5 s |
+| Pinto 与 Gupta（2015） | AlexNet 卷积层加上对夹爪角度的 18 路输出；700 机器人小时内自行标注 50,000 次尝试 | 新物体成功率 66% |
+| Zeng 等人（2017） | 全卷积网络在识别之前为每个像素的吸取和抓取打分 | 2017 年 Amazon Robotics Challenge 上架任务第一名 |
+
+替换蓝色通道的技巧值得注意。增加第四个输入通道就得放弃预训练的第一层，因此作者用深度覆盖蓝色通道，而为蓝色调好的特征仍然有帮助。预训练权重已经比整洁的输入设计更有价值。同样的逻辑可以解释为什么今天的机器人策略接收 224 像素的彩色图像。
+
+Zeng 的操作顺序也颠倒了经典流水线。先抓取，再把物体举起来辨认。抓取需要的是局部几何，它可以泛化；命名需要的是实例知识，它无法泛化。
+
+### 自行标注数据的机器人
+
+人工抓取标签有偏差，也有歧义，于是一些研究组让机器人自己去试。Levine 等人（2016）用 6 到 14 台机械臂在两个月内收集了超过 80 万次抓取。他们的网络预测某个候选夹爪运动最终抓取成功的概率，采样器再以 2 到 5 Hz 选出最佳运动。由于相机能看到夹爪，不需要做相机到机器人的标定。采用这种持续纠正时失败率为 20%，开环版本则为 43%。QT-Opt（2018）用 Q 学习取代单步目标，使用 58 万次抓取和 7 台机器人上约 800 机器人小时的数据，报告在未见物体上的成功率为 96%，其中包括学会的重新抓取。
+
+这些数字也显示了上限。数百机器人小时只换来一种技能，对应一种夹爪和一类料箱。
+
+### 从像素到力矩
+
+Levine、Finn 等人（2015 年 4 月公开）以轨迹优化器为教师，训练了一个 92,000 参数的网络，把 240×240 的图像映射为 PR2 的关节力矩。其中留存最久的部分是空间 softmax，它把每个特征图 $`a_c`$ 变成一个图像坐标：
+
+```math
+s_{cij}=\frac{e^{a_{cij}}}{\sum_{i',j'}e^{a_{ci'j'}}},\qquad \mathbf f_c=\sum_{i,j}s_{cij}\,(x_{ij},y_{ij}).
+```
+
+控制器得到 32 个学习到的点，这有意呼应了视觉伺服。该层计算便宜、数据效率高；但当画面中有两个相似物体时它会失效，因为期望坐标会落在两者之间。
+
+### 合成监督
+
+- **解析标签。** Dex-Net 2.0（2017）在 670 万张合成深度图像上训练，抓取鲁棒性由力学计算得出。它报告在八个已知的对抗性物体上成功率为 93%。深度的外观差距比彩色小。
+- **域随机化。** Tobin 等人（2017）随机改变纹理、光照和相机，直到真实世界看起来只是又一个样本。仅用仿真彩色图像，定位精度就达到 1.5 cm。
+- **位姿估计。** PoseCNN（2017）引入了 YCB-Video，含 133,827 帧真实图像，并在有深度时仍用 ICP 精化。DOPE（2018）只用合成图像训练，在五个物体中的四个上胜过它，并把 2 cm 视为其夹爪能容忍的最大误差。
+- **接触。** OpenAI（2018）同时随机化摩擦和外观，把手内重定向迁移到 Shadow Hand 上。
+
+### 哪些失败了
+
+- **每个任务一个网络。** 更换夹爪、相机或料箱就意味着重新采集数据。
+- **封闭的标签集。** 检测器只认识训练过的类别；家庭中的机器人会遇到类别之外的物体。
+- **基准失真。** Cornell 矩形上的准确率趋于饱和，而真实的杂乱场景仍然困难。Zeng 的团队在自己的数据上测得 Dex-Net 抓取约为 80%，而原始报告超过 90%，他们归因于物体更重、种类更多，以及普通商用深度传感器噪声更大。
+- **自信的错误。** softmax 分数未经校准就被当作成功概率，于是机器人会重复同一个失败的抓取。Zeng 的系统需要一条明确的规则来禁止重试。
+
+### 哪些留存下来
+
+与类别无关的实例分割仍是料箱拾取的常见前端；Danielczuk 等人（2018）证明，Mask R-CNN 仅凭渲染的深度图就能学会它。逐像素或逐点的抓取打分仍是平行夹爪和吸盘的默认做法。随机化是仿真训练的标准配置。空间 softmax 仍是小型模仿策略中常见的池化层。最大的遗产是经济上的：这一时期确立了这样的分工，即预训练来自互联网，几何来自仿真，只有最后的修正来自机器人。下一步是加入语言，见 [多模态与基础模型](05_multimodal_and_foundation_models.md)。
 
 ## 核心技术思想
 
@@ -101,7 +152,7 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| KITTI | 自动驾驶感知 | ATE、AP | 标准化了真实移动平台感知评测 |
+| KITTI | 自动驾驶感知 | 相对位姿误差、AP | 标准化了真实移动平台感知评测 |
 | NYU Depth V2 | 室内 RGB-D | 深度误差、mIoU | 支撑室内几何与语义研究 |
 | ImageNet | 视觉预训练 | top-1 | 提供了可迁移的视觉特征，但并非具身监督 |
 
@@ -136,9 +187,17 @@
 
 ## 延伸阅读
 
+- [Girshick et al., Rich Feature Hierarchies for Accurate Object Detection and Semantic Segmentation (R-CNN), CVPR 2014](https://arxiv.org/abs/1311.2524)
+- [Lenz, Lee and Saxena, Deep Learning for Detecting Robotic Grasps, 2013](https://arxiv.org/abs/1301.3592)
+- [Redmon and Angelova, Real-Time Grasp Detection Using Convolutional Neural Networks, ICRA 2015](https://arxiv.org/abs/1412.3128)
+- [Levine et al., End-to-End Training of Deep Visuomotor Policies, 2015](https://arxiv.org/abs/1504.00702)
+- [Levine et al., Learning Hand-Eye Coordination for Robotic Grasping with Deep Learning and Large-Scale Data Collection, 2016](https://arxiv.org/abs/1603.02199)
+- [Tobin et al., Domain Randomization for Transferring Deep Neural Networks from Simulation to the Real World, 2017](https://arxiv.org/abs/1703.06907)
+- [Mahler et al., Dex-Net 2.0, RSS 2017](https://arxiv.org/abs/1703.09312)
+- [Zeng et al., Robotic Pick-and-Place of Novel Objects in Clutter with Multi-Affordance Grasping and Cross-Domain Image Matching, 2017](https://arxiv.org/abs/1710.01330)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

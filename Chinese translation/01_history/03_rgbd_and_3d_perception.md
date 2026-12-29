@@ -1,9 +1,9 @@
 # RGB-D 与三维感知
 
-> **英文原文：** [RGB-D and 3D Perception](../../robotics-cv-knowledge-base/01_history/03_rgbd_and_3d_perception.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。评估RGB-D 与三维感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [RGB-D and 3D Perception](../../robotics-cv-knowledge-base/01_history/03_rgbd_and_3d_perception.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 历史之所以重要，是因为当今的基础策略继承了标定、立体视觉、SLAM、识别与行为克隆中尚未解决的假设。  
 > **相关章节：** [基于学习的机器人视觉](02_learning_based_robot_vision.md)、[深度学习机器人感知](04_deep_robot_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,70 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就RGB-D 与三维感知而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 廉价深度出现之前
+
+三维感知当时有好算法，但传感器昂贵。ICP（Besl 与 McKay，1992）交替进行最近邻匹配和刚性拟合，以对齐两个点集。Curless 与 Levoy（1996）把多次距离扫描平均到一个体素化的有符号距离函数中。Spin images（Johnson 与 Hebert，1999）和 FPFH（Rusu 等人，2009）描述局部表面形状，从而无需初始猜测就能找到模型。机器人用激光扫描仪为这些方法提供数据，常见做法是把平面激光雷达装在缓慢俯仰的支架上。
+
+### Kinect 测量什么，在哪里失效
+
+Kinect 于 2010 年 11 月 4 日作为游戏控制器上市。它投射固定的红外散斑图案，把相机图像与存储的参考图像做相关匹配，再进行三角化。设 $`f`$ 为以像素计的焦距，$`b`$ 为基线，$`d`$ 为视差，则
+
+```math
+Z=\frac{fb}{d},\qquad \sigma_Z\approx\frac{Z^{2}}{fb}\,\sigma_d .
+```
+
+因此深度噪声随距离的平方增长。Khoshelham 与 Elberink（2012）测得的随机误差从 0.5 m 处的几毫米增至 5 m 处的约 4 cm，而 5 m 处相邻深度级之间的间隔约为 7 cm。640×480 的深度图像以 30 Hz 输出。
+
+各种失效都来自测量原理。
+
+- **阳光** 会冲淡散斑，因此这种传感器实际上只适合室内使用。
+- **光亮、深色和透明的表面** 会把图案反射到别处、吸收或让其透过。结果是空洞；对于玻璃，得到的则是其背后物体的深度。
+- **深度边缘处的阴影。** 投影器和相机看到物体的不同侧面，留下一条缺失深度的带状区域，而这恰好是夹爪想放手指的地方。
+- **细小物体** 如果小于相关窗口，就会消失。
+
+第二代 Kinect（2013 年 11 月）改用飞行时间原理。这去掉了相关窗口，同时带来其他误差，例如边缘处的飞点和墙角处的多径偏差。
+
+### KinectFusion
+
+KinectFusion（Newcombe 等人，ISMAR 2011）在 GPU 上结合了两个较早的想法。它用 ICP 把每一帧与融合后的模型对齐，而不是与上一帧对齐，这消除了大部分帧间漂移；同时它把深度融合到截断有符号距离函数中。每个体素 $`p`$ 保存一个值和一个权重：
+
+```math
+F_k(p)=\frac{W_{k-1}(p)\,F_{k-1}(p)+w_k(p)\,f_k(p)}{W_{k-1}(p)+w_k(p)},\qquad W_k(p)=W_{k-1}(p)+w_k(p).
+```
+
+其中 $`f_k(p)`$ 是体素到第 $`k`$ 帧所见表面的有符号距离，超出截断带的部分被截断。对许多含噪声的帧取平均，得到的表面比任何单帧都平滑。更新一次 $`512^3`$ 的体积约需 2 ms。若值和权重各占 16 位，这个体积需要 512 MiB；铺在 3 m 见方的房间里，每个体素宽约 6 mm。
+
+它的局限决定了此后五年的研究方向。
+
+| KinectFusion 的局限 | 应对 |
+|---|---|
+| 内存随房间尺寸的立方增长 | 体素哈希（Niessner 等人，2013）只在表面附近存储体素块 |
+| 有漂移，且没有回环闭合 | ElasticFusion（2015）对面元地图做变形；BundleFusion（2016）在全局位姿优化后重新融合各帧 |
+| 只适用于静态场景 | DynamicFusion（2015）为非刚性运动估计变形场 |
+| 正对一面平墙时跟踪缺乏约束 | 在跟踪器中加入颜色、特征或惯性测量 |
+
+### 深度在操作中的应用
+
+2011 至 2015 年的桌面操作流程是：用 RANSAC 拟合桌面并将其去除，对剩余点聚类，匹配模型，用 ICP 精化，然后规划抓取。Point Cloud Library（2011）把这些步骤打包。LINEMOD（2011）处理的是 SIFT 找不到多少关键点的无纹理物体，方法是匹配由图像梯度和表面法向构成的模板。
+
+首届 Amazon Picking Challenge（2015）显示出这套做法有多普及：26 支队伍中有 22 支使用三维传感，其中 20 支使用结构光或飞行时间传感器。它也暴露了弱点。带反光封面的包装让许多深度传感器失灵，还有一支队伍在机器人顶上绑了一把伞来遮挡顶灯。
+
+随后 PointNet（2016 年 12 月公开）使点云成为网络的原生输入。它对每个点应用同一个共享网络，再用取最大值的方式合并结果，因此点的顺序无关紧要。6-DOF GraspNet（2019）和 Contact-GraspNet（2021）用这类骨干从残缺点云中提出完整的 6 自由度抓取，不再依赖物体模型。
+
+### 哪些失败了
+
+仅靠深度没有解决语义问题：点云聚类没有名字，相互接触的物体会连成一体。为某一种传感器调好的方法换到下一种传感器上就会退化，因为不同相机的噪声统计特性不同。建图基准奖励全局对齐，而抓取需要准确的局部表面，因此一方的进步没有传递到另一方。
+
+### 哪些留存下来
+
+- **把有符号距离场用作碰撞世界。** nvblox 在 GPU 上增量构建距离场用于路径规划，cuRobo 等规划器则查询其中的距离和梯度。
+- **先渲染或匹配，再精化。** ICP 仍是许多工业单元的最后一步。FoundationPose（2023）保留了这个循环，并用学习的方法做比较。
+- **用学习修复深度。** ClearGrasp（2019）从彩色图像和残缺的深度估计透明物体的几何形状。
+- **采用学习匹配的主动双目。** FoundationStereo（CVPR 2025）用一百万对合成双目图像训练，取代了相关匹配步骤。
+
+今天仍有争议的是策略究竟是否需要深度。许多大型视觉-语言-动作模型只接收彩色图像，而基于体素和点的策略报告称在精细任务上数据效率更高。公平的检验应固定示范数量并移动相机，因为视角变化正是显式三维应当发挥作用的地方。传感器的选择见 [深度、立体视觉与 RGB-D](../02_robot_perception_foundations/03_depth_stereo_rgbd.md)。
 
 ## 核心技术思想
 
@@ -101,7 +164,7 @@
 
 | 基准或数据集 | 任务 | 指标 | 意义 |
 |--------------|------|------|------|
-| KITTI | 自动驾驶感知 | ATE、AP | 标准化了真实移动平台感知评测 |
+| KITTI | 自动驾驶感知 | 相对位姿误差、AP | 标准化了真实移动平台感知评测 |
 | NYU Depth V2 | 室内 RGB-D | 深度误差、mIoU | 支撑室内几何与语义研究 |
 | ImageNet | 视觉预训练 | top-1 | 提供了可迁移的视觉特征，但并非具身监督 |
 
@@ -136,9 +199,17 @@
 
 ## 延伸阅读
 
+- [Newcombe et al., KinectFusion: Real-Time Dense Surface Mapping and Tracking, ISMAR 2011](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ismar2011.pdf)
+- [Khoshelham and Elberink, Accuracy and Resolution of Kinect Depth Data for Indoor Mapping Applications, Sensors 2012](https://www.mdpi.com/1424-8220/12/2/1437)
+- [Whelan et al., ElasticFusion: Dense SLAM Without A Pose Graph, RSS 2015](https://www.roboticsproceedings.org/rss11/p01.html)
+- [Dai et al., BundleFusion: Real-time Globally Consistent 3D Reconstruction using On-the-fly Surface Re-integration, 2016](https://arxiv.org/abs/1604.01093)
+- [Qi et al., PointNet: Deep Learning on Point Sets for 3D Classification and Segmentation, CVPR 2017](https://arxiv.org/abs/1612.00593)
+- [Sajjan et al., ClearGrasp: 3D Shape Estimation of Transparent Objects for Manipulation, 2019](https://arxiv.org/abs/1910.02550)
+- [Millane et al., nvblox: GPU-Accelerated Incremental Signed Distance Field Mapping, ICRA 2024](https://arxiv.org/abs/2311.00626)
+- [Wen et al., FoundationStereo: Zero-Shot Stereo Matching, CVPR 2025](https://arxiv.org/abs/2501.09898)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

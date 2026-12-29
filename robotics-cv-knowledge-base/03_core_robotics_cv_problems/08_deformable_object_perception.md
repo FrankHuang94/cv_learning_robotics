@@ -1,8 +1,8 @@
 # Deformable Object Perception
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Deformable Object Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Deformable Object Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Human Robot Scene Understanding](09_human_robot_scene_understanding.md), [Egocentric Perception](07_egocentric_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -151,6 +151,15 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **[PhysTwin](https://arxiv.org/abs/2503.17973)** (ICCV 2025) builds interactive twins of deformable objects from sparse video by combining a spring-mass model with Gaussian splats.
+- **[Deform360](https://arxiv.org/abs/2607.05390)** (ECCV 2026) records 198 objects for more than 215 hours with 41 cameras and tactile grippers.
+- **[FoldNet++](https://arxiv.org/abs/2609.12433)** (CoRL 2026) supplies 120,000 synthetic T-shirt episodes on six embodiments and reports over 90% real folding success from synthetic data alone.
+- **Reading:** garment folding has the largest datasets and the strongest results. Cables, bags and food still lack comparable data and shared tests.
+
+**Sources:** [WireCraft](https://arxiv.org/abs/2606.18097)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -159,6 +168,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 | SoftGym | 2020 | benchmark | Standardized deformable manipulation simulation |
 | Diffusion Policy | 2023 | policy | Strong visuomotor sequence modeling for bimanual tasks |
 
@@ -206,8 +216,8 @@ This topic sits between sensing and control. It depends on the foundations in `0
 ## Further Reading
 
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

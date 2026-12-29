@@ -1,8 +1,8 @@
 # Scene Understanding for Manipulation
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Scene Understanding for Manipulation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Scene Understanding for Manipulation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Grasp Perception](04_grasp_perception.md), [Semantic Mapping for Navigation](06_semantic_mapping_for_navigation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,70 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For scene understanding for manipulation, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+A list of objects does not tell the robot which one it may move first. Manipulation needs relations and hidden state.
+
+### The state a planner asks for
+
+| State | Geometric test | Usual estimate | Typical error |
+|---|---|---|---|
+| Support, on(a, b) | Contact between a and b; center of mass of a projects inside the contact polygon | Fitted shapes plus a physics check, or a learned relation classifier | A 5 mm depth error creates or removes a contact |
+| Containment, in(a, b) | Volume of a lies inside the hull of b; the opening is known | Completed shapes and free-space rays | Only the rim is visible |
+| Articulation, open(j, q) | Joint type, axis, position, limits | Part segmentation, refined by moving the part | The axis is guessed from a closed door |
+| Occlusion order, blocks(a, b) | Which surface is nearer along shared boundaries | Depth or an amodal network | Transparent occluders |
+
+Relations change with every action, so store when and how each one was observed. "In the drawer, seen 40 minutes ago" and "in the drawer, inferred by a language model" deserve different treatment.
+
+### Articulated objects
+
+A closed cabinet rarely reveals its hinge. Estimate a prior from vision, start the motion compliantly, and refit the axis from the measured path. If the assumed hinge is off by $`d`$, a gripper that follows the wrong arc through angle $`\theta`$ deviates by
+
+```math
+e(\theta)=2d\,\sin(\theta/2).
+```
+
+A 20 mm hinge error gives 28 mm at 90°. A stiff arm would damage the door or lose the handle. Impedance control and online refitting are the standard remedies.
+
+Main approaches:
+
+- **Part categories:** GAPartNet defines 9 actionable part classes, such as handles and lids, across 27 object categories, so a skill transfers by part.
+- **Motion fields:** FlowBot3D predicts the direction in which each point would move.
+- **Interaction:** Ditto reconstructs parts and joint from observations before and after a motion. This is the most reliable source when a first safe motion is possible.
+
+### Scene graphs
+
+A scene graph stores objects as nodes and relations as edges. A task planner can search it, and it can be written out as text for a language model. SayPlan showed that a hierarchical graph lets a language model plan over large buildings by expanding only relevant branches. RoboEXP builds an action-conditioned graph: the robot opens doors and lifts covers, then records what each action revealed. The weak point is edge quality. Relations proposed by a language model from labels are plausible defaults. Before a grasp, confirm the ones that matter with geometry.
+
+### Amodal completion
+
+A modal mask covers visible pixels, an amodal mask covers the whole object. Unseen-object amodal segmentation (UOAIS) predicts visible mask, amodal mask and occlusion together, which directly answers "what must be removed first". For 3D, SceneComplete chains segmentation, inpainting, image-to-3D generation and pose estimation to produce full meshes from one RGB-D view. In its evaluation 16% of generated grasps collided with real objects, against 53% when grasps were planned on partial geometry.
+
+Completed surfaces are guesses. Mark them as inferred, move slowly near them, and never report them as observed free space.
+
+### Clutter and hidden targets
+
+The planner chooses between a new view, pushing, and removing an object. Mechanical Search studied heaps of 10 to 20 objects in 15,000 simulated and 300 physical trials. Its policies extracted the target in over 95% of cases, and the number of actions grew about linearly with heap size. A sound rule is to take a new view first when the camera can move, then remove the object with the largest overlap on the likely target position, starting from the top of the support order.
+
+### Transparent and shiny objects
+
+ClearGrasp separates two depth errors:
+
+- **Type I:** missing depth, usually from specular highlights. It is visible as a hole.
+- **Type II:** the sensor reports the background seen through the object. The value looks valid, so it is the more dangerous error.
+
+Removing the depth inside a predicted transparency mask and re-estimating it raised ClearGrasp's picking success from 64% to 86% with suction and from 12% to 72% with a parallel jaw. Current options:
+
+- depth completion trained on real data (TransCG: 57,715 images, 130 scenes);
+- multi-view reconstruction (Dex-NeRF), which needs many calibrated views;
+- learned stereo from RGB pairs, such as FoundationStereo. Its authors report 0.7 s per image on an A100 and note that their training set contains few fully transparent objects;
+- policies that use RGB only.
+
+### Default choices
+
+Use instance masks plus depth for geometry, a small set of relations checked by geometry (on, in, blocks, open), and one verification image after each action. Add amodal completion when grasps are planned from a single view. Learned stereo is a sensible first upgrade when glass or metal is common.
+
+Contested: whether planners should keep explicit relations, or whether a vision-language model can read them from the image when needed. Direct reading is flexible, but it forgets what is now hidden, so systems with drawers and stacks still keep a memory.
 
 ## Core Technical Ideas
 
@@ -149,6 +212,12 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **Articulated objects at scale.** [Articraft](https://arxiv.org/abs/2605.15187) (NeurIPS 2026) uses a language model to write programs that build more than 10,000 articulated assets in 245 categories. [Instruct-Particulate](https://arxiv.org/abs/2606.14699) (NeurIPS 2026) predicts movable parts and joints for any mesh from a kinematic description.
+- **From video to joints.** [PhyVGGT](https://arxiv.org/abs/2611.22244) (November 2026) reconstructs articulated objects from monocular video.
+- **Why it matters:** doors, drawers and appliances were short of training assets. These methods remove part of that shortage for simulation; how well the predicted joints match real hardware still has to be measured.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -157,6 +226,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -199,9 +269,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [RoboEXP: Action-Conditioned Scene Graph via Interactive Exploration, 2024](https://arxiv.org/abs/2402.15487)
+- [SceneComplete: Open-World 3D Scene Completion, 2024](https://arxiv.org/abs/2410.23643)
+- [Unseen Object Amodal Instance Segmentation (UOAIS), ICRA 2022](https://arxiv.org/abs/2109.11103)
+- [GAPartNet, CVPR 2023](https://arxiv.org/abs/2211.05272)
+- [Ditto: Digital Twins of Articulated Objects from Interaction, CVPR 2022](https://arxiv.org/abs/2202.08227)
+- [Mechanical Search, ICRA 2019](https://arxiv.org/abs/1903.01588)
+- [ClearGrasp, 2019](https://arxiv.org/abs/1910.02550)
+- [FoundationStereo, CVPR 2025](https://arxiv.org/abs/2501.09898)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

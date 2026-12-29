@@ -1,8 +1,8 @@
 # pi0 GR00T Helix
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. pi0 GR00T Helix must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. pi0 GR00T Helix must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [OpenVLA Octo and Open Models](03_openvla_octo_and_open_models.md), [World Models for Robotics](05_world_models_for_robotics.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -202,30 +202,45 @@ is not an analysis.
 
 - **π\*0.6 with RECAP** (November 2025, arXiv 2511.14759). RECAP stands for RL with Experience and Corrections via Advantage-conditioned Policies.
   - Method: offline-RL pretraining of the generalist VLA; a value function labels advantages over all data; the policy is conditioned on those advantages; the loop iterates on autonomous rollouts and teleoperator interventions.
-  - Reported results: more than twice the throughput and roughly half the failure rate on laundry folding, box assembly and espresso making, with multi-hour continuous runs.
-- **Human-to-robot transfer** (December 2025): learning from egocentric human video emerges once robot pretraining is large enough.
+  - Reported results: throughput more than doubled and failure rates roughly halved on the hardest tasks (diverse laundry folding and espresso making), with smaller but clear gains on box assembly and simple laundry.
+- **Human-to-robot transfer** (December 2025, arXiv 2512.22414): transfer from egocentric human video emerges once robot pretraining is diverse enough in scenes, tasks and embodiments.
 - **MEM** (March 2026): memory module.
-- **RL Token** (March 2026): enables fast online RL.
-- **π0.7** (April 2026): a "steerable" generalist that the company reports matches its RL-tuned π\*0.6 specialists.
-- **Pi API beta** (October 13, 2026): hosted fine-tuning and inference.
+- **RL Token** (blog March 2026; arXiv 2604.23073, April 2026): online RL fine-tuning of a VLA with minutes to a few hours of real-robot practice.
+- **π0.7** (April 2026, arXiv 2604.15483): a "steerable" generalist that the authors report matches its RL-tuned π\*0.6 specialists.
+- **Pi API beta** (mid-October 2026, trade-press coverage): hosted fine-tuning and inference.
 
 **NVIDIA GR00T**
 
 - **N1.5** (May 2025): trained partly on synthetic "GR00T-Dreams" trajectories.
-- **N1.6** (December 2025): 3B parameters, with Cosmos Reason as the reasoning module and added whole-body teleoperation data.
-- **N1.7** (early access at GTC in March 2026, commercially licensable).
-- **GR00T N2 preview**, built on the DreamZero world action model and promised by the end of 2026. NVIDIA claims more than twice the success of leading VLAs on new tasks and environments; this is a company claim.
-- **Isaac GR00T Reference Humanoid** (June 2026): a Unitree H2 body, Sharpa hands and Jetson Thor compute.
+- **N1.6** (December 2025): 3B parameters, with an internal Cosmos-Reason-2B variant as the vision-language backbone and added whole-body teleoperation data.
+- **N1.7** (announced in early access at GTC on March 16, 2026; weights on Hugging Face in April; general availability in July). Code is Apache-2.0 and weights are under the NVIDIA Open Model License, which permits commercial use.
+- **GR00T N2 preview** (March 2026), built on the DreamZero world action model. It was presented in November 2026 as GR00T 2, described below.
+- **Isaac GR00T Reference Humanoid** (announced May 31, 2026, at GTC Taipei; availability from Unitree planned for late 2026): a Unitree H2 Plus body, Sharpa Wave hands and Jetson Thor compute.
 
 **Figure**
 
 - **Figure 03** (October 2025): a hardware redesign around Helix, with palm cameras, tactile fingertips and wireless charging.
-- **Helix 02** (February 2026):
+- **Helix 02** (January 2026):
   - adds the 1 kHz S0 whole-body controller;
   - was shown loading and unloading a dishwasher autonomously for four minutes (61 actions) without resets.
 - **BMW deployment** (BMW press release, June 25, 2026): Figure 03 robots will take on logistics sequencing at the Spartanburg plant. This follows a Figure 02 pilot that BMW says supported production of more than 30,000 X3 vehicles.
 
 Unit counts and multi-hour shift claims beyond these sources remain company-reported or secondary.
+
+**Update: October to December 2026**
+
+- **π1** (Physical Intelligence, December 16, 2026)
+  - The headline metric is a "physical task horizon": the length of task, measured by expert teleoperation time, at which expected progress falls to 50%. The company reports [6 min 53 s, against 39 s for π0.7](https://hol.org/blog/physical-intelligence-pi1).
+  - The metric counts half of the progress, which is weaker than half of the tasks completed. The company ran all tests and released no weights.
+- **GR00T 2** (NVIDIA, November 9, 2026), announced earlier as GR00T N2
+  - Pretraining used [402,730 hours of human video, 10,184 hours of handheld gripper data and 23,500 hours of teleoperation](https://research.nvidia.com/labs/gear/gr00t-2/).
+  - On 50 tasks never shown on the target robot it reports 40% success without further data and 95% after five demonstrations per task.
+  - The [whitepaper](https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf) lists limits: 0.8 s of history, no tactile input, and a large loss of dexterity in the on-robot version.
+- **Figure**
+  - [Helix 2.5](https://www.figure.ai/news/helix-2-5-zero-shot-30-home-generalization) (September 2026): 56% success on three whole-body tasks in 30 unseen homes, against 9% without human-video pretraining. Interventions counted as failures.
+  - [The Loop](https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale) (December 2026): 400 robots learning dishwashing by real-world reinforcement learning, with no success figures.
+
+**Sources:** [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [MEM](https://arxiv.org/abs/2603.03596) · [RL Token](https://arxiv.org/abs/2604.23073) · [π0.7](https://arxiv.org/abs/2604.15483) · [GR00T N1.6 (NVIDIA GEAR)](https://research.nvidia.com/labs/gear/gr00t-n1_6/) · [GTC 2026: GR00T N1.7 and N2 (NVIDIA)](https://nvidianews.nvidia.com/news/nvidia-and-global-robotics-leaders-take-physical-ai-to-the-real-world) · [Isaac GR00T Reference Humanoid (NVIDIA)](https://nvidianews.nvidia.com/news/nvidia-open-humanoid-robot-reference-design) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Figure 03 at Spartanburg (BMW Group)](https://newsroom.bmwgroup.com/global/bmw-group-advances-the-use-of-physical-ai-in-production-with-figure-03-project-in-spartanburg)
 
 ## Key Systems / Methods / Papers
 
@@ -237,10 +252,12 @@ Unit counts and multi-hour shift claims beyond these sources remain company-repo
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -252,6 +269,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -292,10 +310,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Teleoperation and Demonstrations
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Teleoperation and Demonstrations must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Teleoperation and Demonstrations must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Robot Data Bottleneck](01_robot_data_bottleneck.md), [Cross Embodiment Datasets](03_cross_embodiment_datasets.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,58 @@ Robot data couples observations to actions, timing, embodiment, controller setti
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For teleoperation and demonstrations, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+A demonstration is useful when the recorded action, replayed or imitated, would reproduce the recorded result. Collection interfaces differ in how close they come to that, how fast they are, and what they cost.
+
+### Interfaces compared
+
+| Interface | Speed and cost | Fidelity | Action label |
+|---|---|---|---|
+| Leader-follower arms (ALOHA, GELLO) | ALOHA: under $20,000 for the whole two-arm station; a GELLO controller: under $300 | High; the operator feels joint limits, but little contact force | Leader joint positions, exact |
+| VR controller or hand tracking (DROID, Open Teach) | Headset about $300–500 | Medium; goes through inverse kinematics, no force feedback | End-effector pose or velocity, exact |
+| Exoskeleton (AirExo, DexUMI) | AirExo about $600; DexUMI 3.2 times faster than teleoperation | Whole arm or finger motion; needs image editing to hide the human | Encoder joint angles |
+| Handheld gripper (UMI) | $73 of printed parts plus a $298 camera kit; over 3 times faster than a 3D mouse | 6.1 mm and 3.5° mean tracking error in its motion-capture test | Relative end-effector path from SLAM |
+| Human video with hand tracking (EgoMimic) | 1,400 demonstrations in an hour, against 135 on the robot | Lowest; pose noise and occlusion, no gripper state | Estimated, needs retargeting |
+
+In GELLO's study, 12 people did five tasks on a two-arm station. Average success was 92% with GELLO, 72% with VR controllers and 63% with 3D mice. Kinesthetic teaching, where a person pushes the arm by hand, gave the cleanest data in a 2025 comparison (ICRA). It is tiring and every episode must be replayed, so users rejected it for large collections.
+
+Choose leader-follower for precise two-arm work, VR for a robot moved across many sites, handheld grippers for variety of places, and exoskeletons for multi-finger hands.
+
+### Details that change the data
+
+- **Record the leader, not the follower.** With position-controlled arms, contact force comes from the gap between commanded and measured joints. ALOHA uses the leader joints as actions for this reason. Training on follower positions teaches the policy to touch without pressing.
+- **Teleoperation rate.** ALOHA operators took 62% longer when the loop was slowed from 50 Hz to 5 Hz.
+- **Handheld data needs filtering.** UMI's SLAM needs visual texture and fails when a drawer or door fills the view. Paths must also fit the target arm's joint limits.
+- **Pauses.** Operators stop to think, and a policy trained on idle steps learns to freeze. Remove steps whose next action chunk is mostly idle, as the openpi code does for DROID.
+
+### Operator variance
+
+People differ in skill and in strategy, and the second is harder to fix. In robomimic (CoRL 2021), a recurrent policy trained on the simulated Square task reached 66% with data from the better operators and 39% with data from the worse ones, at equal dataset size. A 2025 AgiBot World study found that differences in movement speed between experts act as a hidden mode the policy cannot explain; removing that ambiguity gave 15%, which it equated to using 2.5 times the pretraining data.
+
+For a small dataset, agree on one strategy per task, one grasp style and a target episode duration, and vary only the scene. For large pretraining sets, variety of strategy is acceptable, and fine-tuning data should still be consistent.
+
+### Quality control
+
+1. Replay a few episodes per session open-loop. If the robot cannot repeat its own recording, the timestamps or action definitions are wrong.
+2. Plot command against measured position. A constant delay should be corrected; a varying one means dropped messages.
+3. Reject or trim episodes with idle starts, hand-over errors or unlabeled failures. Keep failures in a separate split.
+4. Do not select checkpoints by validation loss. On robomimic Square the best checkpoint scored 80.7%, and the one with the lowest validation loss scored 2.7%.
+5. When data is plentiful, filter it. Demo-SCORE learns from policy rollouts which demonstrations are unreliable and gained 15–35 points of success. CUPID matched state-of-the-art diffusion policies on robomimic with under a third of the data.
+
+### DAgger and intervention data
+
+Behavior cloning is trained on states the expert visits and tested on states the policy visits. With per-step error $`\epsilon`$ and horizon $`T`$, the worst-case cost grows as $`O(\epsilon T^2)`$. DAgger (2011) runs the policy, asks the expert to label the visited states, retrains, and reduces this to $`O(\epsilon T)`$ under its assumptions.
+
+Labeling actions without controlling the robot is awkward for people. In HG-DAgger (ICRA 2019) the human watches, takes over when needed, and only the takeover segments are added as expert data. BC-Z shows the value: with the same number of episodes, replacing half of the demonstrations by HG-DAgger data raised success from 27% to 53% on one task and from 23% to 47% on eight.
+
+Practical rules for intervention data:
+
+- Store who was in control at every step, or the data cannot be weighted.
+- Down-weight or drop the seconds before a takeover, because they contain the mistake. Sirius (RSS 2023) sets their weight to zero and raises the weight of the corrections.
+- For contact-rich tasks, interventions can also seed on-robot reinforcement learning. HIL-SERL (2024) reports near-perfect success on most of its tasks after 1–2.5 hours of training.
+
+A sensible schedule is 50 demonstrations, a baseline policy, then two or three rounds of interventions before collecting more demonstrations.
 
 ## Core Technical Ideas
 
@@ -149,7 +200,7 @@ is not an analysis.
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
@@ -165,10 +216,12 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 | DROID | teleoperated manipulation | downstream success | Diverse operators and environments |
 | RH20T | multimodal manipulation | policy success | Large multi-sensor real robot collection |
+| AgiBot World | large-scale manipulation | policy success | Over one million trajectories across 217 tasks |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -201,9 +254,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ALOHA), RSS 2023](https://arxiv.org/abs/2304.13705)
+- [GELLO: A General, Low-Cost, and Intuitive Teleoperation Framework for Robot Manipulators, IROS 2024](https://arxiv.org/abs/2309.13037)
+- [Universal Manipulation Interface, RSS 2024](https://arxiv.org/abs/2402.10329)
+- [What Matters in Learning from Offline Human Demonstrations for Robot Manipulation (robomimic), CoRL 2021](https://arxiv.org/abs/2108.03298)
+- [A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger), AISTATS 2011](https://arxiv.org/abs/1011.0686)
+- [HG-DAgger: Interactive Imitation Learning with Human Experts, ICRA 2019](https://arxiv.org/abs/1810.02890)
+- [Robot Learning on the Job (Sirius), RSS 2023](https://arxiv.org/abs/2211.08416)
+- [How to Train Your Robots? The Impact of Demonstration Modality on Imitation Learning, ICRA 2025](https://arxiv.org/abs/2503.07017)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

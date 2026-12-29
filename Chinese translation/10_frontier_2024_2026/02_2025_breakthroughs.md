@@ -1,9 +1,9 @@
 # 2025 年突破
 
-> **英文原文：** [2025 Breakthroughs](../../robotics-cv-knowledge-base/10_frontier_2024_2026/02_2025_breakthroughs.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 前沿
-> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估2025 年突破，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [2025 Breakthroughs](../../robotics-cv-knowledge-base/10_frontier_2024_2026/02_2025_breakthroughs.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 前沿  
+> **对机器人的意义：** 这是一个非常新且快速变化的领域；此处的论断具有时效性，应与经过独立复现的证据加以区分。评估“2025 年突破”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [2024 年突破](01_2024_breakthroughs.md)、[2026 年当前前沿](03_2026_current_frontier.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -18,7 +18,7 @@
 
 对这些系统的比较应保持审慎。pi0.5 报告了针对网络数据、多环境数据和跨具身数据的受控消融；Helix 提供了异常具体的架构、频率、参数量与遥操作细节，但仍属公司系统；Gemini Robotics 强调在各合作方平台上的通用性、交互性与灵巧性，但并非开放的训练方案。NVIDIA 的 GR00T 系列发布与 Isaac 工具链强化了一条以人形机器人数据生成和仿真为中心的平行路线。共同的趋势是“分层结构加异构数据”，而非收敛到某一种动作表示。
 
-2025 年下半年又增添了四项具有持久意义的成果。其一，强化学习在模仿学习预训练之上回归：Physical Intelligence 的 pi*0.6 与 RECAP（2025 年 11 月）利用优势条件化的离线强化学习、自主经验与遥操作员纠正，报告在叠衣、纸箱组装和意式浓缩咖啡任务上的吞吐量提升至两倍以上；与此同时，SimpleVLA-RL 和 piRL 等学术系统将在线强化学习扩展到开放 VLA。其二，世界模型开始承担控制角色：Meta 的 V-JEPA 2（6 月）借助一个在不足 62 小时机器人视频上训练的隐空间预测器，实现了零样本抓取-放置规划；DeepMind 的 Genie 3（8 月）实时生成可交互世界；Dreamer 4 完全在离线世界模型内部训练智能体；Ctrl-World 以及一个基于 Veo 的评估器无需物理执行即可对机器人策略进行排序。其三，“推理器加执行器”的分工在 Gemini Robotics 1.5 与 ER 1.5（2025 年 9 月 25 日）以及搭配 Cosmos Reason 的 GR00T N1.6（12 月）中变得明确。其四，数据与评估规模扩大：Generalist AI 报告了在超过 270,000 小时真实数据上的规模律关系（GEN-0，11 月），TRI 发表了一项严谨的大型行为模型研究，RoboArena 引入了分布式盲测成对评估，而 NeurIPS BEHAVIOR Challenge 表明，即便最佳参赛方案在五十项家庭任务上也仅获得约 26% 的部分得分。
+2025 年下半年又增添了四项具有持久意义的成果。其一，强化学习在模仿学习预训练之上回归：Physical Intelligence 的 pi\*0.6 与 RECAP（2025 年 11 月）利用优势条件化的离线强化学习、自主经验与遥操作员纠正，报告在多样化衣物处理和意式浓缩咖啡任务上的吞吐量提升至两倍以上，在纸箱组装任务上的成功率也有所提高；与此同时，SimpleVLA-RL 和 piRL 等学术系统将在线强化学习扩展到开放 VLA。其二，世界模型开始承担控制角色：Meta 的 V-JEPA 2（6 月）借助一个在不足 62 小时机器人视频上训练的隐空间预测器，实现了零样本抓取-放置规划；DeepMind 的 Genie 3（8 月）实时生成可交互世界；Dreamer 4 完全在离线世界模型内部训练智能体；Ctrl-World 以及一个基于 Veo 的评估器无需物理执行即可对机器人策略进行排序。其三，“推理器加执行器”的分工在 Gemini Robotics 1.5 与 ER 1.5（2025 年 9 月 25 日）以及以 Cosmos Reason 为骨干网络的 GR00T N1.6（12 月）中变得明确。其四，数据与评估规模扩大：Generalist AI 报告了在超过 270,000 小时真实数据上的扩展律关系（GEN-0，11 月），TRI 发表了一项严谨的大型行为模型研究，RoboArena 引入了分布式盲测成对评估，而 NeurIPS BEHAVIOR Challenge 表明，即便最佳参赛方案在五十项仿真家庭任务上也仅获得约 26% 的部分得分。
 
 在感知方面，前馈式几何方法摘得 CVPR 2025 最佳论文（VGGT），Meta 发布了 DINOv3（8 月）以及支持概念提示的 SAM 3（11 月），学习式立体匹配（FoundationStereo）成为可信的深度来源。开放发布通过 SmolVLA、openpi 中的 pi0.5 权重、X-VLA、RDT2 和 Galaxea G0 进一步扩展。硬件里程碑包括 Jetson Thor 全面上市（8 月）、Boston Dynamics 与 TRI 的全身 Atlas 行为模型（8 月）、Figure 03（10 月）以及 1X NEO 面向消费者的预订（10 月）。这一时期的大多数能力数字仍为开发者自行报告。
 
@@ -101,11 +101,12 @@
 | Gemini Robotics | 2025 | VLA | 将多模态模型扩展到灵巧的物理动作 |
 | Helix | 2025 | 人形机器人 VLA | 展示了异步的语义推理与 200 Hz 控制 |
 | pi0.5 | 2025 | VLA | 借助异构联合训练面向未见家庭环境的泛化 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
 | V-JEPA 2 | 2025 | 隐空间世界模型 | 支持动作条件规划的自监督视频模型 |
 | Helix 02 | 2026 | 人形机器人 VLA | 在 200 Hz 策略之下新增 1 kHz 的学习型全身控制器 |
 | Cosmos 3 | 2026 | 世界基础模型 | 统一物理推理、视频生成与动作生成的开放模型 |
+| GR00T 2 | 2026 | 世界动作模型 | 在夹爪、灵巧手与人形机器人上联合预测未来视频与动作 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -158,10 +159,12 @@
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

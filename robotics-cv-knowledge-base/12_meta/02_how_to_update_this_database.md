@@ -1,8 +1,8 @@
 # How to Update This Database
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes. How to Update This Database must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Research notes need explicit definitions, reading order, update rules, and falsifiable questions to remain useful as the field changes.  
 > **Related Sections:** [Reading Path for PhD Student](01_reading_path_for_phd_student.md), [Research Questions Backlog](03_research_questions_backlog.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,87 @@ A living survey should separate stable foundations from frontier claims, record 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For how to update this database, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Every file under `robotics-cv-knowledge-base/` and `Chinese translation/` is generated. A change made directly in those folders is lost at the next build. Edit the Python sources in `scripts/`, then rebuild both editions. The builders use only the standard library, so any recent Python 3 works.
+
+### Where each kind of content lives
+
+| Content | English source | Chinese source |
+|---|---|---|
+| List of notes and their order | `STRUCTURE` in `build_kb.py` | `kb_zh/titles.py` |
+| Text shared by a directory: importance, core paragraph, formal problem | `DOMAIN` and `DOMAIN_FORMALISM` in `build_kb.py` | `kb_zh/domain.py`, `kb_zh/formalism.py` |
+| Topic teaching text and its reading list | `kb_topics/n<directory>.py` (`NOTES`, `READING`) | `kb_zh/topics/n<directory>.py` (`NOTES`) |
+| Dated developments and their sources | `RECENT_UPDATES` and `RECENT_SOURCES` in `kb_recent.py` | `kb_zh/recent_a.py` to `recent_e.py` |
+| Extra analysis for selected notes | `SPECIAL` and `VLA_DEEP_DIVES` in `build_kb.py` | `kb_zh/special_a.py` to `special_c.py`, `kb_zh/vla_deep_dives_a.py` and `_b.py` |
+| Rows in the systems and datasets tables | `DOMAIN`, `TOPIC_SYSTEMS`, `TOPIC_DATASETS` in `build_kb.py` | `kb_zh/phrases.py` |
+| Wording common to all notes | `note()` and `research_depth()` in `build_kb.py` | `kb_zh/templates.py` |
+| README and index pages | `make_readme()` and `make_index()` in `build_kb.py` | `kb_zh/pages.py` |
+
+The root `README.md` is written by hand. Reading links are shared by both editions, so they need no translation.
+
+### How keys work
+
+- `NOTES` and `READING` use the slug alone, such as `03_major_debates`, because the file name supplies the directory.
+- `RECENT_UPDATES` and `RECENT_SOURCES` use `directory/slug`.
+- `SPECIAL` uses the slug without a directory. The slug `00_overview` exists in several directories, so an entry under it would appear in all of them.
+- `TOPIC_SYSTEMS` and `TOPIC_DATASETS` match any slug that contains the key. The key `pose` therefore reaches every slug with that string in it. Check where a new key lands.
+
+### Add or change something
+
+1. Choose the right place. A fact that will still be true in two years goes into the topic text. A dated event goes into `kb_recent.py` with a source.
+2. Edit the English source and add the source link.
+3. Set `UPDATED` in `build_kb.py` to the date on which the sources were checked.
+4. Edit the matching Chinese entry, following the term table in `scripts/kb_zh/GLOSSARY.md`.
+5. Build and audit:
+
+```bash
+python3 scripts/build_kb.py      # writes the English edition
+python3 scripts/build_kb_zh.py   # writes the Chinese edition
+python3 scripts/check_kb.py      # audits both; add --urls to test external links
+```
+
+The Chinese builder stops if a translated entry or a table phrase is missing. The audit goes further. It compares headings, table rows, list items, links and formulas between the two languages, and reports broken internal links, uneven tables, developments without sources, notes without topic text, and pages that are older than their sources. It exits with an error code when it finds a problem, so it can run before each commit. It cannot tell whether a claim is true or a translation is good.
+
+To add a note, put its slug in `STRUCTURE`, add its title to `kb_zh/titles.py`, and write topic text in both languages. A new directory also needs `DOMAIN` and `DOMAIN_FORMALISM` entries and their translations.
+
+### Writing rules that the builders depend on
+
+- Write inline formulas between backslash-parenthesis delimiters, and display formulas between backslash-bracket delimiters on lines of their own. The builder converts both to the form that GitHub renders. Keep formulas with a vertical bar out of tables.
+- Use third-level headings and below, because the template supplies the second level.
+- Do not type two "less than" signs in a row. The Chinese builder uses them as placeholders.
+- Link to other notes with relative paths, such as `../12_meta/00_research_glossary.md`.
+- When the period covered by the recent developments changes, edit the section heading in `recent_updates()` in `build_kb.py` and in `kb_zh/recent.py`.
+
+### Evidence labels
+
+| Wording | Meaning | Minimum source |
+|---|---|---|
+| Stated without qualifier | Measured result in a paper, or a fact anyone can check | Paper, dataset page, standard or filing |
+| "Preprint" | Not yet peer-reviewed | arXiv page |
+| "Company-reported" | The number comes from the seller or developer | Company page, with date |
+| "Reported" | Known only through secondary coverage | Named outlet, to be replaced by a primary source |
+| "Unverified" | No adequate source found | Keep only if readers will meet the claim elsewhere |
+
+The A to D classes in [State of the Field](../10_frontier_2024_2026/00_state_of_the_field.md) grade how a capability was tested. These labels grade where a sentence comes from. A claim can need both.
+
+### Checklist for one entry
+
+- Open the primary source. Confirm title, date, venue and each number on that page.
+- Record the task, robot, sensors, number of trials, success rule, and whether people intervened.
+- Say what was held out: objects, scenes, tasks or robots.
+- Add one limitation that the authors state, or one that the protocol implies.
+- Look for a result that contradicts the claim and link it.
+- Update notes that the entry makes outdated, including the [glossary](00_research_glossary.md) if a new term appears.
+
+### Update cadence
+
+- **Monthly:** scan arXiv and company releases for the VLA, world-model and industry notes. Add only results that change a conclusion.
+- **After ICRA, RSS, CVPR, IROS and CoRL:** replace preprint labels with venues, and refresh the datasets and papers notes.
+- **Every quarter:** recheck each entry marked "reported" or "unverified", and run the audit with `--urls`.
+- **Every year:** freeze the yearly frontier note, start the next one, and review the maturity tables and the [backlog](03_research_questions_backlog.md).
+
+When evidence overturns a statement, correct the topic text and keep a dated line in the recent developments that says what changed and why.
 
 ## Core Technical Ideas
 
@@ -144,34 +224,24 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-**October 2026 refresh**
+**December 2026 refresh**
 
-- The October 2026 refresh added dated "Recent Developments" sections to the affected notes and rewrote the 2025 and 2026 frontier notes.
-- It added `10_frontier_2024_2026/08_industry_status_2026.md`.
-- Updates live in `scripts/kb_recent.py` and the `SPECIAL` entries of `scripts/build_kb.py`.
+- Every claim added in October 2026 was checked against its primary source where that source could be opened. Wrong or overstated claims were corrected in place, and links were added under each "Recent Developments" section.
+- Developments from October 18 to December 29, 2026 were added.
+- 77 notes received their own "Topic Notes" section. Before this, most of them held only the shared template.
+- Table rows from the June 2026 build were checked, and wrong years, metrics and descriptions were fixed.
+- Formulas now use [delimiters that GitHub renders](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions).
 
-**Sourcing for this refresh**
+**Known limits**
 
-- Most items were collected from web-search results pointing to primary sources: company blogs, arXiv, official press releases and filings.
-- Items described as "reported" rely on secondary coverage and should be re-verified before citation.
-
-**Simplified Chinese reference edition**
-
-- A Simplified Chinese reference edition is generated in `Chinese translation/` by `scripts/build_kb_zh.py`, from translated text in `scripts/kb_zh/`.
-- Every Chinese note links to its English original.
-
-**Updating both editions**
-
-1. Edit the English source.
-2. Run `python3 scripts/build_kb.py`.
-3. Add the matching translation to `scripts/kb_zh/`.
-4. Run `python3 scripts/build_kb_zh.py`. The Chinese builder fails on any untranslated new entry, so the two editions cannot silently drift apart.
+- Some sites refuse automated reading, including Physical Intelligence's own site and several news agencies. Facts from them rest on arXiv versions or on named secondary coverage.
+- Most performance figures are still reported by the developers themselves.
 
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
-| PRISMA | 2020 | review protocol | Provides transparent literature selection practices |
+| PRISMA 2020 | 2021 | review protocol | Provides transparent literature selection practices |
 | Semantic Scholar | 2015 | literature graph | Supports citation tracing |
 | Connected Papers | 2020 | discovery tool | Maps neighboring literature |
 | Zotero | 2006 | reference manager | Maintains source metadata and snapshots |
@@ -217,9 +287,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, 2024](https://arxiv.org/abs/2409.09491)
+- [arXiv API user manual](https://info.arxiv.org/help/api/user-manual.html)
+- [Writing mathematical expressions (GitHub documentation)](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

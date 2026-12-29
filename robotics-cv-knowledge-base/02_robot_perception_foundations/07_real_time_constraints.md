@@ -1,8 +1,8 @@
 # Real Time Constraints
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Real Time Constraints must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Real Time Constraints must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Sensor Fusion](06_sensor_fusion.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,86 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For real time constraints, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Latency, throughput and jitter
+
+**Latency** is the age of the information behind an action. **Throughput** is how many results arrive per second. A pipelined network can run at 30 Hz with 200 ms latency, and the robot still acts on old data. **Jitter** is the variation of latency. A constant delay can be modelled and compensated; an unpredictable one cannot. A real-time system meets its deadlines in the worst case; a fast average is a separate goal.
+
+### A worked budget from exposure to motion
+
+This example is a 30 Hz USB camera, a vision-language-action policy on a workstation over a local network, and a position-controlled arm. The policy figure is the 76 ms that [Black et al.](https://arxiv.org/abs/2506.07339) report for $`\pi_{0.5}`$ with five denoising steps on an RTX 4090, and they report 10 to 20 ms for the network. The 100 ms arm lag is the value shown in the [UMI paper](https://arxiv.org/abs/2402.10329). The other rows are assumptions.
+
+| Stage | Assumption | Time |
+|---|---|---|
+| Mid-exposure to end of exposure | 10 ms exposure | 5 ms |
+| Sensor readout and USB transfer | 1280 x 720 YUV, 1.8 MB | 10 ms |
+| Driver, copies, message passing | one process boundary | 3 ms |
+| Resize, normalise, upload | three cameras | 5 ms |
+| Policy inference | reported value | 76 ms |
+| Network round trip | wired local network | 15 ms |
+| Wait for next control tick | half of a 20 ms period | 10 ms |
+| Arm follows the command | reported value | 100 ms |
+| Total | | 224 ms |
+
+An object moving at 0.2 m/s travels 45 mm in that time. An event also waits on average 17 ms for the next frame. If the robot executes a 0.5 s action chunk before looking again, the reaction to a surprise can take 0.7 s.
+
+A policy twice as fast saves 38 ms. Predicting arm lag and sending commands ahead of time can recover much of the 100 ms at no computing cost.
+
+### Why slow perception limits control
+
+A pure delay $`\tau`$ subtracts phase from a feedback loop. At crossover frequency $`f_c`$ the loss is
+
+```math
+\Delta\varphi=360^{\circ}\, f_c\,\tau.
+```
+
+If 30 degrees can be given up, a 100 ms delay limits the loop to 0.8 Hz of bandwidth and a 5 ms delay allows 17 Hz. This is why contact is stabilised by local force or impedance loops, and vision sets their targets.
+
+| Layer | Typical rate | If a deadline is missed |
+|---|---|---|
+| Motor current loop, in firmware | 10-40 kHz | Drive faults |
+| Joint torque or impedance control | 1 kHz | Protective stop, vibration |
+| State estimation output | 100-1000 Hz | Stale feedback, instability |
+| Trajectory and whole-body control | 50-500 Hz | Tracking error |
+| Visual policy, action chunks | 1-50 Hz inference, 10-50 Hz actions | Pause or outdated motion |
+| Language planner | 0.1-2 Hz | Slower task, no danger if held |
+
+The Franka interface runs at [1 kHz](https://frankarobotics.github.io/docs/overview.html), and its [documentation](https://frankarobotics.github.io/docs/troubleshooting.html) asks that the time between reading state and writing a command stay within 500 µs. By contrast, the ROS 2 controller manager [defaults to 100 Hz](https://control.ros.org/rolling/doc/ros2_control/controller_manager/doc/userdoc.html), which must be raised deliberately.
+
+### Asynchronous inference and action chunks
+
+Predicting a chunk of future actions decouples the slow policy from the fast controller. [ACT](https://arxiv.org/abs/2304.13705) predicts 100 steps at 50 Hz. [Diffusion Policy](https://arxiv.org/abs/2303.04137) found an execution horizon of 8 steps best on most of its tasks, and interpolated 10 Hz commands to 125 Hz on a UR5. Longer execution hides latency and slows reaction.
+
+There are three ways to run it:
+
+- **Synchronous:** stop, infer, move. It is simple and safe for quasi-static tasks, with visible pauses.
+- **Naive asynchronous:** infer while moving and switch when ready. The new chunk was planned from an old state, so motion jumps at the seam.
+- **Conditioned asynchronous:** [real-time chunking](https://arxiv.org/abs/2506.07339) fixes the actions that will execute during inference and generates the rest to match them. It tolerated injected delays of 200 ms. A [later version](https://arxiv.org/abs/2512.05964) moves this conditioning into training and removes the runtime overhead.
+
+Timestamps make all of this work. Drop actions whose execution time has passed, and align every observation stream to the slowest one. When UMI turned its latency matching off, success on a tossing task fell from 87.5% to 57.5%.
+
+### ROS 2, DDS and the kernel
+
+- **Message size.** [Kronauer et al.](https://arxiv.org/abs/2101.02074) found ROS 2 latency growing with payload above the 64 KB UDP fragment size, and up to 50% overhead over raw DDS. Raw images are far larger, so put camera driver and preprocessing in one process with intra-process or shared-memory transport.
+- **Quality of service.** The [sensor data profile](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Quality-of-Service-Settings.rst) uses best-effort delivery and a short queue. For control, keep a queue of one: the newest message is the useful one.
+- **Executors.** Standard ROS 2 executors give no explicit control over callback order. A long image callback can delay a short control callback in the same executor. Separate them into threads with different priorities.
+- **Kernel.** PREEMPT_RT became part of [mainline Linux in version 6.12](https://kernelnewbies.org/Linux_6.12) (November 2024). It bounds scheduling delay for real-time threads. It does nothing for GPU queues, page faults or memory allocation in your own loop.
+- **Placement.** Keep the 1 kHz loop on isolated CPU cores or a separate controller, with locked memory, fixed CPU frequency and no logging inside the loop.
+
+### How to measure
+
+1. **Camera latency:** film a screen that shows the current time as a QR code and subtract, as UMI describes.
+2. **Actuator latency:** command a sinusoid, record the measured motion and find the shift with cross-correlation.
+3. **Software chain:** trace it. [ros2_tracing](https://arxiv.org/abs/2201.00393) adds 0.0033 ms per message on average.
+4. **Scheduling:** run `cyclictest` for hours under full GPU, disk and network load.
+5. **Report** median, 95th, 99th percentile and maximum, and log deadline misses during real tasks.
+
+For perception modules, score accuracy at the moment the result arrives. [Li et al. (ECCV 2020)](https://arxiv.org/abs/2005.10420) did this for detection: an accurate detector fell from 38.0 to 6.2 AP once the world was allowed to move during inference. Choosing a faster model and adding tracking and forecasting raised the result to 17.8.
+
+### Defaults
+
+Give every message a capture time and every command an execution time. Compensate measured constant delays, bound the variable ones with a timeout, and define what the robot does when the policy is late: hold position, slow down, or finish a safe chunk. Hardware choices are covered in [Compute Latency and Deployment](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md).
 
 ## Core Technical Ideas
 
@@ -199,9 +278,16 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Real-Time Execution of Action Chunking Flow Policies, NeurIPS 2025](https://arxiv.org/abs/2506.07339)
+- [Towards Streaming Perception, ECCV 2020](https://arxiv.org/abs/2005.10420)
+- [How Fast Is Too Fast? The Role of Perception Latency, IEEE RA-L 2019](https://infoscience.epfl.ch/record/265878)
+- [Latency Analysis of ROS2 Multi-Node Systems, 2021](https://arxiv.org/abs/2101.02074)
+- [ros2_tracing, IEEE RA-L 2022](https://arxiv.org/abs/2201.00393)
+- [Linux kernel documentation: real-time preemption](https://docs.kernel.org/core-api/real-time/index.html)
+- [ros2_control controller manager](https://control.ros.org/rolling/doc/ros2_control/controller_manager/doc/userdoc.html)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

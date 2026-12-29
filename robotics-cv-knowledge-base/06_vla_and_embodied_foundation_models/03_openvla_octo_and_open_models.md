@@ -1,8 +1,8 @@
 # OpenVLA Octo and Open Models
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. OpenVLA Octo and Open Models must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. OpenVLA Octo and Open Models must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [RT-1 RT-2 RT-X](02_rt1_rt2_rtx.md), [pi0 GR00T Helix](04_pi0_gr00t_helix.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -195,7 +195,7 @@ The open ecosystem broadened considerably after mid-2025.
 **Open or partly open models**
 
 - **SmolVLA** (Hugging Face, June 2025, arXiv 2506.01844): a 450M-parameter VLA with a flow-matching action expert, trained on fewer than 30,000 community episodes.
-- **π0, π0-FAST and π0.5 checkpoints** in Physical Intelligence's `openpi` repository (π0.5 weights and a PyTorch port in September 2025, Apache-2.0).
+- **π0, π0-FAST and π0.5 checkpoints** in Physical Intelligence's `openpi` repository (π0.5 weights and a PyTorch port in September 2025; the code is Apache-2.0, and Gemma terms also ship with the repository).
 - **X-VLA** (0.9B, ICLR 2026).
 - **RDT2** (Tsinghua; weights September 2025, paper arXiv 2602.03310, ICML 2026). It is trained on more than 10,000 hours of UMI-style human demonstrations, in a residual-VQ variant and a flow-matching variant.
 - **Galaxea G0** with the Galaxea Open-World Dataset (more than 500 hours of mobile bimanual data).
@@ -215,9 +215,22 @@ LeRobot v0.6.0 (July 2026) added:
 
 **What remains closed or uneven**
 
-- Proprietary fleets still dominate the largest data scales: Generalist reports more than 500,000 hours for GEN-1, and Physical Intelligence, Figure and Tesla do not release raw data.
+- Proprietary data collection still dominates the largest data scales: Generalist reports more than 500,000 hours for GEN-1, and Physical Intelligence, Figure and Tesla do not release raw data.
 - Licenses vary between non-commercial and Apache-2.0 within the same model family, so check the license of each checkpoint.
 - Open-model comparisons increasingly use the same arenas (RoboArena, RoboChallenge) rather than only LIBERO, which is close to saturation.
+
+**Update: October to December 2026**
+
+- **[LeRobot v0.7.0](https://huggingface.co/blog/lerobot/lerobot-release-v070)** (November 2026) adds four world action models and four VLAs. Its evaluation tool now reports 95% Wilson intervals. NVIDIA has agreed to buy Hugging Face, with closing expected in the first half of 2027.
+- **[MolmoAct 2](https://arxiv.org/abs/2605.02881)** (Ai2, May 2026): full code, weights and a 720-hour bimanual dataset.
+- **[Xiaomi-Robotics-0](https://arxiv.org/abs/2602.12684)** (February 2026): 4.7B parameters with asynchronous execution.
+- **[LingBot-VLA 2.0](https://technology.robbyant.com/lingbot-vla-v2)** (July 2026): 6B parameters, trained on 50,000 robot hours and 10,000 egocentric hours.
+- **[Qwen-RobotManip](https://arxiv.org/abs/2606.17846)** (June 2026): about 38,100 hours assembled only from open datasets and human video.
+- **[Optimist](https://maxsobolmark.com/optimist/)** (December 2026): a 14B open model that imagines video before decoding actions.
+- **[PEAR](https://arxiv.org/abs/2611.18562)** (November 2026): reinforcement learning in simulation turns an open 27B vision-language model into a direct robot controller, with 60% success on a real dual-arm robot.
+- **Not open yet:** the GR00T 2 project page still promised code "in December" on December 29, and no checkpoint was found on Hugging Face.
+
+**Sources:** [SmolVLA](https://arxiv.org/abs/2506.01844) · [X-VLA](https://arxiv.org/abs/2510.10274) · [RDT2](https://arxiv.org/abs/2602.03310) · [Galaxea dataset and G0](https://arxiv.org/abs/2509.00576) · [LingBot-VLA](https://arxiv.org/abs/2601.18692) · [MolmoAct (Ai2)](https://allenai.org/blog/molmoact) · [GR00T N1.7 model card](https://huggingface.co/nvidia/GR00T-N1.7-3B) · [LeRobot v0.6.0](https://huggingface.co/blog/lerobot-release-v060) · [GEN-1 (Generalist AI)](https://generalistai.com/blog/gen-1)
 
 ## Key Systems / Methods / Papers
 
@@ -229,10 +242,12 @@ LeRobot v0.6.0 (July 2026) added:
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -244,6 +259,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -284,10 +300,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # 2025 Breakthroughs
 
-> **Last Updated:** 2026-10-18
-> **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. 2025 Breakthroughs must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Frontier  
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. 2025 Breakthroughs must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [2024 Breakthroughs](01_2024_breakthroughs.md), [2026 Current Frontier](03_2026_current_frontier.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -17,7 +17,7 @@ In the first half of 2025 the frontier moved toward unseen environments, humanoi
 
 These systems should be compared cautiously. pi0.5 reports controlled ablations over web, multi-environment, and cross-embodiment data; Helix provides unusually concrete architecture, rate, parameter, and teleoperation details but remains a company system; Gemini Robotics emphasizes generality, interactivity, and dexterity across partner platforms but is not an open training recipe. NVIDIA's GR00T releases and Isaac tooling reinforced a parallel strategy centered on humanoid data generation and simulation. The shared trend is hierarchy plus heterogeneous data, not convergence on one action representation.
 
-The second half of 2025 added four durable results. First, reinforcement learning returned on top of imitation pretraining: Physical Intelligence's pi*0.6 with RECAP (November 2025) used advantage-conditioned offline RL, autonomous experience, and teleoperator corrections to report more than doubled throughput on laundry, box assembly, and espresso tasks, while academic systems such as SimpleVLA-RL and piRL extended online RL to open VLAs. Second, world models acquired control roles: Meta's V-JEPA 2 (June) planned zero-shot pick-and-place from a latent predictor trained on under 62 hours of robot video, DeepMind's Genie 3 (August) generated interactive worlds in real time, Dreamer 4 trained agents purely inside an offline world model, and Ctrl-World and a Veo-based evaluator ranked robot policies without physical rollouts. Third, the reasoner-plus-actor split became explicit in Gemini Robotics 1.5 and ER 1.5 (September 25) and in GR00T N1.6 with Cosmos Reason (December). Fourth, data and evaluation scaled: Generalist AI reported scaling relations at more than 270,000 hours of real data (GEN-0, November), TRI published a careful large-behavior-model study, RoboArena introduced distributed blind pairwise evaluation, and the NeurIPS BEHAVIOR Challenge showed that even the best entry reached only about 26% partial credit on fifty household tasks.
+The second half of 2025 added four durable results. First, reinforcement learning returned on top of imitation pretraining: Physical Intelligence's pi\*0.6 with RECAP (November 2025) used advantage-conditioned offline RL, autonomous experience, and teleoperator corrections to report more than doubled throughput on diverse laundry and espresso tasks and higher success on box assembly, while academic systems such as SimpleVLA-RL and piRL extended online RL to open VLAs. Second, world models acquired control roles: Meta's V-JEPA 2 (June) planned zero-shot pick-and-place from a latent predictor trained on under 62 hours of robot video, DeepMind's Genie 3 (August) generated interactive worlds in real time, Dreamer 4 trained agents purely inside an offline world model, and Ctrl-World and a Veo-based evaluator ranked robot policies without physical rollouts. Third, the reasoner-plus-actor split became explicit in Gemini Robotics 1.5 and ER 1.5 (September 25) and in GR00T N1.6 with a Cosmos Reason backbone (December). Fourth, data and evaluation scaled: Generalist AI reported scaling relations at more than 270,000 hours of real data (GEN-0, November), TRI published a careful large-behavior-model study, RoboArena introduced distributed blind pairwise evaluation, and the NeurIPS BEHAVIOR Challenge showed that even the best entry reached only about 26% partial credit on fifty simulated household tasks.
 
 On the perception side, feed-forward geometry won the CVPR 2025 best paper (VGGT), Meta released DINOv3 (August) and SAM 3 with concept prompts (November), and learned stereo (FoundationStereo) became a credible depth source. Open releases broadened through SmolVLA, pi0.5 weights in openpi, X-VLA, RDT2, and Galaxea G0. Hardware milestones included Jetson Thor general availability (August), the Boston Dynamics and TRI whole-body Atlas behavior model (August), Figure 03 (October), and 1X NEO consumer preorders (October). Most capability numbers from this period remain developer-reported.
 
@@ -160,11 +160,12 @@ is not an analysis.
 | Gemini Robotics | 2025 | VLA | Extended a multimodal model toward dexterous physical action |
 | Helix | 2025 | humanoid VLA | Demonstrated asynchronous semantic and 200 Hz control |
 | pi0.5 | 2025 | VLA | Targeted unseen-home generalization with heterogeneous co-training |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
 | V-JEPA 2 | 2025 | latent world model | Self-supervised video model with action-conditioned planning |
 | Helix 02 | 2026 | humanoid VLA | Adds a 1 kHz learned whole-body controller beneath the 200 Hz policy |
 | Cosmos 3 | 2026 | world foundation model | Open model unifying physical reasoning, video generation, and actions |
+| GR00T 2 | 2026 | world action model | Predicts future video and actions together across grippers, hands, and humanoids |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -217,10 +218,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

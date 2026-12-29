@@ -1,8 +1,8 @@
 # World Models for Robotics
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. World Models for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. World Models for Robotics must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [pi0 GR00T Helix](04_pi0_gr00t_helix.md), [Diffusion Policy and Action Generation](06_diffusion_policy_and_action_generation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,7 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-A robot world model predicts how task-relevant state changes under action: p(z[t+1:t+H] | z[t], a[t:t+H-1]). The state may be pixels, object slots, occupancy, geometry, language-aligned features, or a learned latent. The model can support model-predictive control, counterfactual evaluation, policy training from imagined rollouts, data generation, or anomaly detection.
+A robot world model predicts how task-relevant state changes under action: $`p(z_{t+1:t+H}\mid z_t, a_{t:t+H-1})`$. The state may be pixels, object slots, occupancy, geometry, language-aligned features, or a learned latent. The model can support model-predictive control, counterfactual evaluation, policy training from imagined rollouts, data generation, or anomaly detection.
 
 Pixel prediction preserves appearance and produces inspectable videos, but spends capacity on texture and can generate visually plausible yet physically inconsistent contact. Abstract latent prediction can focus on predictable structure and scale to longer horizons, but may discard small geometric or force cues needed for insertion and grasp stability. Object-centric models improve compositionality and permanence but require robust discovery and tracking. 3D or 4D models add viewpoint consistency at significant sensing and computation cost.
 
@@ -19,7 +19,7 @@ Passive video teaches object permanence, human-object interactions, rough dynami
 
 World models help perception by completing occluded objects, predicting where a moved object should reappear, maintaining state through self-motion, and distinguishing expected from anomalous outcomes. Their main failure is model exploitation: a planner finds trajectories that look good in the learned model but fail physically. Uncertainty, short replanning horizons, real-data correction, and hard constraints are necessary.
 
-World models learn p(z_{t+1}|z_t,a_t) or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.
+World models learn $`p(z_{t+1}\mid z_t,a_t)`$ or longer-horizon predictive distributions. Pixel prediction retains appearance but spends capacity on irrelevant detail; latent prediction can focus on controllable state but risks discarding contact-relevant geometry. Passive video pretraining teaches dynamics priors without intervention semantics, while action-conditioned robot data identifies causal transitions. Planning can optimize imagined trajectories, retrieve skills, or train policies from synthetic rollouts, but model exploitation and compounding error remain severe.
 
 ## Core Technical Ideas
 
@@ -192,23 +192,23 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-The period from mid-2025 to October 2026 produced the first credible evidence that world models can serve robot control and evaluation, not just visualization. Performance figures below are the authors' or companies' own unless noted.
+The period from mid-2025 to December 2026 produced the strongest evidence so far that world models can serve robot control and evaluation, not just visualization. Performance figures below are the authors' or companies' own unless noted.
 
 **Latent-space predictors**
 
 - **V-JEPA 2 / V-JEPA 2-AC** (Meta, June 2025, arXiv 2506.09985)
-  - A 1.2B video encoder pretrained on more than a million hours of video.
-  - An action-conditioned predictor trained on under 62 hours of DROID video.
+  - A video encoder of about 1B parameters (ViT-g) pretrained on more than a million hours of video.
+  - A 300M-parameter action-conditioned predictor trained on under 62 hours of DROID video.
   - Planning by cross-entropy-method model-predictive control toward goal images, which achieved zero-shot pick-and-place in new labs.
 - **RoboJEPA** (arXiv 2610.10515, October 2026)
-  - Scales such predictors to 8B parameters on about 15,000 hours from 12 embodiments.
-  - Reports that latent "imagination error" follows a power law in compute and correlates with real planning success.
-- **AMI Labs**, founded by Yann LeCun, raised a $1.03B seed (March 2026) to build representation-space world models.
+  - Scales the latent predictor to 8B parameters on about 15,000 hours of video from 12 embodiments, of which about 6,700 hours have synchronized actions.
+  - Reports that latent "imagination error" follows a second-order power law in compute and correlates with downstream planning performance.
+- **AMI Labs**, co-founded by Yann LeCun, raised a $1.03B seed (March 2026) to build world models that predict in representation space.
 
 **Interactive generative worlds**
 
 - **Genie 3** (Google DeepMind, August 2025): real-time interactive generation at 24 fps and 720p with minutes of consistency.
-- **Project Genie** (January 2026): consumer access, later extended with Street View–grounded scenes.
+- **Project Genie** (January 2026): an experimental prototype for Google AI Ultra subscribers in the U.S., extended in May 2026 with scenes grounded in Street View.
 - **Dreamer 4** (arXiv 2509.24527): trained agents entirely inside an offline world model and obtained Minecraft diamonds. It is pitched as a template for robotics, where online RL is unsafe.
 
 **World models for policy evaluation**
@@ -224,11 +224,21 @@ The period from mid-2025 to October 2026 produced the first credible evidence th
 **Video plus actions ("world action models")**
 
 - **Cosmos Predict 2.5** (October 2025) and **Cosmos Reason 2** (January 2026).
-- **Cosmos 3** (June 2026): couples a VLM reasoner to a diffusion generator that outputs both video and actions.
+- **Cosmos 3** (May 31, 2026): couples a VLM reasoner to a diffusion generator that outputs both video and actions.
 - **DreamZero** (arXiv 2602.15922): a 14B autoregressive video-diffusion world action model running closed-loop at 7 Hz.
 - **1X's world model** (January 2026): a 14B video model adapted to egocentric human video and NEO logs, with an inverse-dynamics model that converts imagined frames into actions.
 
 The failure modes listed above (model exploitation, physically false contact, compounding error) are not resolved. What changed is that predictive models now have measurable, task-level roles: data generation, evaluation, and policy backbones.
+
+**Update: October to December 2026**
+
+- **Control through a differentiable model.** [SuperMimic](https://arxiv.org/abs/2610.28480) (CoRL 2026 Best Paper) trains a humanoid tracking policy by backpropagating through short imagined rollouts. Three hours on one GPU pass the return of a tracker that took seven days on 128 GPUs. A follow-up found that [0.5% of the rollouts carry 22% of the gradient norm and are not confirmed by the simulator](https://arxiv.org/abs/2611.27648).
+- **A matched comparison with VLAs.** With the same action expert and data, a world action model [won 62 of 114 simulated tasks with 20 ties](https://arxiv.org/abs/2612.41454). Its lead grew under perturbation. Without video supervision it fell behind the VLA in all six settings.
+- **Learning from failures.** [LoopWAM](https://arxiv.org/abs/2610.18873) trains on successful and failed rollouts, and three rounds raised RoboChallenge success from 23.67% to 43.33%.
+- **Latent models.** [V-JEPA 2.1](https://arxiv.org/abs/2603.14482) (March 2026) adds a dense prediction loss and reports 20 points more real grasping success than V-JEPA 2-AC.
+- **Generation.** [Genie 4](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-genie-4/) (October 2026) adds sound and live text control. It reports no robot results.
+
+**Sources:** [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [RoboJEPA](https://arxiv.org/abs/2610.10515) · [Genie 3 (DeepMind)](https://deepmind.google/blog/genie-3-a-new-frontier-for-world-models/) · [Project Genie and Street View (Google)](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/project-genie-expands/) · [Dreamer 4](https://arxiv.org/abs/2509.24527) · [Ctrl-World](https://arxiv.org/abs/2510.10125) · [Veo policy evaluator](https://arxiv.org/abs/2512.10675) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [DreamZero](https://arxiv.org/abs/2602.15922) · [1X world model](https://www.1x.tech/discover/world-model-self-learning)
 
 ## Key Systems / Methods / Papers
 
@@ -240,10 +250,12 @@ The failure modes listed above (model exploitation, physically false contact, co
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -255,6 +267,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -295,10 +308,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

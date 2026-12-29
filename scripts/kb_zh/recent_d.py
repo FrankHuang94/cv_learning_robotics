@@ -242,7 +242,7 @@ RECENT_UPDATES_ZH_D = {
 **CoRL 2026 与 NeurIPS 2026**
 
 - **CoRL 2026（奥斯汀，11 月 9–12 日）**
-  - 最佳论文：[SuperMimic](https://supermimic.github.io/)。最佳学生论文：[RoboTTT](https://arxiv.org/abs/2607.15275)。两项均已在作者或实验室页面上得到确认；截至 12 月 29 日，官方页面仅列出入围论文。
+  - 最佳论文：SuperMimic，依据为[第一作者主页](https://qiayuanl.github.io/)。最佳学生论文：RoboTTT，依据为[实验室论文列表](https://ut-austin-rpl.github.io/publications/)。截至 12 月 29 日，官方页面仍只列出入围论文。
   - [官方名单](https://2026.corl.org/program/accepted-papers)共有 687 篇录用论文，其中 21 篇为口头报告，72 篇为 spotlight。
   - 会议期间举办了 2026 年 BEHAVIOR Challenge。
 - **NeurIPS 2026（12 月）**
@@ -257,14 +257,14 @@ RECENT_UPDATES_ZH_D = {
   - **6 月：** V-JEPA 2、SmolVLA、Gemini Robotics On-Device、Real-Time Chunking。
   - **7 月：** ByteDance GR-3、TRI 的 LBM 研究、Skild Brain。
   - **8 月：** Genie 3、MolmoAct、Atlas LBM 演示、Jetson Thor 正式发售。
-  - **9 月：** Gemini Robotics 1.5 与 ER 1.5；π0.5 开放权重；Figure 以 390 亿美元估值融资。
+  - **9 月：** Gemini Robotics 1.5 与 ER 1.5；π0.5 开放权重；Figure 以 390 亿美元估值进行的一轮融资。
   - **10 月：** Figure 03；Cosmos Predict 2.5；1X NEO 开放预订。
   - **11 月：** π\\*0.6 与 RECAP；GEN-0。
   - **12 月：** GR00T N1.6；BEHAVIOR Challenge。
 - **2026 年**
   - **1 月：** 量产版 Atlas 亮相 CES；1X 世界模型；Microsoft Rho-alpha；Skild 的 14 亿美元融资；Helix 02。
   - **2 月：** DreamZero。
-  - **3 月：** MEM；GR00T N1.7 与 N2 预览版；基于 Newton 的 Isaac Lab 3.0 测试版。
+  - **3 月：** MEM；GR00T N1.7 与 N2 预览版；Newton 1.0；Isaac Lab 3.0 开放早期访问。
   - **4 月：** π0.7；GEN-1；Gemini Robotics-ER 1.6；北京人形机器人半程马拉松。
   - **5 月：** Cosmos 3。
   - **6 月：** ICRA 与 CVPR 奖项；BMW 宣布测试 Figure 03。

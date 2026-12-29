@@ -1,8 +1,8 @@
 # Overview
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Vision is informative before contact, but touch, force, proprioception, depth, and language resolve ambiguities that RGB alone cannot observe. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Vision is informative before contact, but touch, force, proprioception, depth, and language resolve ambiguities that RGB alone cannot observe. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [RGB Depth Tactile Proprioception](01_rgb_depth_tactile_proprioception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,60 @@ Multimodal fusion requires alignment in space, time, and semantics. Early fusion
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### What each modality measures
+
+The numbers below are for common example hardware and set the scale; they are not limits of the modality.
+
+| Modality | What it observes and its usual role | Rate and range | Characteristic failure |
+|---|---|---|---|
+| RGB camera | Texture, colour, category. Finds objects and feeds VLM and VLA backbones | 30-60 Hz; no metric scale from a single view | Occlusion by the gripper, low light, motion blur |
+| Active stereo depth ([RealSense D435](https://www.realsenseai.com/product-family/430-series/)) | Metric surfaces. Grasp and collision geometry | Up to 90 Hz; best at 0.3-3 m, vendor error below 2% at 2 m | Glass, mirrors, black or thin parts, holes at object edges |
+| 3D LiDAR ([Livox Mid-360](https://www.livoxtech.com/mid-360/specs)) | Long-range geometry. Mapping and localization | 10 Hz; 40 m at 10% reflectivity, 2 cm (1 sigma) at 10 m | Too sparse for small objects and grasping |
+| Event camera | Changes in log brightness. Fast tracking | Asynchronous, sub-millisecond | Silent when nothing moves, noisy in the dark |
+| Joint encoders and torques | The robot's own configuration and load. Closes the control loop | About 1 kHz on research arms | Friction and model error corrupt external-force estimates |
+| Wrist force/torque | Net wrench at the tool. Insertion, polishing, contact detection | Hundreds of Hz to 1 kHz | Sees tool weight and inertia; cannot tell where contact is |
+| Fingertip tactile | Local contact shape, shear, slip | 25-60 Hz optical, 100-400 Hz magnetic; only in contact | Wear, variation between sensor copies |
+| Contact microphone | Vibration from impact, sliding, pouring | Tens of kHz | Motor and ambient noise |
+| Language | Goal, referent, constraints | Once per task or correction | Ambiguity, reference to things that are absent |
+
+Vision is long-range and precedes contact. Force and touch exist only during contact, which is often a small part of an episode. That asymmetry drives most design problems in this section.
+
+### Where to fuse
+
+- **In a state estimator.** A Kalman filter or factor graph is the right tool when the measurement model is known, as for encoders, IMU, LiDAR and fiducials. See [Sensor Fusion](../02_robot_perception_foundations/06_sensor_fusion.md).
+- **At the input.** Signals are placed in one geometric frame before encoding. [3D-ViTac](https://arxiv.org/abs/2410.24091) turns taxels into 3D points and merges them with the camera point cloud. This needs good extrinsics and kinematics.
+- **At the token level.** Each modality becomes tokens and a transformer attends across them. It handles missing inputs well and needs the most data.
+- **At the feature or policy level.** Separate encoders are concatenated, or separate policies are combined with learned weights. Modules can be replaced one at a time.
+- **By rate.** A slow network plans from images while a fast one corrects from touch. [Reactive Diffusion Policy](https://arxiv.org/abs/2503.02881) (RDP) plans at 1-2 Hz and corrects at more than 20 Hz.
+
+The fusion point can decide the result. In the ablation of [ForceVLA](https://arxiv.org/abs/2505.22159), the baseline reached 45% success. Injecting force into the pretrained VLM through a mixture-of-experts layer gave 0%, concatenating it after the VLM gave 60%, and mixture-of-experts fusion after the VLM gave 80%. The authors attribute the collapse to disturbed pretrained features. For a pretrained backbone, adding new signals after it is the safer default.
+
+### When an extra modality does not help
+
+- **Joint training is harder to optimize.** On Kinetics video classification, [Wang et al.](https://arxiv.org/abs/1905.12681) measured 72.6% top-1 for RGB alone, 71.4% for RGB plus audio, and 70.0% for RGB, optical flow and audio together. Modalities overfit at different rates, so one learning schedule suits none of them.
+- **The loop is too slow to use the signal.** On a peeling task RDP reports scores of 0.44 for a vision-only diffusion policy and 0.39-0.41 after adding tactile input to the same chunked policy. The score rose to 0.90 only when tactile input drove a fast correction loop.
+- **The signal is redundant.** A wrist camera that sees the contact and a compliant gripper may already solve the task.
+- **The signal is rare.** Networks learn to ignore inputs that are nearly constant; see [RGB, Depth, Tactile and Proprioception](01_rgb_depth_tactile_proprioception.md).
+
+A quick test uses three numbers: the best single-modality policy, the fused policy, and the fused policy when the new channel is replaced by a recording from another episode. If the last two match, the policy ignores the sensor.
+
+### Sensible defaults
+
+- **Pick and place:** one external and one wrist camera, end-effector pose, gripper width.
+- **Insertion, wiping, assembly:** add wrist force/torque or joint-torque estimates, with a control loop fast enough to react.
+- **Fragile, occluded or in-hand tasks:** add fingertip tactile sensing.
+- **Mobile bases:** LiDAR or stereo depth with an IMU.
+- **Objects moving at several metres per second:** consider an event camera.
+
+### Settled and contested
+
+It is settled that touch and force carry information that images lack after contact, and that timing errors can cancel the benefit. Three questions remain open:
+
+- whether explicit depth is still needed once RGB policies are trained on enough data;
+- where new signals should enter a pretrained VLA;
+- whether giving a policy its own joint state helps or harms generalization.
 
 ## Core Technical Ideas
 
@@ -148,8 +201,8 @@ is not an analysis.
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | CLIP | 2021 | vision-language model | Provides open-vocabulary semantic priors |
-| GelSight | 2017 | tactile sensor | Captures high-resolution contact geometry |
-| ViViDex | 2023 | visuotactile policy | Uses human video and tactile sensing for dexterity |
+| GelSight | 2009 | tactile sensor | Captures high-resolution contact geometry |
+| 3D-ViTac | 2024 | visuotactile policy | Fuses dense touch and vision in one 3D representation for bimanual manipulation |
 | Grounding DINO | 2023 | open-set detector | Grounds free-form text in images |
 | DINOv3 | 2025 | self-supervised backbone | Frozen dense features rival specialized models |
 | SAM 3 | 2025 | concept segmentation | Segments and tracks every instance of a text or exemplar concept |
@@ -160,9 +213,9 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| Touch and Go | visuotactile learning | retrieval and classification | Pairs in-the-wild vision and touch |
+| Touch and Go | visuotactile learning | material classification and touch prediction | Pairs in-the-wild vision and touch |
 | Ego4D | egocentric video | task-specific metrics | Provides first-person temporal priors |
-| ObjectFolder 2.0 | multisensory objects | recognition and generation | Models vision, audio, and touch |
+| ObjectFolder 2.0 | multisensory objects | scale, contact, and shape error | Models vision, audio, and touch for 1,000 virtual objects |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -195,9 +248,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [What Makes Training Multi-Modal Classification Networks Hard?, CVPR 2020](https://arxiv.org/abs/1905.12681)
+- [Making Sense of Vision and Touch, ICRA 2019](https://arxiv.org/abs/1810.10191)
+- [Reactive Diffusion Policy: Slow-Fast Visual-Tactile Policy Learning, RSS 2025](https://arxiv.org/abs/2503.02881)
+- [ForceVLA: Force-aware MoE for Contact-rich Manipulation, NeurIPS 2025](https://arxiv.org/abs/2505.22159)
+- [3D-ViTac: Learning Fine-Grained Manipulation with Visuo-Tactile Sensing, CoRL 2024](https://arxiv.org/abs/2410.24091)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 开源生态
 
-> **英文原文：** [Open Source Ecosystem](../../robotics-cv-knowledge-base/11_datasets_papers_labs/03_open_source_ecosystem.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。评估开源生态，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Open Source Ecosystem](../../robotics-cv-knowledge-base/11_datasets_papers_labs/03_open_source_ecosystem.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。  
 > **相关章节：** [主要实验室与公司](02_major_labs_and_companies.md)、[会议地图](04_conference_map.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,60 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就开源生态而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 逐层看软件栈
+
+许可证于 2026-12-29 在各仓库中查阅。成熟度是一种判断：*生产级*指长期用于产品，*研究标准*指在论文中广泛使用但接口仍在变化。
+
+| 层 | 默认选择 | 许可证 | 成熟度与备注 |
+|---|---|---|---|
+| 中间件 | [ROS 2](https://doi.org/10.1126/scirobotics.abm6074)；[Zenoh](https://zenoh.io/) 可作为 DDS 之外的传输层 | Apache-2.0；Zenoh 为 EPL-2.0 或 Apache-2.0 | 生产级。Jazzy 是稳妥选择，Lyrical（2026 年 5 月）是最新的长期版本 |
+| 硬件控制 | [ros2_control](https://control.ros.org/jazzy/index.html)，以及 [libfranka](https://frankarobotics.github.io/docs/) 等厂商驱动 | 多为 Apache-2.0 | 生产级。500 Hz 以上的回路不要用 Python |
+| 运动规划 | [MoveIt 2](https://moveit.ai/) 加 [OMPL](https://ompl.kavrakilab.org/)；GPU 上的 [cuRobo](https://curobo.org/) | BSD-3；cuRobo v2 为 Apache-2.0 | MoveIt 为生产级。cuRobo 速度快，接口在 v2 中有变化 |
+| 动力学与优化 | [Pinocchio](https://stack-of-tasks.github.io/pinocchio/)、[Drake](https://drake.mit.edu/) | BSD-2；BSD-3 | 成熟。用于全身控制与验证 |
+| 导航与 SLAM | [Nav2](https://docs.nav2.org/rolling/)、SLAM Toolbox、[RTAB-Map](https://introlab.github.io/rtabmap/)、[GTSAM](https://gtsam.org/) | 混合：Apache-2.0、BSD、LGPL-2.1 | 对轮式机器人为生产级 |
+| 仿真 | [MuJoCo](https://mujoco.org/)、[Isaac Lab](https://isaac-sim.github.io/IsaacLab/)、[ManiSkill3](https://www.maniskill.ai/)、[Habitat](https://aihabitat.org/) | Apache-2.0；Isaac Lab 为 BSD-3；Habitat-Sim 为 MIT | 研究标准。Isaac Sim 代码为 Apache-2.0，但依赖采用其他条款的 NVIDIA 组件 |
+| 感知 | [Open3D](https://www.open3d.org/)、[COLMAP](https://colmap.github.io/)、Segment Anything 2、Grounding DINO、FoundationPose | MIT、BSD、Apache-2.0；见下文的陷阱 | 库已成熟，模型逐年更替 |
+| 机器人学习 | [LeRobot](https://huggingface.co/docs/lerobot/index)、[OpenVLA](https://openvla.github.io/)、openpi、Diffusion Policy | 代码为 Apache-2.0 或 MIT | 研究标准。应锁定提交版本 |
+| 数据与日志 | [MCAP](https://mcap.dev/)、[LeRobotDataset v3](https://huggingface.co/docs/lerobot/lerobot-dataset-v3)、[Rerun](https://rerun.io/) | MIT；Apache-2.0；MIT 或 Apache-2.0 | MCAP 是 ROS 2 默认的录制格式 |
+
+### 为什么数据层最重要
+
+代码一周内就能更换，录制的数据无法重新采集。两种格式可以满足大多数需求：
+
+- **MCAP** 存储来自每个传感器的带时间戳的原始消息。把它用作归档。它保留原始频率，可据此重建任何训练集。
+- **LeRobotDataset v3** 以固定频率存储同步后的帧，状态和动作用 Parquet，图像用 MP4，每个文件包含多个片段，使大型数据集可以流式读取。把它用于训练。
+
+编写并测试从前者到后者的转换器，并把同步规则、动作定义和标定版本记录为元数据。Open X-Embodiment 所用的 TensorFlow 格式 RLDS 在较早的代码中仍很常见。
+
+### 许可证陷阱
+
+- **强传染性许可。** ORB-SLAM3 为 GPL-3.0。FAST-LIO 和 FAST-LIVO2 为 GPL-2.0。交付与之链接的产品时，你有义务公开源代码，除非作者授予其他许可。KISS-ICP（MIT）是 LiDAR 里程计的宽松许可选择。Cartographer 为 Apache-2.0，但其仓库声明已不再积极维护。
+- **非商业研究代码。** FoundationPose 和 FoundationStereo 使用仅限非商业用途的 NVIDIA 许可证。DUSt3R 为 CC BY-NC-SA。
+- **自定义模型许可证。** VGGT 和 SAM 3 附带的 Meta 许可证不同于常见开源许可证。GR00T N1.7 的代码为 Apache-2.0，权重使用 NVIDIA Open Model License。
+- **训练数据。** 权重许可宽松的模型可能是在非商业数据上训练的，其法律后果尚无定论。应记录训练所用的内容。
+
+### 入门软件栈
+
+适用于 2027 年由小团队开展的双臂操作项目：
+
+1. Ubuntu 加 ROS 2 Jazzy，用于驱动、坐标变换和录制。每次实验都录制 MCAP。
+2. 厂商驱动以其支持的最高频率运行，用 C++ 编写，并在此强制执行关节和力限制。
+3. 用 MuJoCo 做快速检查；只有需要数千个并行环境时才使用 Isaac Lab 或 ManiSkill3。
+4. 用 MoveIt 2 或 cuRobo 完成自由空间运动和重置。
+5. 用 LeRobot 提供数据格式、遥操作和基线策略。先训练 ACT 或 Diffusion Policy，然后微调预训练 VLA。
+6. 用 Rerun 或 Foxglove 查看数据，并且每天都看。
+
+对于移动机器人，把第 4 步和第 5 步替换为 Nav2、SLAM Toolbox 以及许可证符合你计划的 LiDAR 惯性里程计软件包。
+
+### 十分钟判断一个仓库
+
+查看最近一次发布的日期、问题是否有人回复、测试套件能否运行、论文结果能否用所列命令复现、代码与权重各自的许可证，以及谁在支付维护者的薪酬。如果唯一的维护者是一名即将毕业离开的博士生，那么这个依赖很快就要由你自己维护。
+
+### 缺口
+
+开放工具最薄弱之处是机器人走向产品的环节：长期标定管理、带隐私控制的机队日志、功能安全、接口统一的触觉驱动，以及用于真实世界评测的标准成功检测。这些都是论文章节或创业的好题目。仿真选择在[仿真平台](../07_data_simulation_and_training/04_simulation_platforms.md)中有更深入的讨论。
 
 ## 核心技术思想
 
@@ -92,7 +145,7 @@
 - **模型：**
   - `openpi`：π0、π0-FAST 与 π0.5，提供 JAX 与 PyTorch 实现。
   - SmolVLA。
-  - GR00T N1.5、N1.6 与 N1.7。N1.7 可商用授权；请逐一核查每个检查点的许可证。
+  - GR00T N1.5、N1.6 与 N1.7。N1.5 仅限非商业用途，而 N1.7 可获商用授权。
   - X-VLA。
   - RDT2。
   - Galaxea G0。
@@ -109,13 +162,22 @@
   - ManiSkill3。
 - **评估：** 社区评测平台 RoboArena 与 RoboChallenge。
 
-**许可证。** 许可证如今已成为一个实际的研究变量。若干模型家族将 Apache-2.0 代码与非商用权重混合发布，且部分数据集的许可证在发布后发生过变更。
+**许可证。** 许可证如今已成为一个实际的研究变量。若干模型家族将 Apache-2.0 代码与非商用权重混合发布，还有一些代码仓库（例如 Galaxea 的仓库）在发布后更改了许可证。
+
+**更新：2026 年 10 月至 12 月**
+
+- **工具链：** [LeRobot v0.7.0](https://huggingface.co/blog/lerobot/lerobot-release-v070)、Isaac Lab 3.0、[MuJoCo 4](https://mujoco.readthedocs.io/en/stable/changelog.html)，以及面向 Newton 的 [Steel](https://www.skild.ai/blogs/steel) 求解器。
+- **模型：** [MolmoAct 2](https://arxiv.org/abs/2605.02881)、[Molmo 3](https://allenai.org/blog/molmo3)、[Optimist](https://maxsobolmark.com/optimist/) 与 [LingBot-Touch](https://technology.robbyant.com/lingbot-touch)。
+- **数据：** [NVIDIA Human-1M-100K](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K)，包含 100,000 小时第一人称视频，采用 CC-BY-4.0 许可证。
+- **治理：** NVIDIA 于 2026 年 9 月同意收购 Hugging Face，后者托管着 LeRobot 以及大多数开放的机器人模型检查点。预计 2027 年上半年完成交割。
+
+**来源：** [openpi](https://raw.githubusercontent.com/Physical-Intelligence/openpi/main/README.md) · [Isaac GR00T](https://raw.githubusercontent.com/NVIDIA/Isaac-GR00T/main/README.md) · [RDT2](https://raw.githubusercontent.com/thu-ml/RDT2/main/README.md) · [LingBot-VLA](https://raw.githubusercontent.com/robbyant/lingbot-vla/main/README.md) · [GalaxeaVLA](https://raw.githubusercontent.com/OpenGalaxea/GalaxeaVLA/main/README.md) · [Cosmos 3](https://huggingface.co/nvidia/Cosmos3-Nano) · [LeRobot v0.6.0](https://huggingface.co/blog/lerobot-release-v060) · [RLinf](https://arxiv.org/abs/2509.15965) · [Newton](https://raw.githubusercontent.com/newton-physics/newton/main/README.md) · [RoboChallenge](https://arxiv.org/abs/2510.17950)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| Papers with Code | 2018 | 索引 | 关联方法、代码与基准 |
+| Papers with Code | 2018 | 索引 | 关联方法、代码与基准；2025 年 7 月关停，2026 年 5 月在 paperswithcode.co 重新上线 |
 | Hugging Face LeRobot | 2024 | 开放生态 | 统一数据集、策略与硬件接口 |
 | Open X-Embodiment | 2023 | 社区数据集 | 协调跨机构的机器人数据 |
 | ROS 2 | 2017 | 中间件 | 面向生产的通信与工具链 |
@@ -161,9 +223,16 @@
 
 ## 延伸阅读
 
+- [Robot Operating System 2: Design, architecture, and uses in the wild, Science Robotics 2022](https://doi.org/10.1126/scirobotics.abm6074)
+- [LeRobot documentation](https://huggingface.co/docs/lerobot/index)
+- [MuJoCo documentation: overview](https://mujoco.readthedocs.io/en/stable/overview.html)
+- [Isaac Lab documentation](https://isaac-sim.github.io/IsaacLab/main/index.html)
+- [MCAP: open container format for robotics logs](https://mcap.dev/)
+- [Newton Physics documentation](https://newton-physics.github.io/newton/latest/)
+- [cuRobo documentation](https://nvlabs.github.io/curobo/latest/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

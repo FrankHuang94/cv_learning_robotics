@@ -1,9 +1,9 @@
 # pi0、GR00T 与 Helix
 
-> **英文原文：** [pi0 GR00T Helix](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/04_pi0_gr00t_helix.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估pi0、GR00T 与 Helix，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [pi0 GR00T Helix](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/04_pi0_gr00t_helix.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“pi0、GR00T 与 Helix”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [OpenVLA、Octo 与开放模型](03_openvla_octo_and_open_models.md)、[面向机器人的世界模型](05_world_models_for_robotics.md)、[知识库索引](../INDEX.md)
 
 > **前沿提示：** 内容非常新，可能快速变化。公司发布的演示被视为某一方向的证据，而非通用能力的独立证明。
@@ -118,30 +118,45 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 - **π\*0.6 结合 RECAP**（2025 年 11 月，arXiv 2511.14759）。RECAP 是 RL with Experience and Corrections via Advantage-conditioned Policies（基于优势条件策略、利用经验与纠正的强化学习）的缩写。
   - 方法：对通用 VLA 进行离线 RL 预训练；用一个价值函数为全部数据标注优势值；以这些优势值作为策略的条件输入；在自主执行轨迹与遥操作员干预数据上循环迭代。
-  - 报告结果：在叠衣服、组装纸箱和制作意式浓缩咖啡任务上，吞吐量提升至两倍以上，失败率降低约一半，并能连续运行数小时。
-- **人到机器人的迁移**（2025 年 12 月）：一旦机器人预训练规模足够大，便会涌现出从第一人称人类视频中学习的能力。
+  - 报告结果：在最难的任务（折叠多种衣物和制作意式浓缩咖啡）上，吞吐量提升至两倍以上，失败率降低约一半；在组装纸箱和简单衣物折叠上，提升较小但明确。
+- **人到机器人的迁移**（2025 年 12 月，arXiv 2512.22414）：一旦机器人预训练在场景、任务和具身形态上足够多样，便会涌现出从第一人称人类视频迁移的能力。
 - **MEM**（2026 年 3 月）：记忆模块。
-- **RL Token**（2026 年 3 月）：支持快速在线 RL。
-- **π0.7**（2026 年 4 月）：一个“可引导”（steerable）的通用模型，公司报告称其性能可与自家经 RL 调优的 π\*0.6 专用模型相当。
-- **Pi API 测试版**（2026 年 10 月 13 日）：提供托管式微调与推理。
+- **RL Token**（博客发布于 2026 年 3 月；arXiv 2604.23073，2026 年 4 月）：对 VLA 进行在线 RL 微调，只需数分钟到数小时的真实机器人练习。
+- **π0.7**（2026 年 4 月，arXiv 2604.15483）：一个“可引导”（steerable）的通用模型，作者报告称其性能可与自家经 RL 调优的 π\*0.6 专用模型相当。
+- **Pi API 测试版**（2026 年 10 月中旬，依据行业媒体报道）：提供托管式微调与推理。
 
 **NVIDIA GR00T**
 
 - **N1.5**（2025 年 5 月）：部分基于合成的“GR00T-Dreams”轨迹训练。
-- **N1.6**（2025 年 12 月）：3B 参数，以 Cosmos Reason 作为推理模块，并加入了全身遥操作数据。
-- **N1.7**（2026 年 3 月 GTC 上提供早期访问，可商用授权）。
-- **GR00T N2 预览版**，构建于 DreamZero 世界动作模型之上，承诺于 2026 年底前推出。NVIDIA 声称，其在新任务和新环境上的成功率是领先 VLA 的两倍以上；这是公司的说法。
-- **Isaac GR00T Reference Humanoid**（2026 年 6 月）：采用 Unitree H2 本体、Sharpa 灵巧手和 Jetson Thor 计算平台。
+- **N1.6**（2025 年 12 月）：3B 参数，以 Cosmos-Reason-2B 的一个内部变体作为视觉语言骨干网络，并加入了全身遥操作数据。
+- **N1.7**（2026 年 3 月 16 日在 GTC 上宣布提供早期访问；4 月在 Hugging Face 上发布权重；7 月正式发布）。代码采用 Apache-2.0 许可，权重采用允许商用的 NVIDIA Open Model License。
+- **GR00T N2 预览版**（2026 年 3 月），构建于 DreamZero 世界动作模型之上。它于 2026 年 11 月以 GR00T 2 之名亮相，详见下文。
+- **Isaac GR00T Reference Humanoid**（2026 年 5 月 31 日在 GTC Taipei 上宣布；计划于 2026 年底由 Unitree 供货）：采用 Unitree H2 Plus 本体、Sharpa Wave 灵巧手和 Jetson Thor 计算平台。
 
 **Figure**
 
 - **Figure 03**（2025 年 10 月）：围绕 Helix 重新设计的硬件，配备掌心摄像头、触觉指尖和无线充电。
-- **Helix 02**（2026 年 2 月）：
+- **Helix 02**（2026 年 1 月）：
   - 新增 1 kHz 的 S0 全身控制器；
   - 展示了在无重置的情况下自主装卸洗碗机四分钟（61 个动作）。
 - **BMW 部署**（BMW 新闻稿，2026 年 6 月 25 日）：Figure 03 机器人将在 Spartanburg 工厂承担物流排序工作。此前的 Figure 02 试点项目据 BMW 称支持了 30,000 多辆 X3 汽车的生产。
 
 超出上述来源的设备数量和数小时轮班运行等说法，仍属公司自报或二手信息。
+
+**更新：2026 年 10 月至 12 月**
+
+- **π1**（Physical Intelligence，2026 年 12 月 16 日）
+  - 其主打指标是“物理任务时程”（physical task horizon）：任务长度以专家遥操作用时衡量，该指标是预期进度降至 50% 时对应的任务长度。公司自报 π1 为 [6 分 53 秒，而 π0.7 为 39 秒](https://hol.org/blog/physical-intelligence-pi1)。
+  - 该指标计算的是完成一半进度，这一标准弱于完成一半任务。所有测试均由公司自行开展，且未公开权重。
+- **GR00T 2**（NVIDIA，2026 年 11 月 9 日），此前以 GR00T N2 之名公布
+  - 预训练使用了 [402,730 小时人类视频、10,184 小时手持夹爪数据和 23,500 小时遥操作数据](https://research.nvidia.com/labs/gear/gr00t-2/)。
+  - 在 50 项从未在目标机器人上演示过的任务上，它报告不使用额外数据时成功率为 40%，每项任务提供五次示范后为 95%。
+  - [白皮书](https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf)列出了若干局限：历史信息仅 0.8 s，没有触觉输入，机载版本的灵巧性大幅下降。
+- **Figure**
+  - [Helix 2.5](https://www.figure.ai/news/helix-2-5-zero-shot-30-home-generalization)（2026 年 9 月）：在 30 个未见过的家庭中执行三项全身任务，成功率为 56%；不使用人类视频预训练时为 9%。人工干预计为失败。
+  - [The Loop](https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale)（2026 年 12 月）：400 台机器人通过真实世界强化学习来学习洗碗，未给出成功率数字。
+
+**来源：** [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [MEM](https://arxiv.org/abs/2603.03596) · [RL Token](https://arxiv.org/abs/2604.23073) · [π0.7](https://arxiv.org/abs/2604.15483) · [GR00T N1.6 (NVIDIA GEAR)](https://research.nvidia.com/labs/gear/gr00t-n1_6/) · [GTC 2026: GR00T N1.7 and N2 (NVIDIA)](https://nvidianews.nvidia.com/news/nvidia-and-global-robotics-leaders-take-physical-ai-to-the-real-world) · [Isaac GR00T Reference Humanoid (NVIDIA)](https://nvidianews.nvidia.com/news/nvidia-open-humanoid-robot-reference-design) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Figure 03 at Spartanburg (BMW Group)](https://newsroom.bmwgroup.com/global/bmw-group-advances-the-use-of-physical-ai-in-production-with-figure-03-project-in-spartanburg)
 
 ## 关键系统/方法/论文
 
@@ -153,10 +168,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -168,6 +185,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -208,10 +226,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

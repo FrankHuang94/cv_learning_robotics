@@ -1,9 +1,9 @@
 # 概述与路线图
 
-> **英文原文：** [Overview Roadmap](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/00_overview_roadmap.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估概述与路线图，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Overview Roadmap](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/00_overview_roadmap.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“概述与路线图”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [VLA 模型架构](01_vla_model_architectures.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -126,16 +126,24 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 截至 2026 年 10 月，整个技术栈由三项结构性转变所界定。
 
-1. **“推理器 + 执行器”的层级结构成为默认范式。** Google DeepMind 将 Gemini Robotics-ER（具身推理、规划、工具调用、进度跟踪）与 Gemini Robotics VLA（2025 年 9 月发布 1.5，2026 年 7 月发布 2）配对使用。NVIDIA 的 GR00T N1.6 以 Cosmos Reason 作为其“System 2”。Figure 的 Helix 02（2026 年 2 月）新增了第三层：S2 负责语义推理，S1 以 200 Hz 进行视觉运动控制，新增的 S0 则是以 1 kHz 运行的学习型全身控制器。
-2. **控制范围从机械臂和上半身扩展到全身。** 例子包括 Helix 02、运行在 Apptronik Apollo 2 上的 Gemini Robotics 2、Boston Dynamics/TRI 在 Atlas 上部署的单一大型行为模型（Large Behavior Model，2025 年 8 月），以及 GR00T N1.6 在 Unitree G1 上的移动操作（loco-manipulation）。导航、平衡与操作如今是联合学习的，而不再由彼此独立的技术栈组合而成。
-3. **“世界动作模型”（world action model）模糊了 VLA 与世界模型之间的界限。** NVIDIA 的 DreamZero（2026 年 2 月，GR00T N2 预览版的基础）与 Cosmos 3（2026 年 6 月）联合生成未来视频与动作。1X 的世界模型（2026 年 1 月）先想象出一段视频推演，再通过逆动力学恢复动作。
+1. **“推理器 + 执行器”的层级结构成为默认范式。** Google DeepMind 将 Gemini Robotics-ER（具身推理、规划、工具调用、进度跟踪）与 Gemini Robotics VLA（2025 年 9 月发布 1.5，2026 年 7 月发布 2）配对使用。NVIDIA 的 GR00T N1.6 以 Cosmos-Reason-2B 的一个内部变体作为其“System 2”视觉语言骨干网络，N1.7 则使用公开的 Cosmos-Reason2-2B。Figure 的 Helix 02（2026 年 1 月）新增了第三层：S2 负责语义推理，S1 以 200 Hz 进行视觉运动控制，新增的 S0 则是以 1 kHz 运行的学习型全身控制器。
+2. **控制范围从机械臂和上半身扩展到全身。** 例子包括 Helix 02、运行在 Apptronik Apollo 2 上的 Gemini Robotics 2、Boston Dynamics/TRI 在 Atlas 上使用的单一大型行为模型（Large Behavior Model，2025 年 8 月），以及 GR00T N1.6 在 Unitree G1 上的行走操作（loco-manipulation）。导航、平衡与操作越来越多地由学习型策略端到端处理，不过 Helix 02 等一些系统仍单独训练底层平衡控制器。
+3. **“世界动作模型”（world action model）模糊了 VLA 与世界模型之间的界限。** NVIDIA 的 DreamZero（2026 年 2 月，GR00T 2 的前身）与 Cosmos 3（2026 年 5 月）联合生成未来视频与动作。1X 的世界模型（2026 年 1 月）先想象出一段视频推演，再通过逆动力学恢复动作。
 
 另外两项趋势：
 
 - **在模仿学习预训练之上进行强化学习（RL）已成为主流。** Physical Intelligence 的 π\*0.6 结合 RECAP（2025 年 11 月）是被引用最多的工业界案例。
-- **评估正在转向分布式竞技场与学习型仿真器。** 例子包括 RoboArena、RoboChallenge，以及基于 Veo 和 Ctrl-World 的策略评估器。
+- **评估正在转向分布式竞技场与学习型仿真器。** 例子包括 RoboArena、RoboChallenge，以及基于 Veo 的策略评估器和 Ctrl-World 策略评估器。
 
 本路线图中的里程碑保持不变。持久记忆、经过校准的拒绝执行（abstention）以及无人值守的数小时连续运行，仍是证据最薄弱的阶段。
+
+**更新：2026 年 10 月至 12 月**
+
+- **通用多模态模型如今可以直接充当机器人策略。** 参数冻结、未经任务训练的 GPT-6 Astra [在 RoboDojo 仿真基准的 41 个策略中排名第一](https://arxiv.org/abs/2609.24170)，成功率为 22.48%。它在精度、动态任务和双臂协调方面表现较弱。
+- **由这类模型直接控制既慢又贵。** NVIDIA 在另一个仿真基准上测得[每次直接调用耗时 18.56 s，每个智能体式回合花费约 36 美元](https://research.nvidia.com/labs/srl/projects/astranomy/)。目前行之有效的模式是由通用模型监督一个快速的学习型策略。
+- **世界动作模型成为与 VLA 并列的第二种默认选择。** NVIDIA 的 [GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)（2026 年 11 月）即属此类，2026 年 BEHAVIOR Challenge 的第二名和第三名参赛方案也是如此。
+
+**来源：** [Gemini Robotics 2 (DeepMind)](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/) · [Gemini Robotics 1.5 (DeepMind)](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [GR00T N1.6 (NVIDIA GEAR)](https://research.nvidia.com/labs/gear/gr00t-n1_6/) · [Large Behavior Models on Atlas (Boston Dynamics)](https://bostondynamics.com/blog/large-behavior-models-atlas-find-new-footing/) · [DreamZero](https://arxiv.org/abs/2602.15922) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [1X world model](https://www.1x.tech/discover/world-model-self-learning) · [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [RoboArena](https://arxiv.org/abs/2506.18123)
 
 ## 关键系统/方法/论文
 
@@ -147,10 +155,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -162,6 +172,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -202,10 +213,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

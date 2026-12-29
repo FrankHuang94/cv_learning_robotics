@@ -1,8 +1,8 @@
 # Simulation Platforms
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Simulation Platforms must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Simulation Platforms must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Cross Embodiment Datasets](03_cross_embodiment_datasets.md), [Sim2real and Domain Randomization](05_sim2real_and_domain_randomization.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,63 @@ Robot data couples observations to actions, timing, embodiment, controller setti
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For simulation platforms, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+A robotics simulator combines three parts: a physics engine that computes motion and contact, a renderer that produces sensor data, and task code with assets. Choose by the part your project stresses most.
+
+### How engines treat contact
+
+Rigid contact has three textbook conditions. Bodies do not penetrate, contact force only pushes, and force is zero when bodies separate (the Signorini condition):
+
+```math
+0\le \phi \;\perp\; \lambda_n \ge 0 .
+```
+
+Friction stays inside a cone, $`\|\lambda_t\|\le\mu\lambda_n`$, and opposes sliding. Solving all three exactly is a nonlinear complementarity problem that is hard and sometimes has no unique solution, so every engine relaxes something.
+
+- **Iterative hard contact** (PhysX, Bullet, ODE, DART). A projected Gauss-Seidel solver sweeps over contacts. It is fast, and can be stopped early at the price of residual error, which shows as jitter in stacks and slip in grasps.
+- **Convex soft contact** (MuJoCo). Dropping strict complementarity makes the problem convex, with a unique solution and a well-defined inverse. Contacts become slightly compliant, and stiffness settings must be tuned to avoid visible penetration or creeping.
+- **Compliant patches** (Drake hydroelastic). Force is a pressure distribution over a contact area, which gives stable grasps and realistic torsional friction at higher cost.
+
+A 2023 comparison of these models concluded that no current approach is fully satisfactory: each gives up accuracy, robustness or speed.
+
+### Platforms compared
+
+| Platform and engine | Contact | GPU parallelism and rendering | Best for |
+|---|---|---|---|
+| MuJoCo, with MJX and MuJoCo Warp | Convex soft contact; cloth and soft bodies | Thousands of worlds on GPU; basic OpenGL, batch renderer in Playground | Control research, fast locomotion training, readable models |
+| Isaac Lab on Isaac Sim (PhysX) | Hard contact, signed-distance collision for tight fits, FEM soft bodies | GPU physics, tiled ray-traced cameras | Large-scale RL with vision, assembly, humanoids |
+| ManiSkill3 (SAPIEN, PhysX) | Hard contact | GPU physics and rendering, a different scene in each environment, 2–3 times less GPU memory than peers in its own tests | Visual manipulation RL, SimplerEnv |
+| Newton (several solvers on Warp) | User picks MuJoCo Warp, VBD, MPM and others, and can couple them | GPU, partly differentiable | Mixed rigid, cloth and granular scenes |
+| Genesis World | Rigid, FEM, MPM, particle and incremental-potential contact | GPU, several vendors; own renderer | Multi-material scenes |
+| Drake | Point or hydroelastic contact | CPU; basic cameras | Planning, trajectory optimization, contact analysis |
+| robosuite, RoboCasa, LIBERO (MuJoCo) | As MuJoCo | CPU instances, simple rendering | Imitation-learning benchmarks |
+| OmniGibson for BEHAVIOR-1K (PhysX 5) | Rigid, cloth, fluids, object states such as cooked | About 60 frames per second for a house scene | Long household tasks |
+| Habitat 3.0 (Bullet) | Mostly kinematic or simple rigid contact | About 1,190 frames per second with 16 environments on one GPU | Navigation, social navigation |
+
+### Reading speed claims
+
+Frames per second depends on contact count, substeps, scene reset, sensors and the number of parallel worlds. A Franka arm with nothing to touch is not a manipulation benchmark. The best-known example is the first Genesis release in December 2024, which advertised 43 million frames per second on a Franka scene. The author of ManiSkill3 reported that the figure fell to about 0.29 million after correcting the settings, and that Genesis was 3–10 times slower than his own simulator on cube picking. He is a competitor, his code is public, and the Genesis code has since been substantially developed, so rerun a benchmark on your own scene.
+
+Ask for the time step, solver iterations, contacts per world and whether images were rendered. Rendering usually dominates in vision-based training.
+
+### Choosing
+
+1. **Legged or whole-body control from proprioception:** Isaac Lab or MuJoCo Playground. Both train in minutes to hours on one GPU.
+2. **Vision-based manipulation with RL:** ManiSkill3 or Isaac Lab, because rendering runs on the GPU next to the physics.
+3. **Imitation learning and comparison with published results:** the simulator that the benchmark uses. Changing engine changes the numbers.
+4. **Insertion and assembly:** signed-distance collision in Isaac Lab, or Drake for analysis. Convex decomposition of a socket can close the hole.
+5. **Cloth, cable, granular material:** Newton or Genesis World, after checking one real recording against simulation.
+6. **Evaluating a real policy:** visual match matters more than physics detail for rigid pick-and-place. SimplerEnv obtained similar rankings with two different physics engines.
+
+### Errors specific to simulation
+
+- A time step that is too large lets thin objects tunnel through fingers. Halve it and check that success does not change.
+- Large mass ratios, such as a 10 g screw held by a 2 kg gripper, make iterative solvers slip.
+- Default friction and armature values are rarely measured. Identify joint friction, damping and delay from a real chirp or sine test before tuning a policy.
+- Policies trained with RL exploit solver artifacts, such as squeezing an object until it is ejected toward the goal. Watch rollouts, and replay the policy in a second engine as a cheap test.
+
+Transfer to hardware is covered in [Sim2real and Domain Randomization](05_sim2real_and_domain_randomization.md).
 
 ## Core Technical Ideas
 
@@ -150,36 +206,45 @@ Simulation consolidated around GPU-parallel physics, open standards and learned 
 
 **Physics engines and simulators**
 
-- **Newton:** an open GPU physics engine built on NVIDIA Warp and OpenUSD by Disney Research, Google DeepMind and NVIDIA. It was contributed to the Linux Foundation in September 2025 and now sits beneath MuJoCo Warp and NVIDIA's simulators.
+- **Newton:** an open GPU physics engine built on NVIDIA Warp and OpenUSD by Disney Research, Google DeepMind and NVIDIA. It was contributed to the Linux Foundation in September 2025. Newton is an umbrella layer over several solvers, MuJoCo Warp among them, and NVIDIA's Isaac Lab and Isaac Sim can use it as a physics backend.
 - **NVIDIA Isaac Sim and Isaac Lab:**
   - Isaac Sim 5.0 and Isaac Lab 2.2 reached general availability at SIGGRAPH (August 2025), with the Isaac Sim extensions open-sourced.
-  - Isaac Lab 3.0 entered beta with a Newton backend in March 2026.
-  - Isaac Sim 6.0 became generally available in June 2026, with Newton integration.
+  - Isaac Lab 3.0 entered early access in March 2026 and became generally available in October 2026, with switchable PhysX and Newton backends.
+  - Isaac Sim 6.0 became generally available on June 8, 2026, with experimental support for the Newton backend. Version 6.3 followed on December 18, 2026.
 - **MuJoCo Playground** (RSS 2025) combines MJX with batch rendering and reports zero-shot sim-to-real transfer from both state and pixels.
-- **ManiSkill3** reports more than 30,000 FPS for GPU-parallel manipulation simulation.
+- **ManiSkill3** reports up to 30,000 FPS or more in its benchmarked manipulation environments.
 - **Genesis:** its company, Genesis AI, launched in July 2025 with a $105M seed.
 
 **Task suites**
 
 - **RoboCasa365** (ICLR 2026) scales household manipulation to 365 tasks and 2,500 kitchens, with more than 600 hours of human demonstrations and 1,600 hours of synthetic demonstrations, plus a leaderboard.
 - **AgiBot's Genie Sim 3.0** is used for sim-only training that the company reports transfers to real robots.
-- **LeRobot v0.6** standardizes six simulation benchmarks under `lerobot-eval`.
+- **LeRobot v0.6** adds six simulation benchmarks under the `lerobot-eval` command.
 
 **Learned simulators**
 
-Learned simulators are now a complementary category: Veo-based policy evaluation, Ctrl-World, Cosmos and Genie. So are real-to-sim twins built from Gaussian splats; arXiv 2511.04665 reports a correlation of at least 0.897 between simulated and real success for soft-body tasks. These provide appearance realism and cheap evaluation, but contact fidelity remains the open question.
+Learned simulators are now a complementary category: Veo-based policy evaluation, Ctrl-World, Cosmos and Genie. So are real-to-sim twins built from Gaussian splats; arXiv 2511.04665 reports a Pearson correlation above 0.9 between simulated and real success on three soft-body tasks, against 0.24 to 0.65 for an Isaac Lab baseline. These provide appearance realism and cheap evaluation, but contact fidelity remains the open question.
+
+**Update: October to December 2026**
+
+- **Isaac Lab 3.0** was announced as [available on October 29, 2026](https://forums.developer.nvidia.com/t/nvidia-isaac-lab-3-0-now-available/387354), and version 3.1 followed in December.
+- **MuJoCo 4.0** (November 2026) adds [plasticity and speculative contact](https://mujoco.readthedocs.io/en/stable/changelog.html). Version 4.2 followed in December.
+- **[Steel](https://www.skild.ai/blogs/steel)**, an open rigid-body solver for Newton by Skild AI and NVIDIA, reports 3.8 times the throughput of PhysX on average over 20 tasks. The figure covers simulation speed only.
+
+**Sources:** [Newton joins the Linux Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-contribution-of-newton-by-disney-research-google-deepmind-and-nvidia-to-accelerate-open-robot-learning) · [Isaac Sim 5.0 and Isaac Lab 2.2 GA (NVIDIA)](https://developer.nvidia.com/blog/isaac-sim-and-isaac-lab-are-now-available-for-early-developer-preview/) · [Isaac Sim 6.0 release notes](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/overview/release_notes.html) · [MuJoCo Playground](https://arxiv.org/abs/2502.08844) · [ManiSkill3](https://arxiv.org/abs/2410.00425) · [RoboCasa365](https://arxiv.org/abs/2603.04356) · [Genie Sim 3.0](https://arxiv.org/abs/2601.02078) · [LeRobot v0.6.0](https://huggingface.co/blog/lerobot-release-v060) · [Gaussian-splat policy evaluation](https://arxiv.org/abs/2511.04665) · [Newton 1.0](https://developer.nvidia.com/blog/newton-adds-contact-rich-manipulation-and-locomotion-capabilities-for-industrial-robotics/) · [Isaac Sim 6.3 release notes](https://docs.isaacsim.omniverse.nvidia.com/6.3.0/overview/release_notes.html) · [MuJoCo changelog](https://mujoco.readthedocs.io/en/4.2.0/changelog.html)
 
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
 | MuJoCo | 2012 | simulator | Contact-rich dynamics and control |
 | Isaac Lab | 2024 | simulator | GPU-parallel robot learning workflows |
+| ManiSkill3 | 2024 | simulator | GPU-parallel simulation and rendering for contact-rich manipulation |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -190,6 +255,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 
@@ -224,9 +290,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Contact Models in Robotics: a Comparative Analysis, arXiv 2023](https://arxiv.org/abs/2304.06372)
+- [MuJoCo documentation: Computation](https://mujoco.readthedocs.io/en/stable/computation/index.html)
+- [Isaac Lab: A GPU-Accelerated Simulation Framework for Multi-Modal Robot Learning, arXiv 2025](https://arxiv.org/abs/2511.04831)
+- [ManiSkill3: GPU Parallelized Robotics Simulation and Rendering for Generalizable Embodied AI, RSS 2025](https://arxiv.org/abs/2410.00425)
+- [MuJoCo Playground, arXiv 2025](https://arxiv.org/abs/2502.08844)
+- [Newton physics engine](https://github.com/newton-physics/newton)
+- [Drake: Hydroelastic Contact User Guide](https://drake.mit.edu/doxygen_cxx/group__hydroelastic__user__guide.html)
+- [Analysis of the first Genesis speed claims, December 2024](https://stoneztao.substack.com/p/the-new-hyped-genesis-simulator-is)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

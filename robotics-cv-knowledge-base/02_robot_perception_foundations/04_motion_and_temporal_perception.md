@@ -1,8 +1,8 @@
 # Motion and Temporal Perception
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Motion and Temporal Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Motion and Temporal Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Depth Stereo RGB-D](03_depth_stereo_rgbd.md), [State Estimation and Uncertainty](05_state_estimation_and_uncertainty.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,75 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For motion and temporal perception, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### What image motion contains
+
+Image motion mixes two causes: the camera moved, or something in the scene moved. For a static point at depth $`Z`$ and normalised coordinates $`(x,y)`$, a camera with linear velocity $`(v_x,v_y,v_z)`$ and angular velocity $`(\omega_x,\omega_y,\omega_z)`$ sees
+
+```math
+\begin{aligned}
+\dot x&=\frac{-v_x+x v_z}{Z}+xy\,\omega_x-(1+x^2)\,\omega_y+y\,\omega_z,\\
+\dot y&=\frac{-v_y+y v_z}{Z}+(1+y^2)\,\omega_x-xy\,\omega_y-x\,\omega_z.
+\end{aligned}
+```
+
+Three facts follow. Rotational flow does not depend on depth, so a gyroscope can predict and remove it. Translational flow scales with inverse depth, which is why monocular motion gives structure only up to scale. The same matrix is the interaction matrix of visual servoing, used in [Closed Loop Robot Vision](../08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md).
+
+### KLT: the classical tracker
+
+Lucas-Kanade assumes constant brightness and one displacement $`\delta`$ per small window. Linearising gives a two-by-two system:
+
+```math
+\underbrace{\sum_{w}\begin{bmatrix}I_x^2 & I_xI_y\\ I_xI_y & I_y^2\end{bmatrix}}_{G}\delta=-\sum_{w}I_t\begin{bmatrix}I_x\\ I_y\end{bmatrix}.
+```
+
+The eigenvalues of $`G`$ say whether the patch is trackable. Two large eigenvalues mean a corner. One means an edge, where motion along the edge is invisible (the aperture problem). KLT picks points by the smaller eigenvalue, tracks them coarse to fine on an image pyramid, and rejects points whose forward-backward track does not return to its start. It runs at camera rate on a CPU, gives subpixel accuracy on texture, and remains the front end of systems such as VINS-Mono and OpenVINS. It fails under motion blur, lighting change and large appearance change. [Baker and Matthews](https://www.ri.cmu.edu/publications/lucas-kanade-20-years-on-a-unifying-framework/) unify the variants.
+
+### Method families
+
+| Family | Output | Representative and speed | Use it for |
+|---|---|---|---|
+| Sparse KLT | Hundreds of 2D tracks | CPU, camera rate | Odometry, stabilisation |
+| Dense optical flow | 2D vector per pixel, two frames | SEA-RAFT: 21 fps on 1080p input, RTX 3090 | Motion masks, short-term warping |
+| Scene flow | 3D motion per pixel or point | RAFT-3D, from RGB-D or stereo pairs | Moving objects near the robot |
+| Point tracking | Long 2D tracks with visibility | TAPNext: about 5 ms per frame for 256 points, H100 | Object motion through occlusion |
+
+**Optical flow.** [RAFT](https://arxiv.org/abs/2003.12039) (ECCV 2020) set the current design: correlation between all pixel pairs, then recurrent refinement. [SEA-RAFT](https://arxiv.org/abs/2405.14793) (2024) made it faster and predicts a mixture distribution per pixel, which serves as a confidence. Two-frame flow has no memory, so chaining it over many frames drifts and breaks at occlusions.
+
+**Point tracking** follows a chosen surface point through a whole video. [TAP-Vid](https://arxiv.org/abs/2211.03726) defined the task. Its position metric averages accuracy at 1, 2, 4, 8 and 16 px on frames resized to 256 by 256, so a high score can still mean several pixels of error at full resolution. For robots the key distinction is online or offline. Many trackers read the whole clip. [CoTracker3](https://arxiv.org/abs/2410.11831) has an online variant that works on short windows. [TAPNext](https://arxiv.org/abs/2504.05579) emits one frame at a time; its paper reports 5 ms worst-case latency on an H100 against 80 ms for online CoTracker3, which must first fill an 8-frame buffer.
+
+**Scene flow.** [RAFT-3D](https://arxiv.org/abs/2012.00726) estimates a rigid motion per pixel and softly groups pixels into objects. The depth component is weak. With 3.8 mm depth noise at 1 m, differencing two frames at 30 Hz gives
+
+```math
+\sigma_{v_z}=\sqrt{2}\times 3.8\ \mathrm{mm}\times 30\ \mathrm{Hz}\approx 160\ \mathrm{mm/s}.
+```
+
+That is as fast as many objects move on a table. Filter over at least 5 to 10 frames, or fit one rigid motion to all points of the object.
+
+### Separating object motion from ego motion
+
+With depth and a camera pose change, predict the flow a static world would produce and subtract it. The residual marks independent motion. The recipe has known holes:
+
+- Small pose errors produce residuals everywhere, largest on near surfaces. Threshold relative to predicted uncertainty.
+- Without depth only the epipolar constraint remains. An object moving along its epipolar line, like a car straight ahead at matching heading, looks static.
+- The robot's own arm and gripper move in the image. Mask them with the kinematic model.
+- An object that stopped is still movable. Semantics must supply that.
+
+Recent work such as [Segment Any Motion in Videos](https://arxiv.org/abs/2503.22268) (CVPR 2025) combines long tracks with semantic features and uses SAM 2 for dense masks. It is strong offline; online use needs checking.
+
+### Blur and latency
+
+Blur length in pixels is $`f\,v\,t_{\mathrm{exp}}/Z`$. A wrist camera with a 600 px focal length moving at 0.5 m/s, 0.5 m from the scene, with a 10 ms exposure, smears by 6 px. Shorter exposure with more light is worth more than a better tracker. Very fast motion is the case for event cameras; see [Event Cameras and High Speed Vision](../05_multimodal_perception/06_event_cameras_and_high_speed_vision.md).
+
+Every track is a statement about the past. Propagate it to the time when the action will take effect, using the estimated velocity and the measured delay. For 100 ms and constant velocity this removes most of the lag; for a caught or bouncing object the motion model matters more than the tracker.
+
+### How policies use motion
+
+- **Tracks as the interface.** [ATM](https://arxiv.org/abs/2401.00025) predicts future point trajectories from video and conditions a policy on them. [Im2Flow2Act](https://arxiv.org/abs/2407.15208) uses object flow to transfer from human video. [RoboTAP](https://arxiv.org/abs/2308.15975) servoes on tracked points after a few demonstrations.
+- **Raw frame history.** Adding past frames can hurt imitation. [Wen et al.](https://arxiv.org/abs/2010.14876) describe the "copycat" failure, in which a policy learns to repeat its previous action because it is predictable from history. This is one reason why many manipulation policies use only one or two frames.
+
+How much history a policy should see, and in what form, remains open. Compact motion features such as tracks are one candidate answer, because they carry velocity without the full appearance history.
 
 ## Core Technical Ideas
 
@@ -159,6 +227,7 @@ is not an analysis.
 | Factor graphs / GTSAM | 2012 | optimization | Unifies multi-sensor state estimation |
 | RAFT | 2020 | optical flow | Iterative dense motion estimation |
 | TAPIR | 2023 | tracking | Long-range point tracking through occlusion |
+| CoTracker3 | 2024 | point tracking | Tracks visible and occluded points after pseudo-label training on real video |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -201,9 +270,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Lucas-Kanade 20 Years On: A Unifying Framework, 2004](https://www.ri.cmu.edu/publications/lucas-kanade-20-years-on-a-unifying-framework/)
+- [RAFT: Recurrent All-Pairs Field Transforms for Optical Flow, 2020](https://arxiv.org/abs/2003.12039)
+- [SEA-RAFT: Simple, Efficient, Accurate RAFT, 2024](https://arxiv.org/abs/2405.14793)
+- [RAFT-3D: Scene Flow using Rigid-Motion Embeddings, 2020](https://arxiv.org/abs/2012.00726)
+- [TAP-Vid: A Benchmark for Tracking Any Point, NeurIPS 2022](https://arxiv.org/abs/2211.03726)
+- [CoTracker3, 2024](https://arxiv.org/abs/2410.11831)
+- [TAPNext: Tracking Any Point as Next Token Prediction, 2025](https://arxiv.org/abs/2504.05579)
+- [Any-point Trajectory Modeling for Policy Learning, 2023](https://arxiv.org/abs/2401.00025)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

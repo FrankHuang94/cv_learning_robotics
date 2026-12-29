@@ -1,9 +1,9 @@
 # 概述
 
-> **英文原文：** [Overview](../../robotics-cv-knowledge-base/07_data_simulation_and_training/00_overview.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估概述，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Overview](../../robotics-cv-knowledge-base/07_data_simulation_and_training/00_overview.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“概述”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [机器人数据瓶颈](01_robot_data_bottleneck.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,68 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就概述而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+本目录讨论机器人策略如何获得训练数据、数据如何混合，以及结果如何测量。核心事实是数量与相关性之间的取舍：最容易采集的数据，对于该发送什么电机指令说明得最少。
+
+### 数据金字塔
+
+| 来源 | 成本 | 能教会什么 | 缺少什么 |
+|---|---|---|---|
+| 网络图像和视频 | 几乎为零 | 物体名称、场景布局、典型的事件顺序 | 动作、接触、度量尺度 |
+| 带手部跟踪的第一人称人类视频 | 在 EgoMimic 中，一个人工小时得到 1,400 条示范，遥操作为 135 条 | 手部路径、抓取选择、任务顺序 | 机器人运动学、夹爪指令 |
+| 手持夹爪和外骨骼 | 速度约为遥操作的 3 倍（UMI、DexCap） | 许多真实地点中的末端执行器路径 | 对目标机械臂是否可行 |
+| 仿真与合成示范 | 算力，加上资产和场景搭建 | 覆盖范围、强化学习、罕见状态 | 真实的接触和外观 |
+| 在目标机器人上遥操作 | 一名操作员和一台机器人，按实时进行 | 时序正确、可执行的指令 | 规模和多样性 |
+| 带干预的自主执行 | 一支有人监督的机队 | 从策略自身的错误中恢复 | 策略从未到达的任何状态 |
+
+NVIDIA 在推出 GR00T N1（2025 年 3 月）时把这种分层描述为金字塔。该模型在顶层使用了 88 小时的自采遥操作数据，此外还有约 827 小时的生成机器人视频，以及 780,000 条仿真轨迹（相当于 6,500 小时，用 11 小时计算时间生成）。π0.5（2025 年 4 月）用真实数据说明了同一点：约 400 小时的移动操作数据只占其第一训练阶段的 2.4%，而去掉其他来源会明显降低性能。
+
+### 如何组合各种来源
+
+常见模式有三种，大型系统会全部使用。
+
+1. **先预训练，再微调。** 先用广泛的数据，最后用目标机器人数据。做法简单，但后期微调可能抹掉已有技能和指令遵循能力。
+2. **联合训练。** 在每个批次中同时采样仿真或外来数据与目标机器人数据。
+3. **先标注，再合并。** 没有动作的视频由逆动力学模型、隐动作模型或手部重定向给出伪动作，然后并入机器人数据。
+
+与仿真联合训练时，损失函数为
+
+```math
+\mathcal{L}=\alpha\,\mathcal{L}_{\mathrm{sim}}+(1-\alpha)\,\mathcal{L}_{\mathrm{real}},
+```
+
+其中 $`\alpha`$ 是抽到仿真样本的概率。Maddukuri 等人（RSS 2025）在真实任务上测得平均 38% 的提升。比例很重要：在一个有 20 条真实示范和 1,000 条仿真示范的任务上，$`\alpha=0.99`$ 最好，等比例混合则更差。
+
+数据集之间的权重与规模同样重要。Re-Mix（CoRL 2024）为 Open X-Embodiment 数据学习域权重，平均比均匀权重高 38%，比专家选定的权重高 32%。用这些权重选出的四分之一数据，表现与使用全部数据大致相同。
+
+### 参考数量
+
+- **一个窄任务、一个地点。** 50 条示范；在最初的 ALOHA 工作中，每个任务相当于 10–20 分钟的录制数据。
+- **一个任务，任意房间，该类别的任意物体。** 约 32 个环境，每个环境 50 条示范。四名采集者用手持夹爪在一个下午内完成（ICLR 2025）。
+- **一个开放的多任务策略。** 大约 100,000 至 1,000,000 条轨迹：OpenVLA 使用了 970,000 条。
+- **工业级预训练。** 数万小时或更多；公司自报的数字见[机器人数据瓶颈](01_robot_data_bottleneck.md)。
+
+### 可行的决策顺序
+
+1. 写下部署分布：房间、物体、指令、相机安装方式和成功标准。
+2. 先选定评测方式，并保证试验次数足以看出你期望的改进。相关计算见[评估与基准](08_evaluation_and_benchmarks.md)。
+3. 在目标机器人上采集一小批数据并训练基线。它的失败会告诉你下一步该购买金字塔的哪一层。
+4. 在新房间或新物体上失败，需要来自手持设备或人类视频的多样数据。在接触附近失败，需要目标机器人上的示范和干预。在罕见状态上失败，则需要仿真。
+5. 合并任何数据之前，先统一动作约定、归一化和时间对齐。如果合并使策略变差，先检查这几项。
+6. 调整混合权重，然后重新训练，并从第 3 步开始重复。
+
+### 各主题的位置
+
+- 采集硬件、质量控制与干预：[遥操作与示范](02_teleoperation_and_demonstrations.md)。
+- 公开数据集、许可证与格式问题：[跨具身数据集](03_cross_embodiment_datasets.md)。
+- 物理引擎及其选择：[仿真平台](04_simulation_platforms.md)；迁移方法见[仿真到现实与域随机化](05_sim2real_and_domain_randomization.md)。
+- 隐动作、重定向视频与数据增强：[合成数据与视频数据](06_synthetic_data_and_video_data.md)。
+- 视觉编码器：[自监督机器人感知](07_self_supervised_robot_perception.md)。
+
+### 哪些存在争议
+
+各团队对哪一层应当增长意见不一。拥有机队的公司主张真实机器人小时数，另一些主张第一人称人类视频，还有一些主张生成视频或仿真。目前没有公开研究在同一机器人和同一任务上以相同成本比较它们。在这样的研究出现之前，应把“某一种来源就足够”的声称理解为关于该团队自身任务的陈述。
 
 ## 核心技术思想
 
@@ -90,7 +151,7 @@
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -104,6 +165,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -138,9 +200,14 @@
 
 ## 延伸阅读
 
+- [GR00T N1: An Open Foundation Model for Generalist Humanoid Robots, arXiv 2025](https://arxiv.org/abs/2503.14734)
+- [Sim-and-Real Co-Training: A Simple Recipe for Vision-Based Robotic Manipulation, RSS 2025](https://arxiv.org/abs/2503.24361)
+- [Re-Mix: Optimizing Data Mixtures for Large Scale Imitation Learning, CoRL 2024](https://arxiv.org/abs/2408.14037)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, ICLR 2025](https://arxiv.org/abs/2410.18647)
+- [π0.5: a Vision-Language-Action Model with Open-World Generalization, arXiv 2025](https://arxiv.org/abs/2504.16054)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 机器人数据瓶颈
 
-> **英文原文：** [Robot Data Bottleneck](../../robotics-cv-knowledge-base/07_data_simulation_and_training/01_robot_data_bottleneck.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估机器人数据瓶颈，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Robot Data Bottleneck](../../robotics-cv-knowledge-base/07_data_simulation_and_training/01_robot_data_bottleneck.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“机器人数据瓶颈”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [概述](00_overview.md)、[遥操作与示范](02_teleoperation_and_demonstrations.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -89,27 +89,36 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-**规模。** 公司自报的真实机器人数据规模在 2024 年至 2026 年间增长了一个数量级：
+**规模。** 公司自报的真实世界操作数据如今从数万小时到数十万小时不等。这些数字把机器人工时与从人身上采集的工时混在一起，因此不能直接比较：
 
-- Physical Intelligence：π0.5 检查点背后有超过 10,000 小时的数据。
-- Ant Group 的 LingBot-VLA：约 20,000 小时。
-- Generalist AI：GEN-0 超过 270,000 小时，GEN-1 超过 500,000 小时，均通过分布式的人工操作设备采集。
+- Physical Intelligence：`openpi` 基础检查点背后有超过 10,000 小时的机器人数据。
+- Ant Group：LingBot-VLA（2026 年 1 月）使用约 20,000 小时的机器人数据。LingBot-VLA 2.0（2026 年 7 月）报告约 60,000 小时，其中 50,000 小时为机器人轨迹，10,000 小时为第一人称人类视频。
+- Generalist AI：GEN-0 超过 270,000 小时，GEN-1 超过 500,000 小时。Generalist 称其基础模型的预训练不使用机器人数据，而是使用由人佩戴低成本可穿戴设备录制的数据。
 
 **实验室遥操作之外的数据采集**
 
 - **UMI 式手持夹爪。** RDT2 使用了超过 10,000 小时的增强版 UMI 数据。
-- **第一人称人类视频**，被 Physical Intelligence、Figure 的 Project Go-Big、1X 和 Tesla 采用。
+- **第一人称人类视频**，被 Physical Intelligence、Figure 的 Project Go-Big 和 1X 采用，据报道 Tesla 也在使用。
 - **面向消费者部署，并对未知任务进行远程“专家”遥操作。** 这是 1X NEO 公布的模式，自 2025 年 10 月起接受预订。
-- **兼作数据引擎的工厂试点。** Tesla 表示，其首批 Optimus 量产机型将交付内部的“Optimus Academy”用于数据采集，而非交付客户（2026 年第二季度更新）。
+- **兼作数据引擎的工厂试点。** Tesla 在 2026 年第二季度更新中表示，首批制造的 Optimus 将用于其“Optimus Academy”，以采集训练数据并作进一步开发。
 
 瓶颈已从原始时长转向带标签的结果、失败与恢复的覆盖度，以及不同采集方之间可比的元数据。
+
+**更新：2026 年 10 月至 12 月**
+
+- **大规模开放的人类视频。** NVIDIA 以 CC-BY-4.0 许可发布了 [100,000 小时第一人称视频](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K)，它们是 GR00T 2 预训练所用 402,730 小时数据的一部分。
+- **众包采集。** Figure 的 [Index](https://www.figure.ai/news/introducing-index) 应用（2026 年 8 月）报告下载量为 264,000 次，视频为 1600 万段。
+- **来自工作中机器人的数据。** Figure 的 [400 台机器人组成的机队](https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale)每五分钟上传一次经验，用于强化学习。
+- **同等结果所需算力更少。** Generalist 称 [GEN-1.6](https://generalistai.com/blog/gen-1.6) 只用 1.4% 的算力就超过了其前代。证据主要是验证误差。
+
+**来源：** [openpi](https://raw.githubusercontent.com/Physical-Intelligence/openpi/main/README.md) · [LingBot-VLA](https://arxiv.org/abs/2601.18692) · [LingBot-VLA 2.0](https://arxiv.org/abs/2607.06403) · [RDT2](https://arxiv.org/abs/2602.03310) · [Project Go-Big (Figure)](https://www.figure.ai/news/project-go-big) · [NEO launch (1X)](https://www.1x.tech/discover/neo-home-robot)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -123,6 +132,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -158,8 +168,8 @@
 ## 延伸阅读
 
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

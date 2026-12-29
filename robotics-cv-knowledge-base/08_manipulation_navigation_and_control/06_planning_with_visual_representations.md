@@ -1,8 +1,8 @@
 # Planning with Visual Representations
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Planning with Visual Representations must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Planning with Visual Representations must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Task and Motion Interface](05_task_and_motion_interface.md), [Closed Loop Robot Vision](07_closed_loop_robot_vision.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,70 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For planning with visual representations, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### One recipe, many state spaces
+
+Visual planning encodes the current image, predicts the results of candidate actions with a learned model, scores them against a goal, executes the first few actions and repeats:
+
+```math
+\min_{a_{0:H-1}} \; \sum_{t=1}^{H} c(\hat z_t, z_g) \quad \text{s.t.} \quad \hat z_0 = e(o_0), \;\; \hat z_{t+1} = f_\theta(\hat z_t, a_t)
+```
+
+Most systems solve this by sampling. The cross-entropy method (CEM) draws $`N`$ action sequences, keeps the best, refits a Gaussian and repeats $`I`$ times. MPPI uses a weighted average in place of the hard selection. One decision costs about $`N \cdot I \cdot H`$ model steps, which is why the size of the model decides the control rate.
+
+### Choosing the state
+
+| State | Works well for | Weak point | Example |
+|---|---|---|---|
+| Pixels | Any object, no labels | Slow, blurry, wrong contacts | [Visual Foresight](https://arxiv.org/abs/1812.00568) |
+| Learned latent | Fast control, contact | Needs a reward; fails outside its data | [TD-MPC2](https://arxiv.org/abs/2310.16828) |
+| Frozen visual features | New goals from offline data | Feature distance is a crude cost | [DINO-WM](https://arxiv.org/abs/2411.04983), [V-JEPA 2-AC](https://arxiv.org/abs/2506.09985) |
+| Keypoints | Precise geometric goals, new instances of a category | Occlusion, soft objects | [kPAM](https://arxiv.org/abs/1903.06684), [ReKep](https://arxiv.org/abs/2409.01652) |
+| Particles | Dough, grains, piles | Needs good 3D input; hidden parts | [RoboCraft](https://arxiv.org/abs/2205.02909), [RoboCook](https://arxiv.org/abs/2306.14447) |
+| Value maps | Goals stated in language | No dynamics, coarse resolution | [VoxPoser](https://arxiv.org/abs/2307.05973) |
+
+Structured states need less data because the physics is simpler to express. RoboCraft learned to shape dough from 10 minutes of robot interaction. Visual Foresight collected 35,000 trajectories autonomously to learn pushing and grasping in pixel space.
+
+### Cost design decides more than expected
+
+The clearest evidence comes from Visual Foresight. With one prediction model and planner, only the cost was changed. Success on short pushes was 83% for every variant. On long pushes it was 20% when the target pixel was tracked by the model's own predictions, 45% with a standard tracker, and 66% when a learned registration step located the object again after each replanning.
+
+- **Pixel or feature distance to a goal image.** Needs no labels. It also rewards matching the arm pose, the light and the background. It is often flat far from the goal.
+- **Learned reward or value.** TD-MPC2 plans only 3 steps ahead and adds a learned value for everything after. This needs reward labels and training per task family.
+- **Geometric cost.** A distance between keypoints or to a surface is easy to inspect and has useful gradients. It depends on tracking.
+- **Regularizers.** Penalties on large or unfamiliar actions keep the optimizer inside the data. Without them it finds errors in the model and exploits them.
+
+Goal images are convenient in the lab and awkward in use, since someone must produce a picture of the finished state. Options are a human-arranged photo, a generated subgoal image as in [SuSIE](https://arxiv.org/abs/2310.10639), or a goal in language. A single goal image is often not enough for multi-stage tasks. For pick-and-place, V-JEPA 2-AC was given images of the grasped and the transported object as sub-goals, because its one-step planner is greedy and does not look ahead to the final placement.
+
+### Compute at run time
+
+| System | Search per decision | Reported time | Result |
+|---|---|---|---|
+| TD-MPC2, 2023 | 512 samples, 6 iterations, horizon 3 | Small latent model | One setting for 104 simulated tasks |
+| DINO-WM, 2024 | 100 samples, 10 iterations | 53 s per plan on an A6000 | 90% on Push-T and 98% on a point maze in simulation |
+| V-JEPA 2-AC, 2025 | 800 samples, 10 iterations, horizon 1 | 16 s per action on an RTX 4090 | Real pick-and-place: 80% cup, 50% box |
+| Cosmos video model, tested by the V-JEPA 2 authors | 80 samples, 10 iterations, horizon 1 | 4 min per action | 80% reaching, 0% pick-and-place |
+| [Navigation World Models](https://arxiv.org/abs/2412.03572), 2024 | Simulate one candidate path | 30 s, cut to 0.4 s by distillation and time skipping | Ranks 32 candidate paths of 4 s |
+
+V-JEPA 2-AC used less than 62 hours of unlabeled robot video, and its success rates come from 10 trials per skill. The table explains why large world models usually serve offline today, as evaluators or data generators, while small latent models run in the loop.
+
+Common ways to save time:
+
+- start the search from the previous solution shifted by one step;
+- sample around a learned policy;
+- predict features without decoding images;
+- distill the planner into a policy.
+
+### Horizon and replanning
+
+Prediction error grows with $`H`$, and a short horizon misses delayed effects. Replanning hides model error when the scene is forgiving. DINO-WM improved from 74% to 96% on its wall task when it replanned during execution. The usual compromise is a horizon of a few steps to a few seconds, a terminal value or subgoal beyond it, and replanning as often as compute allows.
+
+### Settled and contested
+
+It is settled that predicting pixels is unnecessary for control when a compact state exists, and that closed-loop replanning beats executing one long plan. It is contested whether planning beats a policy trained on the same data. Planning offers new goals and constraints at test time without retraining. Policies answer in milliseconds and need no cost function.
+
+**Default choice:** keypoints with an optimizer for rigid objects, particles for deformable material, a latent model such as TD-MPC2 when a reward exists, and a feature-space model when only offline data and goal images are available. See [World Models for Robotics](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md).
 
 ## Core Technical Ideas
 
@@ -193,9 +256,16 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Visual Foresight: Model-Based Deep Reinforcement Learning for Vision-Based Robotic Control, 2018](https://arxiv.org/abs/1812.00568)
+- [TD-MPC2: Scalable, Robust World Models for Continuous Control, ICLR 2024](https://arxiv.org/abs/2310.16828)
+- [DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning, 2024](https://arxiv.org/abs/2411.04983)
+- [V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning, 2025](https://arxiv.org/abs/2506.09985)
+- [Keypoints into the Future: Self-Supervised Correspondence in Model-Based Reinforcement Learning, 2020](https://arxiv.org/abs/2009.05085)
+- [RoboCraft: Learning to See, Simulate, and Shape Elasto-Plastic Objects with Graph Networks, RSS 2022](https://arxiv.org/abs/2205.02909)
+- [Navigation World Models, CVPR 2025](https://arxiv.org/abs/2412.03572)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

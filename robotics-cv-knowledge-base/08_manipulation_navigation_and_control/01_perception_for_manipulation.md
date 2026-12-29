@@ -1,8 +1,8 @@
 # Perception for Manipulation
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Perception for Manipulation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Perception for Manipulation must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Overview](00_overview.md), [Perception for Mobile Navigation](02_perception_for_mobile_navigation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,68 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For perception for manipulation, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Phases and what each must know
+
+One pick-and-place passes through phases with very different perception needs. The accuracy column gives working estimates for hand-sized objects and a parallel-jaw gripper. The real tolerance follows from the task, for example half of the gap between gripper opening and object width.
+
+| Phase | Question for perception | Working accuracy | Typical source |
+|---|---|---|---|
+| Search | Which object, and is it hidden? | 2 to 5 cm | Scene camera, open-vocabulary detector |
+| Approach | Where are the obstacles? | 1 to 2 cm | Scene depth, point cloud |
+| Pre-contact | Where is the grasp in the gripper frame? | 2 to 5 mm, a few degrees | Wrist camera, refined object pose |
+| Contact | Did the fingers touch, and is the object slipping? | Force threshold within tens of ms | Gripper current, force/torque, tactile |
+| Transport | How does the object sit in the hand? | 5 to 10 mm | In-hand view, joint encoders |
+| Place or insert | Where is the held part relative to its target? | 5 mm on a shelf, the clearance for insertion | Wrist camera, then force |
+| Verify | Did the intended change happen? | Yes or no, with few false positives | Any unobstructed view |
+
+[kPAM](https://arxiv.org/abs/1903.06684) shows how sharply tolerance decides success. The same keypoint pipeline hung regular mugs on a rack in 100% of trials and small-handled mugs in 50%, where the total error allowed was about 1 to 1.5 cm. The authors blame object motion while the fingers close, an error that arises after the last image.
+
+### Error budget
+
+Independent errors add in quadrature:
+
+```math
+\sigma_{\text{total}}^2 = \sigma_{\text{calib}}^2 + \sigma_{\text{pose}}^2 + \sigma_{\text{grasp}}^2 + \sigma_{\text{robot}}^2
+```
+
+With 2 mm from calibration, 2 mm from pose, 3 mm from grasp slip and 1 mm from the arm, the total is 4.2 mm. That is enough for a bowl on a table and about eight times too large for a peg with 0.5 mm of clearance. Improving only the pose estimator to zero error still leaves 3.7 mm. Tight fits need compliance, a search motion or tactile feedback as well.
+
+Depth noise from stereo grows with the square of distance:
+
+```math
+\sigma_Z \approx \frac{Z^2}{f\,b}\,\sigma_d
+```
+
+For a RealSense D435 (50 mm baseline, focal length about 674 pixels at 1280 pixels width) and a disparity error of 0.1 pixel, this gives 0.7 mm at 0.5 m, 3 mm at 1 m and 12 mm at 2 m. The [vendor's tuning guide](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/) expects below 0.1 pixel only on well-textured targets. On glass the reading is often wrong altogether: [ClearGrasp](https://arxiv.org/abs/1910.02550) raised parallel-jaw success on transparent objects from 12% to 72% by reconstructing their depth.
+
+### Wrist camera or fixed camera
+
+- **Fixed camera.** It sees the whole scene and does not move, but the arm blocks the view near contact. An extrinsic rotation error of 1 degree at 1 m shifts the target by 17 mm.
+- **Wrist camera.** The same 1 degree at 0.2 m costs 3.5 mm, and the error shrinks as the hand approaches. It sees little of the scene, may blur, can be blocked by a held object, and loses depth when too close. The D435 needs about 20 cm; the [D405](https://www.realsenseai.com/products/d405/) is specified for 7 to 50 cm.
+
+[Hsu et al.](https://arxiv.org/abs/2203.12677) (ICLR 2022) compared the two views for learned grasping. The wrist view cut out-of-distribution failures by 92 to 100% in simulation and 45% on a real robot, provided the task was visible from the hand. When it was not, a third-person view was necessary but hurt generalization. Common practice follows from this: [DROID](https://arxiv.org/abs/2403.12945) uses two external stereo cameras and one on the wrist, and ALOHA uses a front, a top and two wrist cameras.
+
+### Detecting success
+
+- **Gripper state.** After closing, a width above the empty-hand value means something is held. This is nearly free and misses wrong objects and bad poses.
+- **Force signature.** A snap, a hard stop or the added weight confirms insertion or lifting.
+- **Geometric test.** The estimated object pose lies in the goal region.
+- **Learned detector.** [Du et al.](https://arxiv.org/abs/2303.07280) (2023) fine-tuned a 3B vision-language model on gear tasks. It reached 94 to 96% balanced accuracy on insertion and 82 to 87% on removal. With a new camera viewpoint it lost 4 to 8 points, while task-specific detectors lost 11 to 48.
+
+False positives cost more than false negatives, because the robot continues from a state that does not exist. Check after motion has stopped, and combine two independent signals.
+
+### Classic failures and sensible defaults
+
+Typical failures are objects shifted by the closing fingers, depth bleeding at object edges, a wrist image in which the held object hides the target, and extrinsics that drift after a collision.
+
+- Use one or two scene cameras plus one wrist camera per arm, and check the extrinsics every day with a fixed marker.
+- Estimate the target again at the pre-grasp pose, about 10 cm away.
+- Hand control to force or impedance for the last few millimetres.
+- Verify after every grasp and every placement.
+
+Whether explicit poses are needed is contested. Imitation policies often skip them and learn the relative motion from wrist images. Poses remain the practical choice when a CAD model exists, the tolerance is specified, or results must be audited. See [Pose Estimation and 6D Pose](../03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose.md) and [Grasp Perception](../03_core_robotics_cv_problems/04_grasp_perception.md).
 
 ## Core Technical Ideas
 
@@ -193,9 +254,16 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Vision-Based Manipulators Need to Also See from Their Hands, ICLR 2022](https://arxiv.org/abs/2203.12677)
+- [kPAM: KeyPoint Affordances for Category-Level Robotic Manipulation, 2019](https://arxiv.org/abs/1903.06684)
+- [Vision-Language Models as Success Detectors, 2023](https://arxiv.org/abs/2303.07280)
+- [ClearGrasp: 3D Shape Estimation of Transparent Objects for Manipulation, 2019](https://arxiv.org/abs/1910.02550)
+- [FoundationPose: Unified 6D Pose Estimation and Tracking of Novel Objects, 2023](https://arxiv.org/abs/2312.08344)
+- [AnyGrasp: Robust and Efficient Grasp Perception in Spatial and Temporal Domains, T-RO](https://arxiv.org/abs/2212.08333)
+- [Tuning RealSense depth cameras for best performance (vendor guide)](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

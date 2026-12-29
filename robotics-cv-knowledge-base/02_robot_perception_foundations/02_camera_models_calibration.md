@@ -1,8 +1,8 @@
 # Camera Models Calibration
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Camera Models Calibration must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** Reliable robot behavior depends on calibrated geometry, temporal estimation, uncertainty, fusion, and timing; semantic accuracy alone cannot guarantee a physically valid action. Camera Models Calibration must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Geometry and Coordinate Frames](01_geometry_and_coordinate_frames.md), [Depth Stereo RGB-D](03_depth_stereo_rgbd.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,84 @@ A robot estimates latent state from partial, noisy, asynchronous observations. C
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For camera models calibration, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Projection model
+
+A point $`(X,Y,Z)`$ in the camera frame is normalised, distorted and scaled:
+
+```math
+x=\frac{X}{Z},\quad y=\frac{Y}{Z},\qquad u=f_x x_d+c_x,\quad v=f_y y_d+c_y.
+```
+
+The radial-tangential (Brown-Conrady) model used by OpenCV and ROS for normal lenses is, with $`r^2=x^2+y^2`$,
+
+```math
+\begin{aligned}
+x_d&=x(1+k_1r^2+k_2r^4+k_3r^6)+2p_1xy+p_2(r^2+2x^2),\\
+y_d&=y(1+k_1r^2+k_2r^4+k_3r^6)+p_1(r^2+2y^2)+2p_2xy.
+\end{aligned}
+```
+
+Wide lenses need another model, because $`X/Z`$ diverges at 90 degrees from the optical axis. The Kannala-Brandt fisheye model, which OpenCV implements in its fisheye module, works on the incidence angle $`\theta`$:
+
+```math
+\theta_d=\theta\left(1+k_1\theta^2+k_2\theta^4+k_3\theta^6+k_4\theta^8\right).
+```
+
+As a rule of thumb, use radial-tangential up to roughly 100 degrees field of view and a fisheye model above that. The [Double Sphere paper](https://arxiv.org/abs/1807.08957) compares fisheye models and offers one with a closed-form inverse. Never pass fisheye coefficients to a radial-tangential undistortion function; the code runs and the result is wrong near the borders.
+
+### Intrinsic calibration practice
+
+[Zhang's method](https://www.microsoft.com/en-us/research/publication/a-flexible-new-technique-for-camera-calibration/) (2000) uses several views of a plane: a closed-form start, then nonlinear least squares. Quality depends on the data:
+
+- Use a flat, stiff board. Paper on foam bends, and the solver absorbs the bend into the lens parameters.
+- Fill the frame, including the corners. Distortion is unconstrained where no corners were observed.
+- Tilt the board. Frontal views cannot separate focal length from distance.
+- Lock focus, zoom and image stabilisation. Calibrate at the resolution and focus used in operation.
+- Collect 20 to 50 sharp views. The OpenCV tutorial suggests at least 10; the [mrcal guide](https://mrcal.secretsauce.net/how-to-calibrate.html) explains why tilted close-ups are the most informative.
+
+### What reprojection error tells you
+
+A low root-mean-square reprojection error says the model fits the corners it was given. It does not say the parameters are right. The number falls when difficult images are removed or when more distortion terms are added. The [mrcal documentation](https://mrcal.secretsauce.net/uncertainty.html) makes this point and proposes propagating corner noise into projection uncertainty. A useful routine has three steps:
+
+1. Evaluate on held-out images.
+2. Plot residual vectors over the image and look for systematic patterns, which indicate a wrong model.
+3. Calibrate twice on separate data and compare where the two results project the same rays.
+
+Model choice is still debated. [Schöps et al. (CVPR 2020)](https://arxiv.org/abs/1912.02908) fitted generic models with thousands of parameters and found that common parametric models leave biases of up to about 0.2 px. For a RealSense D435 at about 2 m this produced depth errors of around half a centimetre, above 1 cm in places. Most robots still use parametric models because every library supports them.
+
+### Hand-eye calibration
+
+An **eye-in-hand** camera moves with the gripper, and the unknown is $`X=T_{gc}`$. An **eye-to-hand** camera is fixed in the cell and sees a target on the gripper, and the unknown is $`X=T_{bc}`$. In the first case the target is fixed in the base frame, so for two robot poses i and j
+
+```math
+T_{bg,i}\,X\,T_{ct,i}=T_{bg,j}\,X\,T_{ct,j}
+\;\Rightarrow\;
+\underbrace{T_{bg,j}^{-1}T_{bg,i}}_{A}X=X\underbrace{T_{ct,j}T_{ct,i}^{-1}}_{B}.
+```
+
+The eye-to-hand case has the same form after inverting the robot poses. At least two motions with non-parallel rotation axes are required. In practice, 15 to 30 poses with rotations of 30 degrees or more about different axes work well, while pure translations give no information about rotation. OpenCV ships five solvers, including Tsai-Lenz, Park-Martin and Daniilidis. Use one as a starting point, then refine all poses jointly on pixel error. The variant $`AX=ZB`$ also solves for the target or base pose, as in [Tabb and Ahmad](https://arxiv.org/abs/1907.12425).
+
+Markerless methods use the robot itself as the target. [DREAM](https://arxiv.org/abs/1911.09231) detects arm keypoints and solves a perspective-n-point problem. [EasyHeC](https://arxiv.org/abs/2305.01191) aligns a rendered arm to the image; in its simulated tests, error fell from 0.32 degrees and 0.5 cm with one view to 0.08 degrees and 0.2 cm with five.
+
+Validate in millimetres: compute the target position in the base frame from held-out poses and report the spread, or touch a marked point with the tool.
+
+### Camera-IMU, time offset and rolling shutter
+
+[Kalibr](https://github.com/ethz-asl/kalibr/wiki/camera-imu-calibration) estimates camera-IMU extrinsics and the time shift from one recording. Its guide reports good results with 20 Hz images and 200 Hz IMU data, short exposures and motion that excites all rotation and translation axes.
+
+Time offset is an extrinsic parameter in disguise. At 60 degrees per second, a 5 ms offset is 0.3 degrees, or 3.1 px at a 600 px focal length. [Qin and Shen (IROS 2018)](https://arxiv.org/abs/1808.00692) estimate the offset online. On one EuRoC sequence they found that an uncorrected VINS-Mono tolerated only about 6 ms.
+
+Rolling-shutter cameras expose rows one after another. With a 20 ms readout at the same rate, the top and bottom rows differ by 1.2 degrees, or 12.6 px. Either model it with a row time $`t(v)=t_0+v\,t_{\mathrm{row}}`$, or buy global shutter for fast wrist and drone cameras.
+
+### Monitoring drift
+
+Calibration changes with temperature, collisions and remounting. Cheap checks catch it:
+
+- View a fiducial fixed to the base at the start of each shift and alarm when its pose moves by more than a set threshold. About 2 mm is a reasonable starting point; derive the real value from the task tolerance.
+- Track the vertical disparity of stereo matches after rectification; its median should stay near zero.
+- Fit a plane to a textured flat wall. [RealSense guidance](https://dev.realsenseai.com/docs/tuning-depth-cameras-for-best-performance/) suggests recalibrating when the plane-fit error exceeds about 0.2 px.
 
 ## Core Technical Ideas
 
@@ -169,6 +246,8 @@ On the policy side, ICRA 2026's Best Paper on Robot Learning, "Do You Know Where
 
 Calibration quality has become a variable to report and perturb, not a setup step to omit.
 
+**Sources:** [VGGT](https://arxiv.org/abs/2503.11651) · [MapAnything](https://arxiv.org/abs/2509.13414) · [Depth Anything 3](https://arxiv.org/abs/2511.10647) · [Do You Know Where Your Camera Is?](https://arxiv.org/abs/2510.02268) · [Know Your Camera project page (ICRA 2026 award)](https://ripl.github.io/know_your_camera/)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -222,9 +301,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [A Flexible New Technique for Camera Calibration, IEEE TPAMI 2000](https://www.microsoft.com/en-us/research/publication/a-flexible-new-technique-for-camera-calibration/)
+- [Why Having 10,000 Parameters in Your Camera Model is Better Than Twelve, CVPR 2020](https://arxiv.org/abs/1912.02908)
+- [The Double Sphere Camera Model, 2018](https://arxiv.org/abs/1807.08957)
+- [mrcal: how to run a calibration](https://mrcal.secretsauce.net/how-to-calibrate.html)
+- [Kalibr: camera-IMU calibration guide](https://github.com/ethz-asl/kalibr/wiki/camera-imu-calibration)
+- [OpenCV calib3d reference (camera models and hand-eye solvers)](https://github.com/opencv/opencv/blob/4.x/modules/calib3d/include/opencv2/calib3d.hpp)
+- [EasyHeC: markerless hand-eye calibration, IEEE RA-L 2023](https://arxiv.org/abs/2305.01191)
+- [Online Temporal Calibration for Monocular Visual-Inertial Systems, IROS 2018](https://arxiv.org/abs/1808.00692)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Neural Scene Representations
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Neural Scene Representations must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Robots act in metric 3D worlds that persist and change over time; 2D recognition must therefore be lifted into spatial, temporal, and uncertainty-aware representations. Neural Scene Representations must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [SfM SLAM and Visual Odometry](02_sfm_slam_and_visual_odometry.md), [3D Gaussian Splatting for Robotics](04_3d_gaussian_splatting_for_robotics.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,64 @@ Spatial representations encode different invariants. Point clouds preserve measu
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For neural scene representations, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Radiance fields
+
+A neural radiance field (NeRF) is a function from position $`x`$ and view direction $`d`$ to density $`\sigma`$ and color $`c`$. The color of a camera ray $`r(t)=o+td`$ is
+
+```math
+C(r)=\int_{t_n}^{t_f} T(t)\,\sigma(r(t))\,c(r(t),d)\,dt,\qquad T(t)=\exp\!\left(-\int_{t_n}^{t}\sigma(r(s))\,ds\right)
+```
+
+and is evaluated with samples spaced $`\delta_i`$ apart:
+
+```math
+\hat C(r)=\sum_i T_i\left(1-e^{-\sigma_i\delta_i}\right)c_i,\qquad T_i=\exp\!\left(-\sum_{j=1}^{i-1}\sigma_j\delta_j\right)
+```
+
+Posed images are the only supervision. The original model used 64 coarse and 128 additional fine samples per ray, occupied 5 MB and trained for one to two days on a V100. Instant-NGP replaced most of the network with a multiresolution hash grid of features and cut training to seconds or minutes.
+
+Density has no natural surface. A mesh extracted at an arbitrary density threshold is noisy, which leads to the second family.
+
+### Signed distance fields
+
+Here the network outputs signed distance $`f(x)`$, regularized toward $`\lVert\nabla f\rVert=1`$ (the eikonal condition). NeuS and VolSDF convert $`f`$ to density for image supervision, so the zero level set is the surface. On the DTU object benchmark NeuS reaches 0.84 mm mean Chamfer distance against 1.49 mm for NeRF, each with more than 12 hours of training.
+
+With a depth camera, distance can be supervised directly. iSDF (RSS 2022) trains online from posed depth at 33 ms per step, stores about 1 MB of weights plus some 20 keyframes for a room, and stayed under 6 cm SDF error at the end of its test sequences. It supplies distances and gradients far from surfaces, where a truncated map has none. HIO-SDF, tested on other scenes, measured iSDF at 10.3 cm global error and its own grid-plus-network hybrid at 5.6 cm.
+
+### Neural fields as a SLAM map
+
+| System | Map | Tracking / mapping time | Mean ATE on three TUM RGB-D sequences |
+|---|---|---|---|
+| iMAP (ICCV 2021) | One MLP, 1 MB | 101 / 448 ms | 4.2 cm |
+| NICE-SLAM (CVPR 2022) | Feature grids with pretrained decoders, 12 MB on Replica | 47 / 130 ms | 2.5 cm |
+| ORB-SLAM2 (reference) | Sparse landmarks | Camera rate on a CPU | 1.0 cm |
+
+A single network forgets old regions while it learns new ones, so iMAP replays selected keyframes. NICE-SLAM localizes updates by storing features in grids. Both fill small unobserved holes plausibly, which helps rendering and is dangerous for planning. Neither beat a sparse feature system on pose accuracy.
+
+### Feature fields
+
+A field can also output a feature vector trained to match a 2D foundation model in every view. LERF distills multi-scale CLIP features, so a text prompt produces a 3D relevancy map; the paper reports up to 45 minutes from phone capture to result and about 20 GB of GPU memory. F3RM adapts the idea to grasping. It scans a table with 50 images in 100 s, fits the field in about 90 s, and optimizes a 6-DoF gripper pose from two demonstrations. It succeeded on 31 of 50 language queries. Of the 19 failures, 13 came from CLIP treating phrases as bags of words ("mug on a can of spam" attracted it to the can).
+
+The lasting lesson is that fusing 2D features across views in 3D cleans them up. The same recipe now runs on Gaussians and on object maps at lower cost.
+
+### Why robotics mostly moved on
+
+- **Rendering cost.** Each ray needs many network queries, whereas splats are rasterized. On the Mip-NeRF 360 scenes, Mip-NeRF 360 scores 27.69 dB at 0.06 frames/s after 48 h of training; 3D Gaussian Splatting scores 27.21 dB at 134 frames/s after 42 min.
+- **Editing.** Moving a cup means retraining shared weights. Explicit primitives can be moved directly.
+- **No unknown state.** The network returns a value everywhere, including places no camera saw.
+- **Per-scene optimization.** Feed-forward models such as VGGT now return geometry for a handful of images in under a second.
+
+### Where implicit fields still win
+
+- **Smooth distance with gradients** for trajectory optimization, especially for the robot's own links: a learned link SDF is compact and differentiable, and configuration-space distance fields extend this to joint space.
+- **Unknown objects from partial views.** BundleSDF tracks a novel object and builds its neural SDF at the same time. FoundationPose builds a neural object field when no CAD model exists.
+- **Large LiDAR maps.** SHINE-Mapping stores features in a sparse octree. PIN-SLAM attaches them to neural points that move with the pose graph, so the map deforms correctly after a loop closure.
+- **Transparent objects.** Dex-NeRF rendered depth from NeRF density and reached 90% and 100% grasp success in physical experiments on objects where the baselines failed.
+- **Shape priors.** DeepSDF-style latent codes complete a category instance from a few points.
+
+**Default choice:** use a fused TSDF or ESDF for navigation and arm collision checking, splats for appearance, and a neural SDF when you need object-level shape completion, a compact map for a low-bandwidth link, or gradients that a voxel grid cannot supply smoothly.
 
 ## Core Technical Ideas
 
@@ -155,6 +212,7 @@ is not an analysis.
 | ConceptFusion | 2023 | open-set mapping | Fused language-aligned features into 3D maps |
 | VGGT | 2025 | feed-forward 3D | Infers cameras, depth, and point maps from many views in one pass |
 | D4RT | 2025 | feed-forward 4D | Queries dynamic geometry and motion for any point at any time |
+| LERF | 2023 | language field | Open-vocabulary queries in neural 3D scenes |
 | iSDF | 2022 | neural field | Real-time signed-distance learning for robotics |
 | NICE-SLAM | 2022 | neural SLAM | Hierarchical implicit indoor mapping |
 
@@ -166,7 +224,7 @@ These systems should not be read as a linear leaderboard. They make different as
 |----------------------|------|--------|----------------|
 | ScanNet | indoor 3D understanding | mIoU, AP | Real reconstructed indoor scenes |
 | Replica | photorealistic indoor simulation | rendering and navigation metrics | Supports controlled embodied evaluation |
-| Dynamic Replica | dynamic 3D scenes | depth and motion error | Targets time-varying geometry |
+| Dynamic Replica | stereo depth in dynamic scenes | disparity error, TEPE | Targets temporally consistent geometry |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -199,9 +257,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [NeRF, ECCV 2020](https://arxiv.org/abs/2003.08934)
+- [NeuS: Learning Neural Implicit Surfaces by Volume Rendering, NeurIPS 2021](https://arxiv.org/abs/2106.10689)
+- [iMAP: Implicit Mapping and Positioning in Real-Time, ICCV 2021](https://arxiv.org/abs/2103.12352)
+- [NICE-SLAM, CVPR 2022](https://arxiv.org/abs/2112.12130)
+- [iSDF: Real-Time Neural Signed Distance Fields for Robot Perception, RSS 2022](https://arxiv.org/abs/2204.02296)
+- [LERF: Language Embedded Radiance Fields, ICCV 2023](https://arxiv.org/abs/2303.09553)
+- [F3RM: Distilled Feature Fields Enable Few-Shot Language-Guided Manipulation, CoRL 2023](https://arxiv.org/abs/2308.07931)
+- [PIN-SLAM, IEEE T-RO 2024](https://arxiv.org/abs/2401.09101)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

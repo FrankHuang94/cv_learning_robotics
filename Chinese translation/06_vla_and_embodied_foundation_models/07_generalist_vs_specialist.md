@@ -1,9 +1,9 @@
 # 通才模型与专才模型
 
-> **英文原文：** [Generalist vs Specialist](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/07_generalist_vs_specialist.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估通才模型与专才模型，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Generalist vs Specialist](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/07_generalist_vs_specialist.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“通才模型与专才模型”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [泛化的层级](08_levels_of_generalization.md)、[扩散策略与动作生成](06_diffusion_policy_and_action_generation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -114,8 +114,8 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 
 **支持通用模型的一方**
 
-- TRI 对大型行为模型的严谨研究（2025 年 7 月）发现，经过微调的多任务策略优于单任务专用模型。它们对分布偏移也更鲁棒，并且所需的任务数据少得多。
-- Physical Intelligence 报告称，单个 π0.7 模型即可与其自家经 RL 微调的 π\*0.6 任务专用模型相当（2026 年 4 月，公司报告）。
+- TRI 对大型行为模型的严谨研究（2025 年 7 月）发现，经过微调的多任务策略总体上优于单任务专用模型，不过许多单项任务的比较并不具有统计显著性。它们对分布偏移也更鲁棒，并且所需的任务数据少得多。
+- Physical Intelligence 报告称，单个 π0.7 模型即可与其自家经 RL 微调的 π\*0.6 任务专用模型相当（2026 年 4 月，arXiv 2604.15483，作者自行评估）。
 
 **支持专用模型的一方**
 
@@ -124,6 +124,14 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - Gemini Robotics 2 报告的拾取成功率表明，广泛的通用性距离工业级可靠性仍有多远（公司数据）：从桌面拾取为 68.4%，从地面拾取为 45.7%，从货架拾取为 76.3%。
 
 务实的综合观点是“通用初始化，专用认证”：以共享预训练获得广度，再辅以针对每次部署的数据、RL 和验证来保证可靠性。
+
+**更新：2026 年 10 月至 12 月**
+
+- **出现了第三类竞争者：未经机器人训练的通用多模态模型。** 在包含 3,800 次实体试验的 [PhAIL](https://arxiv.org/abs/2612.16633) 中，零样本的 GPT-6.2 Astra 完成了 81.1% 的任务，世界动作模型与视频动作模型为 61%–68%，标准 VLA 为 37%–52%，人类遥操作员为 95.6%。
+- **按速度排序，名次则会反转。** 在 12 月 27 日的[实时榜单](https://phail.ai/)上，领先的语言模型每分钟完成 0.60 项任务，而最佳学习型策略为 2.92 项。
+- **多步任务尚无人解决。** 在 PhAIL 中，所有自主系统在多步任务上的完成率均不超过 37%。
+
+**来源：** [TRI large behavior model study](https://arxiv.org/abs/2507.05331) · [π0.7](https://arxiv.org/abs/2604.15483) · [π\*0.6 / RECAP](https://arxiv.org/abs/2511.14759) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Gemini Robotics 2 (DeepMind)](https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/)
 
 ## 关键系统/方法/论文
 
@@ -135,10 +143,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -150,6 +160,7 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -190,10 +201,12 @@ VLA 策略对以多模态历史与目标为条件的动作序列进行建模：
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

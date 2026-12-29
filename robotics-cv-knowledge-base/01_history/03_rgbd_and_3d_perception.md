@@ -1,8 +1,8 @@
 # RGB-D and 3D Perception
 
-> **Last Updated:** 2026-10-18
-> **Level:** Foundational
-> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning. RGB-D and 3D Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Foundational  
+> **Why It Matters for Robotics:** The history matters because today's foundation policies inherit unresolved assumptions from calibration, stereo, SLAM, recognition, and behavior cloning.  
 > **Related Sections:** [Learning Based Robot Vision](02_learning_based_robot_vision.md), [Deep Robot Perception](04_deep_robot_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,70 @@ Robot vision evolved through overlapping regimes rather than clean replacement: 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For RGB-D and 3D perception, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Before cheap depth
+
+Three-dimensional perception had good algorithms and expensive sensors. ICP (Besl and McKay, 1992) aligned two point sets by alternating nearest-neighbor matching with a rigid fit. Curless and Levoy (1996) averaged range scans into a volumetric signed distance function. Spin images (Johnson and Hebert, 1999) and FPFH (Rusu and colleagues, 2009) described local surface shape so that a model could be found without an initial guess. Robots fed these methods from laser scanners, often a planar lidar on a slow tilting mount.
+
+### What Kinect measured, and where it failed
+
+Kinect went on sale on November 4, 2010 as a game controller. It projects a fixed infrared speckle pattern, correlates the camera image with a stored reference image, and triangulates. With focal length $`f`$ in pixels, baseline $`b`$ and disparity $`d`$,
+
+```math
+Z=\frac{fb}{d},\qquad \sigma_Z\approx\frac{Z^{2}}{fb}\,\sigma_d .
+```
+
+Depth noise therefore grows with the square of range. Khoshelham and Elberink (2012) measured a random error from a few millimeters at 0.5 m to about 4 cm at 5 m, and a spacing between depth levels of about 7 cm at 5 m. A 640 by 480 depth image arrived at 30 Hz.
+
+The failures follow from the measurement principle.
+
+- **Sunlight** washes out the speckle, so in practice the sensor is for indoor use.
+- **Glossy, dark and transparent surfaces** reflect the pattern away, absorb it or pass it through. The result is a hole or, for glass, the depth of whatever stands behind.
+- **Shadows at depth edges.** The projector and camera see different sides of an object, which leaves a band of missing depth exactly where a gripper wants to place a finger.
+- **Thin objects** smaller than the correlation window disappear.
+
+The second-generation Kinect (November 2013) switched to time of flight. That removed the correlation window and introduced other errors, such as flying pixels at edges and multipath bias in corners.
+
+### KinectFusion
+
+KinectFusion (Newcombe and colleagues, ISMAR 2011) combined two older ideas on a GPU. It tracks each frame by ICP against the fused model instead of the previous frame, which removes most frame-to-frame drift, and it fuses depth into a truncated signed distance function. Each voxel $`p`$ keeps a value and a weight:
+
+```math
+F_k(p)=\frac{W_{k-1}(p)\,F_{k-1}(p)+w_k(p)\,f_k(p)}{W_{k-1}(p)+w_k(p)},\qquad W_k(p)=W_{k-1}(p)+w_k(p).
+```
+
+Here $`f_k(p)`$ is the signed distance from the voxel to the surface seen in frame $`k`$, cut off at a truncation band. Averaging many noisy frames yields a surface smoother than any single one. A $`512^3`$ update took about 2 ms. At 16 bits each for value and weight, that volume needs 512 MiB, and spread over a 3 m room each voxel is about 6 mm wide.
+
+The limits set the next five years of work.
+
+| Limit of KinectFusion | Response |
+|---|---|
+| Memory grows with the cube of room size | Voxel hashing (Niessner and colleagues, 2013) stores blocks near surfaces only |
+| Drift, with no loop closure | ElasticFusion (2015) deforms a surfel map; BundleFusion (2016) re-integrates frames after global pose optimization |
+| Static scenes only | DynamicFusion (2015) estimates a warp field for non-rigid motion |
+| Tracking is unconstrained when facing one flat wall | Add color, features or inertial measurements to the tracker |
+
+### Depth in manipulation
+
+The tabletop recipe of 2011 to 2015 was: fit the table plane with RANSAC, remove it, cluster the remaining points, match a model, refine with ICP, then plan a grasp. The Point Cloud Library (2011) packaged these steps. LINEMOD (2011) handled textureless objects, on which SIFT finds few keypoints, by matching templates of image gradients and surface normals.
+
+The first Amazon Picking Challenge (2015) shows how standard this became: 22 of 26 teams used 3D sensing, and 20 of those used structured light or time of flight. It also exposed the weaknesses. Packages with reflective covers defeated many depth sensors, and one team taped an umbrella to its robot to block the overhead light.
+
+PointNet (posted December 2016) then made point clouds a native network input. It applies one shared network to each point and combines the results with a maximum, so point order does not matter. 6-DOF GraspNet (2019) and Contact-GraspNet (2021) used such backbones to propose full 6-DoF grasps from a partial cloud, ending the reliance on object models.
+
+### What failed
+
+Depth alone did not solve semantics: a point cloud cluster has no name, and touching objects merge. Methods tuned to one sensor degraded on the next, because noise statistics differ between cameras. Mapping benchmarks reward global alignment, while a grasp needs an accurate local surface, so progress on one did not carry to the other.
+
+### What survives
+
+- **Signed distance fields as collision worlds.** nvblox builds them incrementally on the GPU for path planning, and planners such as cuRobo query distances and gradients.
+- **Render or match, then refine.** ICP remains the last step in many industrial cells. FoundationPose (2023) keeps the loop and learns the comparison.
+- **Learned repair of depth.** ClearGrasp (2019) estimates the geometry of transparent objects from color plus broken depth.
+- **Active stereo with learned matching.** FoundationStereo (CVPR 2025) trains on one million synthetic stereo pairs and replaces the correlation step.
+
+Contested today is whether policies need depth at all. Many large vision-language-action models take only color images, while voxel and point-based policies report better data efficiency on precise tasks. A fair test fixes the number of demonstrations and moves the camera, since viewpoint change is where explicit 3D should help. For sensor choice see [Depth Stereo RGB-D](../02_robot_perception_foundations/03_depth_stereo_rgbd.md).
 
 ## Core Technical Ideas
 
@@ -160,7 +223,7 @@ These systems should not be read as a linear leaderboard. They make different as
 
 | Benchmark or Dataset | Task | Metric | Why It Matters |
 |----------------------|------|--------|----------------|
-| KITTI | autonomous driving perception | ATE, AP | Standardized real mobile perception |
+| KITTI | autonomous driving perception | relative pose error, AP | Standardized real mobile perception |
 | NYU Depth V2 | indoor RGB-D | depth error, mIoU | Supported indoor geometry and semantics |
 | ImageNet | visual pretraining | top-1 | Supplied transferable visual features, though not embodied supervision |
 
@@ -195,9 +258,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Newcombe et al., KinectFusion: Real-Time Dense Surface Mapping and Tracking, ISMAR 2011](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ismar2011.pdf)
+- [Khoshelham and Elberink, Accuracy and Resolution of Kinect Depth Data for Indoor Mapping Applications, Sensors 2012](https://www.mdpi.com/1424-8220/12/2/1437)
+- [Whelan et al., ElasticFusion: Dense SLAM Without A Pose Graph, RSS 2015](https://www.roboticsproceedings.org/rss11/p01.html)
+- [Dai et al., BundleFusion: Real-time Globally Consistent 3D Reconstruction using On-the-fly Surface Re-integration, 2016](https://arxiv.org/abs/1604.01093)
+- [Qi et al., PointNet: Deep Learning on Point Sets for 3D Classification and Segmentation, CVPR 2017](https://arxiv.org/abs/1612.00593)
+- [Sajjan et al., ClearGrasp: 3D Shape Estimation of Transparent Objects for Manipulation, 2019](https://arxiv.org/abs/1910.02550)
+- [Millane et al., nvblox: GPU-Accelerated Incremental Signed Distance Field Mapping, ICRA 2024](https://arxiv.org/abs/2311.00626)
+- [Wen et al., FoundationStereo: Zero-Shot Stereo Matching, CVPR 2025](https://arxiv.org/abs/2501.09898)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Grasp Perception
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Grasp Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Grasp Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Affordance Detection](03_affordance_detection.md), [Scene Understanding for Manipulation](05_scene_understanding_for_manipulation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,69 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 Grasp perception progressed from planar rectangles and antipodal geometry to dense 6-DoF proposal networks. Quality depends on friction, collision, gripper width, approach path, and post-grasp task. In clutter, segmentation and pose errors interact with occlusion; foundation models can nominate objects or functional parts but still require geometric feasibility and closed-loop correction.
+
+## Topic Notes
+
+### When does a grasp hold?
+
+Each contact can push only within its friction cone. Collect the forces and torques that contact $`i`$ can apply as wrenches $`w_{i,1},\dots,w_{i,m}`$. The grasp has **force closure** when the origin lies strictly inside their convex hull, so that some combination of contact forces resists any small disturbance. The **epsilon metric** of Ferrari and Canny (1992) measures the margin as the radius of the largest origin-centered ball inside the hull:
+
+```math
+\mathcal{W}=\mathrm{conv}\Big(\bigcup_i\{w_{i,1},\dots,w_{i,m}\}\Big),\qquad \epsilon=\min_{w\in\partial\mathcal{W}}\lVert w\rVert
+```
+
+For two fingers this reduces to the antipodal test: the line between the contacts must lie inside both friction cones, whose half-angle is $`\arctan\mu`$. For $`\mu=0.4`$ that is 22°. The grip force needed to lift mass $`m`$ with upward acceleration $`a`$ is at least $`m(g+a)/(2\mu)`$, about 9 N for 0.5 kg at 5 m/s².
+
+The analysis assumes rigid bodies, known friction and quasi-static motion. It also mixes force and torque units, so $`\epsilon`$ depends on a length scale. Scores rank candidates well and predict absolute success poorly.
+
+### Method families
+
+| Family | Output | Examples | Fits |
+|---|---|---|---|
+| Planar (4-DoF) | Image position, angle, width | GG-CNN, Dex-Net 2.0 | Top-down bins; GG-CNN runs closed loop at up to 50 Hz |
+| 6-DoF, sample and score | Ranked candidate poses | GPD, 6-DOF GraspNet | Any approach direction, easy to inspect |
+| 6-DoF, dense prediction | One grasp per scene point | Contact-GraspNet, GSNet, AnyGrasp | Clutter, whole scene in one pass |
+| 6-DoF, generative | Diverse samples per segmented object | SE(3)-DiffusionFields, GraspGen | Large goal sets, several grippers |
+| Suction | Point, normal, seal score | Dex-Net 3.0, SuctionNet-1Billion | Smooth boxes and bags; not porous or heavily curved surfaces |
+
+Dexterous hands add many joints, so labels come from optimization in simulation. DexGraspNet contains 1.32 million ShadowHand grasps. DexGraspNet 2.0 reports 90.7% real-world success in clutter after training only in simulation. Several fingers must reach contact together, so these hands profit more from tactile feedback while closing than parallel jaws do.
+
+### The GraspNet-1Billion protocol
+
+- **Data:** 190 scenes, 97,280 RGB-D images from two cameras, 88 objects, over 1.1 billion annotated grasps. Test scenes are split into seen, similar and novel objects.
+- **Scoring:** predictions pass non-maximum suppression (3 cm, 30°), and at most ten grasps per object are kept. Precision is computed for the top $`k`$ grasps, $`k=1,\dots,50`$, at friction coefficients 0.2 to 1.2 in steps of 0.2, and averaged. Grasps in collision count as failures.
+- **Reading it:** AP at friction 0.4 is the strict column. GSNet with RealSense input scored 65.7, 53.8 and 24.0 AP on seen, similar and novel objects, so novelty costs more than half.
+- **Not covered:** reachability, payload, motion of the object during closing, and execution. Use it to compare detectors, then count real picks.
+
+### From detection to motion
+
+1. Segment the target and drop grasps on other objects.
+2. Check the swept volume of the open gripper against observed points. Treat unobserved space as occupied near the target.
+3. Pass a set of grasps, for example the best 100, to the motion planner as alternative goals. A single best grasp is often unreachable.
+4. Approach along the grasp axis from 5 to 10 cm away and re-detect from the wrist camera.
+5. Confirm with gripper width and force, then lift slowly.
+
+Step 3 explains many results in tight spaces. GraspGen (NVIDIA, 2025) reports 90.5% success on isolated objects and 71.4% on a shelf, where the planner filtered out most grasps. In the same small real-robot study AnyGrasp averaged 63.7% and M2T2 52.6%.
+
+### When does a VLA replace the detector?
+
+GraspVLA (2025) offers a direct comparison by its authors, against AnyGrasp combined with Grounding DINO:
+
+| Test | GraspVLA | AnyGrasp |
+|---|---|---|
+| Language-specified object | 93.3% | 91.6% |
+| Common objects, any grasp | 93.3% | 100% |
+| Transparent objects, any grasp | 86.6% | 10.0% |
+| Speed | 5 Hz | 37 Hz |
+
+The learned policy wins where depth fails and where the grasp must fit the next action, for example holding a kettle by its handle. An explicit detector remains preferable for high throughput, for a new gripper without demonstrations, and where each motion must be checked for collision before it runs. Whether general policies will close these gaps is contested, and the published comparisons use tens of trials per condition.
+
+### Default choices
+
+- **Boxes and bags in logistics:** suction with a seal score.
+- **Mixed rigid items:** a dense 6-DoF detector, a segmentation mask and a goal-set planner.
+- **Clear or shiny items:** fix depth first, as described in [Scene Understanding for Manipulation](05_scene_understanding_for_manipulation.md).
+- **Functional grasps:** combine the detector with [affordance regions](03_affordance_detection.md).
 
 ## Core Technical Ideas
 
@@ -149,6 +212,14 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **[GraspGen](https://arxiv.org/abs/2507.13097)** (NVIDIA, July 2025) generates 6-DoF grasps by diffusion and scores them with a discriminator trained on its own samples. It releases 53 million simulated grasps.
+- **[GraspGen-X](https://arxiv.org/abs/2606.00998)** (CVPR 2026) conditions on the volume swept by the gripper, trains on 2 billion grasps and works on real grippers it has not seen.
+- **[GraspVLA](https://arxiv.org/abs/2505.03233)** (May 2025) pretrains a grasping VLA on one billion synthetic frames plus grounding data from the internet.
+- **[AnyDexGrasp](https://arxiv.org/abs/2502.16420)** learns a decision model per hand from hundreds of real attempts and reports 75-95% success on three hands and more than 150 new objects.
+- **[OmniDex](https://arxiv.org/abs/2610.11194)** (NeurIPS 2026) provides 2.6 million cluttered scenes and 0.4 billion dexterous grasps.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -157,8 +228,10 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 | Dex-Net 2.0 | 2017 | grasp learning | Synthetic analytic grasp supervision |
 | AnyGrasp | 2023 | grasp detection | General 6-DoF grasp proposals in clutter |
+| GraspGen | 2025 | grasp generation | Diffusion-based 6-DoF grasps scored by a learned discriminator across grippers |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -202,9 +275,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Planning Optimal Grasps (Ferrari and Canny), ICRA 1992](https://people.eecs.berkeley.edu/~jfc/papers/92/FCicra92.pdf)
+- [GraspNet-1Billion project and benchmark, CVPR 2020](https://graspnet.net/)
+- [Graspness Discovery in Clutters (GSNet), ICCV 2021](https://arxiv.org/abs/2406.11142)
+- [AnyGrasp, T-RO 2023](https://arxiv.org/abs/2212.08333)
+- [GraspGen: Diffusion-based 6-DOF Grasping, 2025](https://arxiv.org/abs/2507.13097)
+- [Dex-Net 3.0 (suction), ICRA 2018](https://arxiv.org/abs/1709.06670)
+- [DexGraspNet 2.0, 2024](https://arxiv.org/abs/2410.23004)
+- [GraspVLA, 2025](https://arxiv.org/abs/2505.03233)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

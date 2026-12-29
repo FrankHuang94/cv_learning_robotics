@@ -1,8 +1,8 @@
 # Evaluation and Benchmarks
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Evaluation and Benchmarks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Robot learning is constrained less by raw model capacity than by expensive action-labeled trajectories, inconsistent embodiments, sparse failures, and weak evaluation. Evaluation and Benchmarks must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Self Supervised Robot Perception](07_self_supervised_robot_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,76 @@ Robot data couples observations to actions, timing, embodiment, controller setti
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For evaluation and benchmarks, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Robot evaluation is a measurement problem with few samples and binary outcomes. This section gives the arithmetic, what simulation can replace, and a protocol.
+
+### Metrics
+
+- **Success rate** needs a written predicate and a time limit. It hides near misses.
+- **Staged or partial score** gives credit per completed subgoal. It separates "never reached the cup" from "dropped it at the end".
+- **Throughput**, successes per hour including failures and resets, is what a deployment buys.
+- **Mean time between interventions** suits continuous operation better than per-episode success.
+- **Pairwise preference** gives a ranking through a Bradley-Terry or Elo model, even when evaluators choose their own tasks. It does not say how good the best policy is.
+
+### How many trials?
+
+Suppose a policy succeeds in 16 of 20 trials. The Wilson interval for $`k`$ successes in $`n`$ trials, with $`\hat p=k/n`$ and $`z=1.96`$, is
+
+```math
+\frac{\hat p+\frac{z^2}{2n}\pm z\sqrt{\frac{\hat p(1-\hat p)}{n}+\frac{z^2}{4n^2}}}{1+\frac{z^2}{n}} .
+```
+
+For $`\hat p=0.8`$ and $`n=20`$ the center is 0.752 and the half-width 0.167, so the interval runs from 58% to 92%. "80% success" from 20 trials is compatible with a policy that fails two times in five.
+
+| Trials at 80% observed | 95% interval |
+|---|---|
+| 10 | 49% to 94% |
+| 20 | 58% to 92% |
+| 50 | 67% to 89% |
+| 100 | 71% to 87% |
+
+Comparing two policies needs more. With 5% significance and 80% power, the trials required *per policy* are about 39 to separate 50% from 80%, 62 for 70% against 90%, 200 for 80% against 90%, and 290 for 70% against 80%. A result of 18/20 against 14/20 has a two-sided Fisher $`p`$ of 0.24.
+
+High reliability is the most expensive to show. If no failure occurs in $`n`$ trials, the 95% lower bound on success is $`0.05^{1/n}`$. Claiming 99% takes 298 consecutive successes.
+
+Two habits save trials. Alternate the policies on the same photographed initial states, which removes shared variation. If you want to stop early, use a sequential test: adding trials until the result looks significant inflates false positives. STEP (2025) corrects for this with up to 32% fewer trials than earlier sequential tests.
+
+### Can simulation replace real trials?
+
+It can rank policies in narrow settings. SimplerEnv (CoRL 2024) rebuilt Google Robot and WidowX scenes, matched the controller by system identification, and pasted real backgrounds behind simulated objects. Two metrics describe the agreement:
+
+- Pearson $`r`$ between simulated and real success, which was 0.92 on average on the Google Robot tasks;
+- mean maximum rank violation, the real performance lost through wrong ordering, which was 0.056 (0 is perfect).
+
+Validation loss on the same six policies had $`r=0.31`$, a poor basis for model selection. PolaRiS (December 2025) builds scenes from a short video scan by Gaussian splatting and co-trains policies on a little simulated data. It reports an average $`r=0.9`$ with real tests and 0.98 with RoboArena scores.
+
+Three cautions apply. Each correlation rests on a handful of policies. A wide spread of policy quality makes $`r`$ large even if close competitors are misordered. The tasks are mostly rigid pick, place and drawer tasks. Use simulation to discard weak checkpoints and hardware to compare the last two or three.
+
+### Benchmarks
+
+| Benchmark | Content | Protocol | Watch for |
+|---|---|---|---|
+| LIBERO (2023) | 130 tasks, 50 demonstrations each | Success on training tasks, new initial states | Saturated and easy to memorize |
+| CALVIN (2021) | 34 tasks in 4 related scenes | 1,000 chains of 5 instructions, average length completed | Train on ABC, test on D is the harder split |
+| RLBench (2019) | 100 tasks with motion-planner demonstrations | Success, often on a task subset | Scripted data favors keyframe methods |
+| RoboCasa (2024) | 100 kitchen tasks in 120 scenes | Success on atomic and composite tasks | Generated data quality |
+| SimplerEnv (2024) | Digital copies of Bridge and Google Robot scenes | Success, compared with real results | Zero-shot policies only; rigid objects |
+| LIBERO-Plus (2025) | 10,030 perturbed LIBERO tasks | Success for each of 7 perturbation types | Shares LIBERO's assets and motions |
+| RoboArena (2025) | User-chosen tasks on DROID robots | Pairwise comparison; 612 in the paper | Franka with DROID cameras only |
+
+### Memorization
+
+LIBERO tests on its training tasks with tiny changes of object position, so replaying a trajectory can score well. LIBERO-PRO (October 2025) tested this directly. Models above 90% on the standard protocol fell to 0% in its generalized setting, which changes objects, initial states, instructions and environments, and they kept grasping after the target had been replaced. A high LIBERO score alone therefore shows little beyond working training code. Report LIBERO-Plus or LIBERO-PRO next to it. The separate perturbation results are listed in [Levels of Generalization](../06_vla_and_embodied_foundation_models/08_levels_of_generalization.md).
+
+### A protocol that holds up
+
+1. Fix the tasks, success predicate, time limit, initial states and number of trials before training ends.
+2. Use simulation or an automated cell to select one checkpoint per method. AutoEval (2025) cut human supervision time by over 99% on its Bridge cells.
+3. Run at least 50 real trials per policy for a headline claim, spread over at least five scenes or object sets, alternating policies and hiding which one is running.
+4. Include one strong baseline that you fine-tuned on the same data, and one trivial control such as replaying a demonstration.
+5. Test language with a counterfactual instruction, and one visual shift such as a moved camera.
+6. Publish the trial table and all videos, including the failures.
 
 ## Core Technical Ideas
 
@@ -153,14 +222,14 @@ Evaluation infrastructure changed more in 2025–2026 than at any time since the
 - **RoboArena** (arXiv 2506.18123, CoRL 2025)
   - Evaluators choose their own tasks and scenes and run blind pairwise A/B comparisons on DROID setups.
   - Preferences are aggregated into a global ranking.
-- **RoboChallenge / Table30** (arXiv 2510.17950): runs submitted policies on remote physical robots.
+- **RoboChallenge / Table30** (arXiv 2510.17950): hosts physical robots online. Participants run their own policies against them through an API, without handing over model weights.
 
 **Large standardized suites**
 
 - **BEHAVIOR Challenge 2025** (NeurIPS 2025)
-  - 50 full-length household tasks with partial-credit Q-scores.
-  - The reported winner, a π0.5-based entry, scored about 26%, showing how far long-horizon household autonomy remains.
-- **GM-100** (Shanghai Jiao Tong University): 100 real-world tasks, adopted as a benchmark by several 2026 VLA papers.
+  - 50 full-length household tasks in simulation, scored with a partial-credit Q-score.
+  - The winner, a π0.5-based entry, scored about 26% (arXiv 2512.06951), showing how far long-horizon household autonomy remains.
+- **GM-100** (Shanghai Jiao Tong University, arXiv 2601.11421): 100 real-world tasks, used in Ant Group's LingBot-VLA evaluations.
 
 **Learned evaluators**
 
@@ -174,12 +243,37 @@ Evaluation infrastructure changed more in 2025–2026 than at any time since the
 - LIBERO is effectively saturated, with reported averages of 98% and above.
 - Company leaderboard claims on RoboArena or other arenas (for example, for DreamZero) should be checked against the arena's own published rankings and dates.
 
+**Update: October to December 2026**
+
+**Benchmarks under audit**
+
+- [A CoRL 2026 oral](https://arxiv.org/abs/2606.04233) audits five simulation benchmarks. A 0.09B probe with no language encoder scores at or near the best reported results on LIBERO, and most reported LIBERO gains are not provably significant.
+- [LIBERO-PRO](https://arxiv.org/abs/2510.03827) shows models above 90% falling to 0% under reasonable changes.
+- [A sensitivity study](https://arxiv.org/abs/2611.38676) found two policies equal at about 98% on LIBERO-Object and at 22.1% and 89.5% on other feasible placements.
+
+**Physical trials**
+
+- [PhAIL](https://arxiv.org/abs/2612.16633): 3,800 trials on 289 tasks with 95% intervals. Autonomous systems complete at most 37% of multi-step tasks, against 95.6% overall for human teleoperators.
+- [RoboArena](https://robo-arena.github.io/): on December 29, 2026 Spirit v1.6 and DreamZero led with overlapping intervals. The site showed no policy server online during the previous 30 days, so the ranking may be frozen.
+
+**Long tasks**
+
+- [The 2026 BEHAVIOR Challenge](https://behavior.stanford.edu/challenge/) had 100 simulated household tasks. The winner reached a Q-score of 0.683 and completed 48.2% of tasks fully. The task set differs from 2025, so the scores cannot be compared directly.
+- The [winning system](https://arxiv.org/abs/2612.35965) lets a frozen vision-language agent write and revise classical perception and planning programs, and calls learned policies when they fit.
+
+**Simulation as a substitute**
+
+- [TRI's Raiden study](https://arxiv.org/abs/2612.36361) paired 3,150 real rollouts with simulated ones and found a mean per-task correlation of 0.82 to 0.86.
+- PhAIL found only weak agreement (Kendall tau 0.42-0.50) between public simulator leaderboards and its physical ranking.
+
+**Sources:** [RoboArena](https://arxiv.org/abs/2506.18123) · [RoboChallenge / Table30](https://arxiv.org/abs/2510.17950) · [BEHAVIOR Challenge 2025](https://behavior.stanford.edu/challenge/archive/2025/index.html) · [BEHAVIOR 2025 winning entry](https://arxiv.org/abs/2512.06951) · [GM-100](https://arxiv.org/abs/2601.11421) · [Veo policy evaluator](https://arxiv.org/abs/2512.10675) · [Ctrl-World](https://arxiv.org/abs/2510.10125) · [RoboJEPA](https://arxiv.org/abs/2610.10515)
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
 | Domain Randomization | 2017 | sim-to-real method | Trains invariance by broad synthetic variation |
-| RoboNet | 2020 | multi-robot dataset | Early large-scale heterogeneous robot video |
+| RoboNet | 2019 | multi-robot dataset | Early large-scale heterogeneous robot video |
 | DROID | 2024 | robot dataset | Collects diverse manipulation in many scenes |
 | Open X-Embodiment | 2023 | data mixture | Established cross-robot co-training |
 | Isaac Lab | 2024 | simulation stack | GPU-parallel robot learning workflows |
@@ -193,6 +287,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | DROID | in-the-wild manipulation | downstream success | Diverse scenes, tasks, and operators |
 | BridgeData V2 | language-conditioned manipulation | policy success | Broad tabletop skills |
 | RoboCasa | simulated household manipulation | task success | Large procedural scenes and tasks |
+| RoboCasa365 | household mobile manipulation | task success | 365 tasks across 2,500 simulated kitchens |
 | RoboArena | distributed real-robot evaluation | pairwise preference ranking | Crowd-sourced blind A/B comparisons of generalist policies |
 | BEHAVIOR Challenge 2025 | long-horizon household tasks | partial-credit Q-score | Fifty full-length tasks expose the long-horizon gap |
 
@@ -227,9 +322,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, arXiv 2024](https://arxiv.org/abs/2409.09491)
+- [Is Your Imitation Learning Policy Better than Mine? Policy Comparison with Near-Optimal Stopping (STEP), arXiv 2025](https://arxiv.org/abs/2503.10966)
+- [Evaluating Real-World Robot Manipulation Policies in Simulation (SimplerEnv), CoRL 2024](https://arxiv.org/abs/2405.05941)
+- [PolaRiS: Scalable Real-to-Sim Evaluations for Generalist Robot Policies, arXiv 2025](https://arxiv.org/abs/2512.16881)
+- [RoboArena: Distributed Real-World Evaluation of Generalist Robot Policies, CoRL 2025](https://arxiv.org/abs/2506.18123)
+- [LIBERO-PRO: Towards Robust and Fair Evaluation of Vision-Language-Action Models Beyond Memorization, arXiv 2025](https://arxiv.org/abs/2510.03827)
+- [LIBERO: Benchmarking Knowledge Transfer for Lifelong Robot Learning, NeurIPS 2023](https://arxiv.org/abs/2306.03310)
+- [AutoEval: Autonomous Evaluation of Generalist Robot Manipulation Policies in the Real World, arXiv 2025](https://arxiv.org/abs/2503.24278)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

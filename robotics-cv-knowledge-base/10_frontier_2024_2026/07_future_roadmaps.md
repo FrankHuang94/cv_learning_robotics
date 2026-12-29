@@ -1,8 +1,8 @@
 # Future Roadmaps
 
-> **Last Updated:** 2026-10-18
-> **Level:** Frontier
-> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Future Roadmaps must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Frontier  
+> **Why It Matters for Robotics:** This is a very recent, rapidly changing area; claims here are dated and should be distinguished from independently reproduced evidence. Future Roadmaps must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Industry Status 2026](08_industry_status_2026.md), [Robotics CV Open Problems](06_robotics_cv_open_problems.md), [Knowledge Base Index](../INDEX.md)
 
 > **Frontier note:** Very recent / subject to rapid change. Company-reported demonstrations are treated as evidence of a direction, not as independent proof of general capability.
@@ -153,22 +153,29 @@ is not an analysis.
 
 ## Recent Developments (Mid-2025 to December 2026)
 
-**Checking the June 2026 roadmap against October 2026 evidence**
+**Checking earlier expectations against December 2026 evidence**
 
 - **Hierarchy, continuous action heads and on-device inference:** progressed as predicted.
-- **World models as data engines:** realized faster than expected. In addition, world models emerged as evaluators and policy backbones.
-- **Recovery and unattended operation:** still the least evidenced capabilities.
+- **World models as data engines:** realized faster than expected. They also became evaluators and policy backbones, with GR00T 2 as the clearest example.
+- **Recovery and unattended operation:** the first intervention rates appeared, for example in Boston Dynamics' Atlas pilot. Independent measurements are still missing.
 
-**Near-term items to watch, as of October 18, 2026**
+**Settled since the October 2026 snapshot**
 
-- **GR00T N2:** NVIDIA's release, promised by the end of 2026.
-- **Tesla Optimus V3** reveal and real production volumes.
-- **1X NEO** first consumer deliveries.
-- **Agility's public listing** after its SPAC deal.
-- **AgiBot's Hong Kong IPO.**
-- **CoRL 2026** in Austin, November 9–12.
-- **Second BEHAVIOR-style challenge results**, if held.
-- **ISO 25785-1:** progress on this safety standard for dynamically stable industrial mobile robots, which was still a committee draft.
+- NVIDIA presented GR00T N2 under the name GR00T 2 on November 9.
+- Agility completed its listing on November 5.
+- CoRL 2026 and the 2026 BEHAVIOR Challenge took place in November.
+
+**Items to watch in 2027**
+
+- **GR00T 2:** release of the promised code and weights, and independent evaluation.
+- **Tesla Optimus V3:** the design reveal and real unit counts.
+- **1X NEO:** first confirmed home deliveries.
+- **Hyundai and Boston Dynamics:** whether Atlas reaches the required speed in production during 2027.
+- **Hong Kong listings** by AgiBot and other Chinese humanoid makers.
+- **ISO 25785-1:** progress beyond the committee draft for robots that must actively balance.
+- **Trade rules:** the effect of US equipment authorization limits and Chinese export licenses on research hardware.
+
+**Sources:** [NVIDIA GEAR: GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/) · [Tesla Q3 2026 update](https://assets-ir.tesla.com/tesla-contents/IR/TSLA-Q3-2026-Update.pdf) · [Humanoids Daily: NEO delivery status](https://www.humanoidsdaily.com/news/1x-neo-update-hints-bornich-christmas-present) · [Agility: Nasdaq listing](https://www.agilityrobotics.com/content/agility-becomes-first-u-s-publicly-listed-pure-play-humanoid-robotics-company-begins-trading-today-on-nasdaq-as-aglt) · [ISO/CD 25785-1 stage (Genorma)](https://genorma.com/en/standards/iso-cd-25785-1) · [The Robot Report: ANSI/A3 R15.06-2025](https://www.therobotreport.com/now-available-full-403-page-ansi-a3-r15-06-2025-robot-safety-standard/) · [Hyundai: Atlas roadmap to 2028 and 2030](https://www.hyundai.com/worldwide/en/newsroom/detail/0000001100) · [XPeng: IRON schedule](https://www.xpeng.com/news/01a212b0d830a1e838d68a02a2110174)
 
 ## Key Systems / Methods / Papers
 
@@ -179,11 +186,12 @@ is not an analysis.
 | Gemini Robotics | 2025 | VLA | Extended a multimodal model toward dexterous physical action |
 | Helix | 2025 | humanoid VLA | Demonstrated asynchronous semantic and 200 Hz control |
 | pi0.5 | 2025 | VLA | Targeted unseen-home generalization with heterogeneous co-training |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
 | V-JEPA 2 | 2025 | latent world model | Self-supervised video model with action-conditioned planning |
 | Helix 02 | 2026 | humanoid VLA | Adds a 1 kHz learned whole-body controller beneath the 200 Hz policy |
 | Cosmos 3 | 2026 | world foundation model | Open model unifying physical reasoning, video generation, and actions |
+| GR00T 2 | 2026 | world action model | Predicts future video and actions together across grippers, hands, and humanoids |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -236,10 +244,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 长时程任务执行
 
-> **英文原文：** [Long Horizon Task Execution](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/04_long_horizon_task_execution.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估长时程任务执行，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Long Horizon Task Execution](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/04_long_horizon_task_execution.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“长时程任务执行”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [双臂与灵巧任务](03_bimanual_and_dexterous_tasks.md)、[任务与运动接口](05_task_and_motion_interface.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,72 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就长时程任务执行而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 长任务的算术
+
+如果一个任务需要依次完成 $`n`$ 个步骤，其成功率就是各步成功率的乘积：
+
+```math
+P(\text{task}) = \prod_{i=1}^{n} p_i
+```
+
+| 单步成功率 | 10 步 | 20 步 | 50 步 |
+|---|---|---|---|
+| 95% | 60% | 36% | 8% |
+| 98% | 82% | 67% | 36% |
+| 99% | 90% | 82% | 61% |
+| 99.9% | 99% | 98% | 95% |
+
+这里假设各步相互独立，这一假设偏乐观。在最初的 [CALVIN](https://arxiv.org/abs/2112.03227) 论文中，最佳基线在 48.9% 的指令链中完成了第一条指令。若相互独立，连续完成五条的概率应为 2.8%；实测值为 0.08%。每个技能留下的场景状态，都是下一个技能很少见过的。单个策略内部也有同样的效应：[Ross 等人](https://arxiv.org/abs/1011.0686)证明，当学习者偏离专家状态时，行为克隆的代价可能随时域的平方增长。
+
+重试会改变局面。设 $`d`$ 为失败被检测到且仍可补救的概率。一次重试给出
+
+```math
+p' = p + (1-p)\,d\,p
+```
+
+当 $`p = 0.9`$、$`d = 0.8`$ 时，单步成功率升至 0.972，20 步任务从 12% 升至 57%。检测失败通常比让每个技能都近乎完美更便宜。
+
+### 由谁决定下一步
+
+| 排序机制 | 优点 | 缺点 |
+|---|---|---|
+| 状态机 | 简单，易于认证 | 加入恢复情形后转移数量激增 |
+| 行为树 | 模块化；重试和后备方案是显式的 | 每个分支都需要可靠的条件检查 |
+| 符号规划器（PDDL） | 能找到新的顺序，遵守前提条件 | 需要完整的符号状态 |
+| 语言模型 | 能处理开放指令和异常情况 | 可能提出不可行的步骤 |
+| 自行预测子任务的策略 | 单一模型，端到端训练 | 难以检查；只学到示范过的顺序 |
+
+[行为树](https://arxiv.org/abs/2005.05842)以固定频率从根节点发出 tick，每个节点返回成功、失败或运行中。由于每次 tick 都会重新检查条件，当先前的结果被破坏时，树能够作出反应。Nav2 采用这种结构。
+
+语言模型需要外部检查。在 [Valmeekam 等人](https://arxiv.org/abs/2305.15771)（NeurIPS 2023）的研究中，GPT-4 在各规划领域平均只有约 12% 的情形能生成可执行的计划。[SayCan](https://arxiv.org/abs/2204.01691) 用学习得到的价值函数为候选技能打分，在 101 条指令中为 84% 选出了正确的序列，执行成功 74%。其长时程组的对应数字为 73% 和 47%。较新的模型规划能力更强，如今执行更常成为瓶颈。[π0.5](https://arxiv.org/abs/2504.16054)（2025 年）在动作之前先以文本预测子任务，并在训练中未出现的家庭里完成了 10 到 15 分钟的清洁行为。
+
+### 判断一个步骤何时完成
+
+步骤可能过早结束，留下错误的状态，也可能永不结束。有用的信号包括：
+
+- **谓词检查：** 物体在夹爪中，门的角度超过阈值，物品在箱内。
+- **超时：** 例如把上限设为成功运行时长中位数的两到三倍。
+- **进度估计：** [Generative Value Learning](https://arxiv.org/abs/2411.04549) 让视觉语言模型按进度给打乱的帧排序，从而避免“越晚的帧总是越好”这种平凡答案。
+- **策略一致性：** [Sentinel](https://arxiv.org/abs/2410.04640)（CoRL 2024）根据相继动作分块之间的不一致来检测异常行为，并用较慢的视觉语言模型发现停滞的进度。在一项包含 20 次执行的真实测试中，其检测准确率达到 95%。
+
+[Inner Monologue](https://arxiv.org/abs/2207.05608) 展示了反馈的价值。在 120 次有或没有人为干扰的真实评测中，仅用 SayCan 的完成率为 30.8%。加入成功检测后为 48.7%，再加入物体识别后为 60.4%。其中的物体反馈由人提供。
+
+### 恢复与记忆
+
+恢复应当逐级升级：重复该技能，改变抓取或视角，退回到已知状态，重新规划，最后请求帮助。[T-STAR](https://arxiv.org/abs/2111.07999) 和 [Sequential Dexterity](https://arxiv.org/abs/2309.00987) 等技能串联方法，通过训练技能终止于下一个技能可以开始的状态，减少衔接处的失败。
+
+当不同时刻看起来相同时，记忆就变得重要。在 [BEHAVIOR-1K](https://arxiv.org/abs/2403.09227) 的收集垃圾任务上，加入三步观测历史使成功率从 42% 升至 63%，因为机器人必须知道哪些地方已经清理过。最小的记录应包含已完成的步骤、每个物体最后被看到的位置和时间，以及每个步骤的失败尝试次数。
+
+### 基准说明了什么
+
+- **[FurnitureBench](https://arxiv.org/abs/2305.12821)**（RSS 2023）：持续 60 到 230 s 的真实装配。在完整任务中，模仿学习和离线强化学习都没能装好哪怕一对零件；单独的插入技能成功率为 0 到 20%。
+- **BEHAVIOR-1K**（2024 年论文）：端到端强化学习在三项家务活动上得分为 0%，而在动作基元之间作选择的策略超过 40%。在真实机器人上，学习得到的策略为 0%，由人选出的理想动作序列约为 22%。
+
+这些结果早于当前的 VLA 模型，此后分数已有提高。结构性的结论仍然成立：抽象缩短了时域，底层可靠性决定了上限。
+
+**默认选择：** 以行为树或短程序为骨架，以学习得到的技能为叶节点，每一步之后都作检查，并用语言模型解释请求和处理不常见的失败。除任务成功率外，还应报告单步成功率以及重试次数。
 
 ## 核心技术思想
 
@@ -92,9 +157,18 @@
 - **Helix 02** 演示了一段长达四分钟、包含 61 个动作的洗碗机操作序列，全程无需重置。
 - **Gemini Robotics-ER 2**（2026 年 7 月）新增了实时视频理解、进度跟踪和多机器人协调能力。
 
-**评测证据则不那么乐观。** BEHAVIOR Challenge 2025 的获胜方案在 50 个家庭任务上仅取得约 26% 的部分得分 Q-score。
+**评测证据则不那么乐观。** BEHAVIOR Challenge 2025 的获胜方案在 50 个仿真家庭任务上仅取得约 26% 的部分得分 Q-score。
 
-关于“8 小时自主轮班”（Figure，2026 年 5 月）的报道主要通过二手报道传播。在干预与重置统计公布之前，应将其视为未经证实。
+2026 年 5 月，Figure 直播了 Figure 03 机器人分拣包裹，原计划为 8 小时轮班，据媒体报道后来延长到约 200 小时。“零故障”的说法出自该公司 CEO。有报道提到包裹掉落等小差错，且未找到独立审计或干预日志。
+
+**更新：2026 年 10 月至 12 月**
+
+- **更长的记忆。** [RoboTTT](https://arxiv.org/abs/2607.15275) 完成了一项五分钟、十个阶段的装配任务，没有任何基线能做完该任务。
+- **编写程序的智能体。** [2026 年 BEHAVIOR Challenge](https://arxiv.org/abs/2612.35965) 的获胜方案把生成的程序与学习得到的策略结合起来，完成了 100 项仿真家庭任务中的 48.2%。
+- **以任务长度作为指标。** Physical Intelligence 测量进度降至一半时对应的任务长度，并报告 [π1 接近七分钟](https://hol.org/blog/physical-intelligence-pi1)。
+- **真实的工厂工作。** Boston Dynamics 报告，Atlas 在为期一周的测试中[完成了 98% 的零件排序，约每 20 分钟需要一次人工干预](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/)。
+
+**来源：** [MEM](https://arxiv.org/abs/2603.03596) · [Helix 02 (Figure)](https://www.figure.ai/news/helix-02) · [Gemini Robotics ER 2](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-robotics-er-2/) · [BEHAVIOR 2025 winning entry](https://arxiv.org/abs/2512.06951) · [Figure 200-hour run (heise, press)](https://www.heise.de/en/news/Figure-AI-demonstrates-robot-in-200-hour-work-deployment-11306832.html)
 
 ## 关键系统/方法/论文
 
@@ -149,9 +223,17 @@
 
 ## 延伸阅读
 
+- [A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger), AISTATS 2011](https://arxiv.org/abs/1011.0686)
+- [A Survey of Behavior Trees in Robotics and AI, 2020](https://arxiv.org/abs/2005.05842)
+- [Inner Monologue: Embodied Reasoning through Planning with Language Models, 2022](https://arxiv.org/abs/2207.05608)
+- [CALVIN: A Benchmark for Language-Conditioned Policy Learning for Long-Horizon Robot Manipulation Tasks, RA-L](https://arxiv.org/abs/2112.03227)
+- [FurnitureBench: Reproducible Real-World Benchmark for Long-Horizon Complex Manipulation, RSS 2023](https://arxiv.org/abs/2305.12821)
+- [BEHAVIOR-1K: A Human-Centered, Embodied AI Benchmark, 2024](https://arxiv.org/abs/2403.09227)
+- [Yell At Your Robot: Improving On-the-Fly from Language Corrections, 2024](https://arxiv.org/abs/2403.12910)
+- [Unpacking Failure Modes of Generative Policies: Runtime Monitoring of Consistency and Progress (Sentinel), CoRL 2024](https://arxiv.org/abs/2410.04640)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,8 +1,8 @@
 # Overview
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Perception becomes useful only when it closes the loop: selecting goals, constraining plans, detecting contact and progress, and triggering recovery. Overview must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Perception for Manipulation](01_perception_for_manipulation.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,74 @@ Manipulation emphasizes pose, affordance, contact, and object-state change; navi
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For overview, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### The control stack as nested loops
+
+A robot closes several loops at once. Each inner loop should be clearly faster than the one around it (a common rule is 5 to 10 times), so that the outer loop can treat the inner one as already settled. Camera information enters in the middle and upper layers.
+
+| Layer | Typical rate | What it decides | What it needs to perceive |
+|---|---|---|---|
+| Joint torque and impedance | 400 Hz to 1 kHz | Motor torques that track a pose, velocity or force | Encoders, joint torque, wrist force |
+| Learned policy or visual servo | 10 to 200 Hz | Next joint or gripper targets | Low-latency images, hand-to-object pose |
+| Local planner | 5 to 20 Hz | Collision-free motion for the next few seconds | Nearby geometry, moving obstacles |
+| Semantic model or VLA backbone | 1 to 10 Hz | Current subgoal | Which objects, which instruction, which stage |
+| Task planner | On events | Order of skills, recovery | Object relations, result of the last step |
+
+Published systems fit this pattern:
+
+- [Franka's control interface](https://frankarobotics.github.io/docs/overview.html) exchanges commands and state at 1 kHz.
+- [HIL-SERL](https://arxiv.org/abs/2410.21845) sends 10 Hz setpoints to a 1 kHz impedance controller.
+- [Diffusion Policy](https://arxiv.org/abs/2303.04137) predicts 10 Hz commands and interpolates them to 125 Hz.
+- [Legged locomotion from egocentric depth](https://arxiv.org/abs/2211.07638) uses a camera frame about every 100 ms, a 50 Hz policy and a 400 Hz joint controller.
+- [Helix](https://www.figure.ai/news/helix) runs a semantic model at 7 to 9 Hz and an action model at 200 Hz (company-reported, February 2025).
+
+### What fixes the rate of each layer
+
+Motion during the sensing delay turns directly into position error:
+
+```math
+e_{\text{stale}} \approx v_{\text{rel}}\,\tau, \qquad \tau = t_{\text{capture}} + t_{\text{inference}} + t_{\text{actuation}}
+```
+
+With $`\tau = 150`$ ms, an arm moving at 0.25 m/s is 38 mm away from where the image says it is. At 2 cm/s the error is 3 mm. This is why arms slow down before contact. A mobile base at 1 m/s accumulates 15 cm, which many navigation tasks tolerate.
+
+Contact sets a stricter limit. If the effective stiffness is $`10^4`$ N/m and the arm advances at 2 cm/s, a 100 ms visual delay adds 2 mm of penetration and 20 N of force. Force therefore has to be regulated below the vision loop, by impedance control or by a fast tactile loop.
+
+### Where manipulation and navigation differ
+
+| Property | Manipulation | Navigation |
+|---|---|---|
+| Role of contact | Contact is the goal | Contact is avoided, except at feet and wheels |
+| Useful accuracy | 1 to 10 mm, below 1 mm for tight insertion | 5 to 25 cm |
+| Frame that matters | Object relative to gripper | Robot relative to map and to nearby obstacles |
+| Extent of the world model | Under 1 m, seconds to minutes | Tens of metres, minutes to months |
+| Dominant error sources | Occlusion by the hand, depth on shiny parts, slip | Drift, outdated map, moving people |
+| Usual metric | Success over repeated trials, cycle time | Success, path efficiency (SPL), collisions |
+
+The [default Nav2 parameters](https://raw.githubusercontent.com/ros-navigation/navigation2/main/nav2_bringup/params/nav2_params.yaml) show the navigation scale: 5 cm map cells, a 25 cm goal tolerance, a 20 Hz controller, a local costmap at 5 Hz and a global one at 1 Hz. No comparable default exists for manipulation, because the tolerance depends on the task.
+
+### The hand-over inside mobile manipulation
+
+A base that stops within 25 cm of its goal leaves the arm with a 25 cm error to absorb. [Mobile ALOHA](https://arxiv.org/abs/2401.02117) measured more than 10 cm of error when replaying base motions for a 180-degree turn of 1 m radius, and every open-loop replay of its tasks failed. The standard remedy has three steps: stop or slow the base, estimate the target again in the camera or gripper frame, then move the arm relative to that estimate.
+
+Chained errors are visible in whole-system tests:
+
+- [OK-Robot](https://arxiv.org/abs/2401.12202) (2024) completed 58.5% of pick-and-drop tasks in 10 real homes and 82.4% after clutter was removed. Manipulation caused more failures than navigation.
+- The [HomeRobot](https://arxiv.org/abs/2306.11565) reinforcement learning baseline (2023) found the object in 70% of 20 real episodes, picked it up in 45%, and finished 20%.
+
+### What is settled and what is contested
+
+It is settled that torque or impedance control sits underneath vision, that geometric navigation with maps is dependable indoors, and that contact cannot be handled at camera rate alone.
+
+Two questions remain open. The first is where a learned model should stop: at subgoals in language, at waypoints, or at joint targets. The second is whether explicit geometric state is still needed between perception and action once enough robot data is available.
+
+### Where to read next
+
+- Tolerances by phase of a manipulation: [Perception for Manipulation](01_perception_for_manipulation.md)
+- Maps, costmaps and learned navigation: [Perception for Mobile Navigation](02_perception_for_mobile_navigation.md)
+- Delay, stability and safety filters: [Closed Loop Robot Vision](07_closed_loop_robot_vision.md)
+- Timing on real hardware: [Compute, Latency and Deployment](../09_robot_platforms_and_hardware/05_compute_latency_and_deployment.md)
 
 ## Core Technical Ideas
 
@@ -193,9 +260,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Learning robust perceptive locomotion for quadrupedal robots in the wild, Science Robotics 2022](https://arxiv.org/abs/2201.08117)
+- [OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
+- [HomeRobot: Open-Vocabulary Mobile Manipulation, 2023](https://arxiv.org/abs/2306.11565)
+- [Mobile ALOHA: Learning Bimanual Mobile Manipulation with Low-Cost Whole-Body Teleoperation, 2024](https://arxiv.org/abs/2401.02117)
+- [The Marathon 2: A Navigation System (Nav2), IROS 2020](https://arxiv.org/abs/2003.00368)
+- [Franka Control Interface documentation](https://frankarobotics.github.io/docs/overview.html)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

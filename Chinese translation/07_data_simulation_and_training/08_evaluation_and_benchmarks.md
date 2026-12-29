@@ -1,9 +1,9 @@
 # 评估与基准
 
-> **英文原文：** [Evaluation and Benchmarks](../../robotics-cv-knowledge-base/07_data_simulation_and_training/08_evaluation_and_benchmarks.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估评估与基准，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Evaluation and Benchmarks](../../robotics-cv-knowledge-base/07_data_simulation_and_training/08_evaluation_and_benchmarks.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“评估与基准”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [自监督机器人感知](07_self_supervised_robot_perception.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,76 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就评估与基准而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+机器人评测是一个样本少、结果为二值的测量问题。本节给出相关计算、仿真能替代什么，以及一套协议。
+
+### 指标
+
+- **成功率**需要书面的判定条件和时间限制。它会掩盖差一点成功的情况。
+- **分阶段得分或部分得分**按完成的子目标给分。它能区分“从未够到杯子”和“在最后把它掉了”。
+- **吞吐量**即每小时成功次数，计入失败和重置，这才是部署真正购买的东西。
+- **平均干预间隔时间**比按轨迹计算的成功率更适合连续运行。
+- **成对偏好**通过 Bradley-Terry 或 Elo 模型给出排名，即使评测者自行选择任务也可以。它不能说明最好的策略有多好。
+
+### 需要多少次试验？
+
+假设一个策略在 20 次试验中成功 16 次。对于 $`n`$ 次试验中的 $`k`$ 次成功，令 $`\hat p=k/n`$、$`z=1.96`$，Wilson 区间为
+
+```math
+\frac{\hat p+\frac{z^2}{2n}\pm z\sqrt{\frac{\hat p(1-\hat p)}{n}+\frac{z^2}{4n^2}}}{1+\frac{z^2}{n}} .
+```
+
+当 $`\hat p=0.8`$、$`n=20`$ 时，中心为 0.752，半宽为 0.167，因此区间为 58% 到 92%。由 20 次试验得到的“80% 成功率”，与一个五次中失败两次的策略是相容的。
+
+| 观测到 80% 时的试验次数 | 95% 区间 |
+|---|---|
+| 10 | 49% 至 94% |
+| 20 | 58% 至 92% |
+| 50 | 67% 至 89% |
+| 100 | 71% 至 87% |
+
+比较两个策略需要更多试验。在 5% 显著性水平和 80% 检验功效下，*每个策略*所需的试验次数为：区分 50% 与 80% 约 39 次，区分 70% 与 90% 约 62 次，区分 80% 与 90% 约 200 次，区分 70% 与 80% 约 290 次。18/20 对 14/20 的结果，其双侧 Fisher 检验 $`p`$ 值为 0.24。
+
+高可靠性的证明成本最高。如果 $`n`$ 次试验中没有任何失败，成功率的 95% 下界为 $`0.05^{1/n}`$。要声称达到 99%，需要连续成功 298 次。
+
+有两个习惯能节省试验。在相同的、拍过照的初始状态上交替运行各策略，可以消除共同的变化。如果想提前停止，就使用序贯检验：不断追加试验直到结果看起来显著，会抬高假阳性率。STEP（2025）对此进行了校正，所需试验比早先的序贯检验最多少 32%。
+
+### 仿真能替代真实试验吗？
+
+在较窄的设置中，它可以对策略排名。SimplerEnv（CoRL 2024）重建了 Google Robot 和 WidowX 的场景，通过系统辨识匹配控制器，并把真实背景贴在仿真物体后面。有两个指标描述一致程度：
+
+- 仿真成功率与真实成功率之间的 Pearson $`r`$，在 Google Robot 任务上平均为 0.92；
+- 平均最大排名违背（mean maximum rank violation），即因排序错误而损失的真实性能，其值为 0.056（0 表示完美）。
+
+在相同的六个策略上，验证损失的 $`r=0.31`$，用它来选择模型依据不足。PolaRiS（2025 年 12 月）用高斯泼溅从一段短视频扫描中构建场景，并让策略在少量仿真数据上联合训练。它报告与真实测试的平均 $`r=0.9`$，与 RoboArena 得分的相关为 0.98。
+
+有三点需要注意。每个相关系数都只基于少数几个策略。策略质量差距大时，即使水平接近的竞争者被排错，$`r`$ 也会很大。任务大多是刚体的抓取、放置和抽屉任务。应当用仿真淘汰较弱的检查点，用硬件比较最后的两三个。
+
+### 基准
+
+| 基准 | 内容 | 协议 | 注意事项 |
+|---|---|---|---|
+| LIBERO（2023） | 130 个任务，每个 50 条示范 | 在训练任务上、以新的初始状态测成功率 | 已饱和，且容易靠记忆通过 |
+| CALVIN（2021） | 4 个相关场景中的 34 个任务 | 1,000 条由 5 条指令组成的链，统计平均完成长度 | 在 ABC 上训练、在 D 上测试是更难的划分 |
+| RLBench（2019） | 100 个任务，示范由运动规划器生成 | 成功率，常在任务子集上测 | 脚本数据有利于关键帧方法 |
+| RoboCasa（2024） | 120 个场景中的 100 个厨房任务 | 原子任务与复合任务的成功率 | 生成数据的质量 |
+| SimplerEnv（2024） | Bridge 和 Google Robot 场景的数字副本 | 成功率，并与真实结果比较 | 仅限零样本策略；刚体物体 |
+| LIBERO-Plus（2025） | 10,030 个经过扰动的 LIBERO 任务 | 7 种扰动类型各自的成功率 | 与 LIBERO 共用资产和动作 |
+| RoboArena（2025） | 用户在 DROID 机器人上自选任务 | 成对比较；论文中为 612 次 | 仅限配备 DROID 相机的 Franka |
+
+### 记忆化
+
+LIBERO 在其训练任务上测试，物体位置只有微小变化，因此回放一条轨迹就能得到高分。LIBERO-PRO（2025 年 10 月）直接检验了这一点。在标准协议上超过 90% 的模型，在其泛化设置中降到 0%，该设置会改变物体、初始状态、指令和环境；而且在目标被替换之后，它们仍会继续抓取。因此，单凭很高的 LIBERO 得分，除了说明训练代码能正常运行外，几乎说明不了什么。应当同时报告 LIBERO-Plus 或 LIBERO-PRO。各项扰动的单独结果列在[泛化的层级](../06_vla_and_embodied_foundation_models/08_levels_of_generalization.md)中。
+
+### 经得起检验的协议
+
+1. 在训练结束之前，确定任务、成功判定条件、时间限制、初始状态和试验次数。
+2. 用仿真或自动化工作单元为每种方法选出一个检查点。AutoEval（2025）在其 Bridge 单元上把人工监督时间减少了 99% 以上。
+3. 对于核心结论，每个策略至少进行 50 次真实试验，分布在至少五个场景或物体集上，交替运行各策略，并对运行的是哪一个保密。
+4. 包含一个由你在相同数据上微调的强基线，以及一个简单对照，例如回放一条示范。
+5. 用反事实指令测试语言能力，并测试一种视觉变化，例如移动相机。
+6. 公布试验表和全部视频，包括失败的视频。
 
 ## 核心技术思想
 
@@ -94,14 +163,14 @@
 - **RoboArena**（arXiv 2506.18123，CoRL 2025）
   - 评测者自行选择任务和场景，在 DROID 平台上进行盲测成对 A/B 比较。
   - 偏好被汇总为全局排名。
-- **RoboChallenge / Table30**（arXiv 2510.17950）：在远程实体机器人上运行提交的策略。
+- **RoboChallenge / Table30**（arXiv 2510.17950）：在线托管实体机器人。参与者通过 API 用自己的策略控制这些机器人，无需交出模型权重。
 
 **大型标准化套件**
 
 - **BEHAVIOR Challenge 2025**（NeurIPS 2025）
-  - 50 个完整长度的家庭任务，采用部分得分的 Q-score。
-  - 据报道，获胜方案（一个基于 π0.5 的参赛方案）得分约 26%，表明长时程家庭自主能力仍相距甚远。
-- **GM-100**（上海交通大学）：100 个真实世界任务，已被多篇 2026 年的 VLA 论文用作基准。
+  - 仿真环境中的 50 个完整长度家庭任务，采用部分得分的 Q-score 计分。
+  - 获胜方案基于 π0.5，得分约 26%（arXiv 2512.06951），表明长时程家庭自主能力仍相距甚远。
+- **GM-100**（上海交通大学，arXiv 2601.11421）：100 个真实世界任务，用于 Ant Group 的 LingBot-VLA 评测。
 
 **学习式评估器**
 
@@ -113,14 +182,39 @@
 **饱和与新的声称**
 
 - LIBERO 实际上已饱和，报告的平均成功率达到 98% 及以上。
-- 公司在 RoboArena 或其他竞技场上的排行榜声称（例如 DreamZero 的声称），应对照该竞技场自身公布的排名及日期进行核实。
+- 公司在 RoboArena 或其他竞技场上的排行榜声称（例如有关 DreamZero 的声称），应对照该竞技场自身公布的排名及日期进行核实。
+
+**更新：2026 年 10 月至 12 月**
+
+**接受审查的基准**
+
+- [一篇 CoRL 2026 oral 论文](https://arxiv.org/abs/2606.04233)审查了五个仿真基准。一个没有语言编码器的 0.09B 参数探针模型，在 LIBERO 上的得分达到或接近已报告的最佳结果；已报告的 LIBERO 提升大多无法证明具有统计显著性。
+- [LIBERO-PRO](https://arxiv.org/abs/2510.03827) 表明，超过 90% 的模型在合理改动下会跌至 0%。
+- [一项敏感性研究](https://arxiv.org/abs/2611.38676)发现，两个策略在 LIBERO-Object 上同为约 98%，在其他可行摆放位置上却分别为 22.1% 和 89.5%。
+
+**实体试验**
+
+- [PhAIL](https://arxiv.org/abs/2612.16633)：在 289 项任务上进行 3,800 次试验，并给出 95% 区间。自主系统最多完成 37% 的多步任务，而人类遥操作员的总体完成率为 95.6%。
+- [RoboArena](https://robo-arena.github.io/)：2026 年 12 月 29 日，Spirit v1.6 和 DreamZero 领先，两者区间重叠。网站显示此前 30 天内没有策略服务器在线，因此排名可能已经冻结。
+
+**长任务**
+
+- [2026 年 BEHAVIOR Challenge](https://behavior.stanford.edu/challenge/) 包含 100 项仿真家庭任务。获胜方案的 Q-score 为 0.683，完整完成了 48.2% 的任务。任务集与 2025 年不同，因此分数不能直接比较。
+- [获胜系统](https://arxiv.org/abs/2612.35965)让一个冻结的视觉语言智能体编写并修改经典的感知与规划程序，并在合适时调用学习得到的策略。
+
+**以仿真作为替代**
+
+- [TRI 的 Raiden 研究](https://arxiv.org/abs/2612.36361)将 3,150 次真实执行与仿真执行配对，得到各任务相关系数的均值为 0.82 至 0.86。
+- PhAIL 发现，公开的仿真排行榜与其实体排名之间只有较弱的一致性（Kendall tau 为 0.42-0.50）。
+
+**来源：** [RoboArena](https://arxiv.org/abs/2506.18123) · [RoboChallenge / Table30](https://arxiv.org/abs/2510.17950) · [BEHAVIOR Challenge 2025](https://behavior.stanford.edu/challenge/archive/2025/index.html) · [BEHAVIOR 2025 winning entry](https://arxiv.org/abs/2512.06951) · [GM-100](https://arxiv.org/abs/2601.11421) · [Veo policy evaluator](https://arxiv.org/abs/2512.10675) · [Ctrl-World](https://arxiv.org/abs/2510.10125) · [RoboJEPA](https://arxiv.org/abs/2610.10515)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
@@ -134,6 +228,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -168,9 +263,17 @@
 
 ## 延伸阅读
 
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, arXiv 2024](https://arxiv.org/abs/2409.09491)
+- [Is Your Imitation Learning Policy Better than Mine? Policy Comparison with Near-Optimal Stopping (STEP), arXiv 2025](https://arxiv.org/abs/2503.10966)
+- [Evaluating Real-World Robot Manipulation Policies in Simulation (SimplerEnv), CoRL 2024](https://arxiv.org/abs/2405.05941)
+- [PolaRiS: Scalable Real-to-Sim Evaluations for Generalist Robot Policies, arXiv 2025](https://arxiv.org/abs/2512.16881)
+- [RoboArena: Distributed Real-World Evaluation of Generalist Robot Policies, CoRL 2025](https://arxiv.org/abs/2506.18123)
+- [LIBERO-PRO: Towards Robust and Fair Evaluation of Vision-Language-Action Models Beyond Memorization, arXiv 2025](https://arxiv.org/abs/2510.03827)
+- [LIBERO: Benchmarking Knowledge Transfer for Lifelong Robot Learning, NeurIPS 2023](https://arxiv.org/abs/2306.03310)
+- [AutoEval: Autonomous Evaluation of Generalist Robot Manipulation Policies in the Real World, arXiv 2025](https://arxiv.org/abs/2503.24278)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

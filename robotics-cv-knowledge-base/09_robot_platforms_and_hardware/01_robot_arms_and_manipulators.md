@@ -1,8 +1,8 @@
 # Robot Arms and Manipulators
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Robot Arms and Manipulators must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** Embodiment determines observability, action space, control rate, data compatibility, and which visual errors become dangerous. Robot Arms and Manipulators must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Overview](00_overview.md), [Humanoid Platforms](02_humanoid_platforms.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,69 @@ Hardware is part of the learning problem. Camera placement trades field of view 
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For robot arms and manipulators, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Three classes of arm
+
+- **Industrial cobots** (UR5e, xArm) use geared joints with position control inside and expose streaming position, velocity or trajectory interfaces. They are stiff, repeatable and built for long duty cycles.
+- **Torque-controlled research arms** (Franka FR3, Kinova Gen3, KUKA LBR iiwa) have a torque sensor in every joint. The controller can regulate force and impedance along the whole arm and detect contact anywhere on it.
+- **Low-cost arms** (ViperX, WidowX AI, PiPER, YAM, SO-101) use smart servos or compact brushless actuators with modest gear ratios. They trade precision for price and tolerate being backdriven by an operator, which makes leader-follower teleoperation cheap.
+
+### Common research arms
+
+Manufacturer figures, checked 2026-12-29. "n/p" means not published on the pages opened.
+
+| Arm | DoF, payload, reach | Repeatability | Control interface |
+|---|---|---|---|
+| Franka FR3 | 7, 3 kg, 855 mm | ±0.1 mm | FCI: 1 kHz joint torque, position, velocity, Cartesian |
+| Universal Robots UR5e | 6, 5 kg, 850 mm | ±0.03 mm | RTDE, up to 500 Hz; force/torque sensor at the tool flange |
+| UFACTORY xArm 7 | 7, 3.5 kg, 700 mm | ±0.1 mm | Vendor SDK, ROS 2 packages |
+| Kinova Gen3 (7-DoF) | 7, 2 kg full range or 4 kg mid-range, 902 mm | 1.0 mm at 2σ (0.1 mm for the 6-DoF version) | Kortex API, 1 kHz low-level including torque |
+| Trossen ViperX 300 S | 6, 0.75 kg, 750 mm | 1 mm | Serial servo bus; ALOHA drives it at 50 Hz |
+| Trossen WidowX AI | 6, 1.5 kg, 700 mm | 1 mm | Vendor SDK |
+| AgileX PiPER | 6, 1.5 kg, 626 mm | ±0.1 mm | CAN bus |
+| I2RT YAM | 6, 2 kg nominal, 750 mm | n/p | CAN bus at 1 Mbit/s, joint PD with gravity compensation |
+| SO-101 | 5 plus gripper, n/p, n/p | n/p | Six STS3215 serial servos |
+
+In late 2026 Universal Robots lists the UR7e (7.5 kg) where the UR5e used to be. Its reach appears as 850 mm or, under a revised measuring method, 920 mm. Many papers still report the UR5e.
+
+Repeatability is the spread when returning to the same joint command. It says nothing about absolute accuracy, which is usually worse and depends on calibration. The ALOHA paper quotes 5 to 8 mm accuracy for arms whose data sheet states 1 mm repeatability.
+
+### Feeling contact
+
+The joint dynamics with contact are
+
+```math
+\tau = M(q)\ddot q + C(q,\dot q)\dot q + g(q) + \tau_f - J(q)^{\top} F_{\mathrm{ext}}.
+```
+
+To recover $`F_{\mathrm{ext}}`$ you need a good estimate of $`\tau`$ and of friction $`\tau_f`$. Three options exist:
+
+1. **Link-side joint torque sensors** (Franka, Kinova) measure after the gearbox, so friction largely drops out.
+2. **A wrist force/torque sensor** (built into the UR e-Series) is clean at the tool but blind to contact on the forearm.
+3. **Motor current** (most low-cost arms) is free but contaminated by gear friction. It detects a collision and little more, unless gear ratios are low.
+
+**Backdrivability** follows from the reflected inertia $`N^2 I_m`$ for gear ratio $`N`$ and rotor inertia $`I_m`$, plus friction. A 100:1 strain-wave gear multiplies rotor inertia by 10,000. A 9:1 planetary multiplies it by 81. High-ratio arms can still feel soft, but only through active torque control, which has limited bandwidth on impact.
+
+### Grippers and hands
+
+- **Parallel jaw** is the default. The Robotiq 2F-85 opens 85 mm and grips with 20 to 235 N. One actuated degree of freedom keeps grasp planning and policy learning simple.
+- **Suction** beats jaws on flat, sealed surfaces and fails on porous or wrinkled ones.
+- **Multi-finger hands** add in-hand reorientation and tool use. LEAP Hand can be built for about 2,000 USD according to its authors, the Allegro V5 has 16 degrees of freedom, Sharpa's Wave has 22 active and weighs 1.3 kg, and the Shadow hand has 20 actuated and weighs 4.3 kg. Check the mass against the arm payload first.
+
+Hands are contested. They widen the task range and allow use of human video, yet they also multiply the action dimension, occlude the object, and wear faster. For pick, place and simple insertion a good parallel gripper remains the stronger baseline.
+
+### What the arm means for vision
+
+- **Camera on the wrist or outside.** A wrist camera sees the contact region and needs a gripper-to-camera transform. An external camera sees the scene and needs a base-to-camera transform. Bimanual rigs normally use both.
+- **Calibration relies on forward kinematics.** With a 1 mm arm, hand-eye calibration cannot be better than the kinematic error that enters it. Use more poses with large rotations, and recalibrate after a collision.
+- **Fingers block the view.** ALOHA replaced the stock fingers with see-through ones for this reason. Long, thin fingers and an offset camera help more than higher resolution.
+- **Joint limits and singularities restrict viewpoints.** A seventh joint lets the arm move the elbow out of the camera's line of sight without moving the tool.
+- **Control rate and camera rate differ by 10 to 30 times.** Interpolate policy targets and keep compliance in the inner loop, as described in [closed-loop robot vision](../08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md).
+
+### Sensible defaults
+
+For contact-rich research with force control, use a Franka-class arm. For large demonstration collection, use two low-cost arms with matched leaders (ALOHA or GELLO style). For a product with tight cycle time, use an industrial cobot with a wrist force sensor.
 
 ## Core Technical Ideas
 
@@ -198,9 +260,15 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Franka Control Interface documentation](https://frankarobotics.github.io/docs/overview.html)
+- [Universal Robots RTDE guide](https://docs.universal-robots.com/tutorials/communication-protocol-tutorials/rtde-guide.html)
+- [LeRobot: SO-101 build and calibration](https://huggingface.co/docs/lerobot/so101)
+- [I2RT YAM documentation](https://doc.i2rt.com/products/yam)
+- [GELLO: A General, Low-Cost, and Intuitive Teleoperation Framework, 2023](https://arxiv.org/abs/2309.13037)
+- [LEAP Hand: Low-Cost, Efficient, and Anthropomorphic Hand for Robot Learning, 2023](https://arxiv.org/abs/2309.06440)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

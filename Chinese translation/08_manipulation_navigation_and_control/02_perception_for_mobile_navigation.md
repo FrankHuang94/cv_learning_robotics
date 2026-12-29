@@ -1,9 +1,9 @@
 # 面向移动导航的感知
 
-> **英文原文：** [Perception for Mobile Navigation](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估面向移动导航的感知，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Perception for Mobile Navigation](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/02_perception_for_mobile_navigation.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“面向移动导航的感知”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [面向操作的感知](01_perception_for_manipulation.md)、[双臂与灵巧任务](03_bimanual_and_dexterous_tasks.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,71 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 度量地图回答自由空间在哪里，拓扑地图编码连通性，语义地图支持任务查询。开放词汇地图将与语言对齐的特征附着到 3D 位置上，但相似度既不意味着可通行，也不意味着物体当前仍然存在。长期运行的机器人需要变化检测、遗忘策略、来源追溯（provenance），并需要将情景记忆与语义记忆区分开来。
+
+## 专题内容
+
+### 定位：两个坐标系满足两种需求
+
+导航栈维护两份估计。里程计坐标系平滑但会漂移；地图坐标系通过与地图匹配或回环检测得到修正，因此可能跳变。控制器在里程计坐标系中跟踪路径，目标则存放在地图坐标系中。漂移为行驶距离的 1% 时，5 m 之内无关紧要，100 m 之后就是 1 m，因此长路线需要地图或回环检测。
+
+[ORB-SLAM3](https://arxiv.org/abs/2007.11898) 报告，其双目惯性 SLAM 在 EuRoC 无人机序列上的平均误差为 3.5 cm，在单个房间内的手持序列上为 9 mm。在空白走廊、人群中和光照变化下，表现会更差。
+
+### 代价地图与移动障碍物
+
+代价地图是一种栅格，它在静态地图上叠加由实时传感器得到的障碍物层，再按安全裕度对障碍物进行膨胀。[Nav2 默认值](https://raw.githubusercontent.com/ros-navigation/navigation2/main/nav2_bringup/params/nav2_params.yaml)（2026 年 12 月读取）采用 5 cm 栅格、以 5 Hz 更新的 3 m × 3 m 局部窗口、0.7 m 的膨胀半径，以及一个 20 Hz 的采样控制器，每次对 2,000 条时长 2.8 s 的轨迹打分。默认限速为 0.5 m/s。
+
+停车距离可以说明这些数值何时必须改变：
+
+```math
+d_{\text{stop}} = v\,t_r + \frac{v^2}{2a}
+```
+
+速度为 1.5 m/s、反应时间 0.3 s、制动减速度 1 m/s² 时，机器人需要 1.6 m。局部窗口向前只有 1.5 m。一个以 1.4 m/s 迎面走来的人，在机器人停下之前的 1.8 s 内又会走过 2.5 m。因此更快的机器人需要更大的窗口，并且要预测人的运动。
+
+常见故障包括：由于再没有射线穿过而永远不被清除的栅格、玻璃和镜子、高于 2D 激光雷达平面的桌面，以及低于该平面的落差。
+
+### 什么任务用什么表示
+
+| 表示 | 适用场景 | 失效场景 | 典型频率 |
+|---|---|---|---|
+| 2D 代价地图 | 平坦地面上的轮式底盘 | 悬空物、楼梯、玻璃 | 5 到 20 Hz |
+| 高程图（2.5D） | 崎岖地面上的足式机器人 | 植被、积雪、漂移、悬空物 | 15 到 50 Hz |
+| 第一人称深度策略 | 沟壑、楼梯、跑酷 | 与仿真器不同的地形、深度缺失 | 相机 10 Hz，策略 50 Hz |
+| 目标图像策略 | 仅用 RGB 重复已知路线 | 场景改变；没有度量保证 | 约 4 Hz |
+| 视觉语言模型 | 遵循指令 | 延迟、长路线、纠错 | 约 1 到 3 Hz |
+
+### 学习型视觉导航
+
+- **[ViNT](https://arxiv.org/abs/2306.14846)**（CoRL 2023）是一个 3100 万参数的 Transformer，用来自 8 种机器人平台的 100 多小时数据训练。它接收目标图像，以 4 Hz 输出路径点，并通过由图像构成的拓扑图到达远处目标。
+- **[NoMaD](https://arxiv.org/abs/2310.07896)**（2023 年）用一个扩散策略同时完成探索和到达目标。它有 1900 万参数，报告的探索成功率为 98%，每次运行碰撞 0.2 次；作为对照，3.35 亿参数的子目标扩散基线为 77% 和 1.7 次。
+- **[NaVILA](https://arxiv.org/abs/2412.04453)**（2024 年）让视觉语言模型输出“右转 30 度”之类的短指令，由强化学习得到的行走策略执行。它仅用单目 RGB 视图在 R2R-CE 基准上达到 54% 的成功率，在 25 条真实指令上达到 88%。该模型在 RTX 4090 上大约每秒运行 1 帧。
+
+这些方法都不提供安全间距保证，因此底层仍应保留几何碰撞检查。
+
+### 足式机器人的感知
+
+[Miki 等人](https://arxiv.org/abs/2201.08117)（Science Robotics 2022）从 20 Hz 的高程图中采样每只脚周围的地形高度，输入 50 Hz 的策略。该控制器能可靠地攀上 30.5 cm 的台阶；仅用本体感觉的基线在 20 cm 时就开始退化。它还完成了 2.2 km 的山地徒步，全程没有摔倒。用被破坏的高度数据训练，使策略学会在地图出错时退回到本体感觉。
+
+[Agarwal 等人](https://arxiv.org/abs/2211.07638)（CoRL 2022）去掉了地图。前置深度相机输入一个循环策略，该策略必须记住此刻已位于后脚下方的地形。一台站立高度 40 cm 的机器人攀上了 26 cm 的障碍物。地图更便于检查，也更便于与规划器共享；深度策略能容忍漂移，反应也更快。
+
+### 指标
+
+ObjectNav 要求智能体找到某一类别的一个实例。成功通常要求停在距物体约 1 m 以内，物体可见，并发出明确的停止指令。效率用下式衡量：
+
+```math
+\text{SPL} = \frac{1}{N}\sum_{i=1}^{N} S_i\,\frac{\ell_i}{\max(p_i,\ell_i)}
+```
+
+其中 $`S_i`$ 表示是否成功，$`\ell_i`$ 是最短路径长度，$`p_i`$ 是实际路径长度。一个每次都成功但路径长一倍的智能体得分为 0.5。SPL 不计转向和时间，而且[在不同回合之间方差很大](https://arxiv.org/abs/2006.13171)。视觉语言导航还增加了以米为单位的导航误差，以及衡量路线忠实度的 nDTW。
+
+### 仿真中的哪些结论能够迁移
+
+- [Gervet 等人](https://arxiv.org/abs/2212.00922)在六个未见过的家庭中测试了 ObjectNav。模块化系统从仿真中的 81% 升至 90%，而端到端策略从 77% 降至 23%。模块化系统剩余的错误大多来自深度感知。
+- [Kadian 等人](https://arxiv.org/abs/1912.06321)在一个房间及其仿真副本中运行了九个模型。两者的成功率相关系数只有 0.18，因为智能体利用了沿墙滑行的漏洞。调整仿真器后，相关系数升至 0.844。
+
+端到端导航是否天生脆弱仍有争议。后来的 RGB 策略，如 [SPOC](https://arxiv.org/abs/2312.02976) 和 NaVILA，确实能够迁移，它们使用了多样得多的数据和预训练编码器。
+
+**默认选择：** 激光雷达或双目定位，带采样控制器的代价地图，以及只负责提出目标的语义层。
 
 ## 核心技术思想
 
@@ -84,6 +149,16 @@
 5. 性能如何随任务多样性、环境多样性、具身形态多样性和轨迹数量的独立变化而扩展？
 6. 哪些失效能够被足够早地检测出来，从而实现拒绝执行、重新规划或请求人类协助？这些安全措施的代价又是什么？
 
+## 近期进展（2025 年中至 2026 年 12 月）
+
+- **导航基础模型**
+  - [NaVILA](https://arxiv.org/abs/2412.04453) 与 [Uni-NaVid](https://arxiv.org/abs/2412.06224)（均为 RSS 2025）分别把 VLA 用于足式机器人，以及用于同时处理多种导航任务。
+  - [NavFoM](https://arxiv.org/abs/2509.12129)（ICLR 2026）用来自四足机器人、无人机、轮式机器人和汽车的 800 万个样本训练同一个模型。
+  - [DualVLN](https://arxiv.org/abs/2512.08186)（ICLR 2026）把慢速的路径点规划器与快速的扩散策略配对使用。
+  - [Alpamayo 2 Edge for Robotics](https://huggingface.co/nvidia/Alpamayo2-Edge-Robotics)（NVIDIA，2026 年 12 月）参数量为 2.6B，报告在仿真中的 R2R-CE 上成功率为 73.1%。
+- **一项独立的实地测试。** [一项针对五个导航模型的研究](https://arxiv.org/abs/2603.25937)在五种环境中用两台机器人做了测试，发现碰撞频繁、相似地点会被混淆，并且在图像模糊和阳光眩光下会失效。
+- **新基准。** [SidewalkBench](https://arxiv.org/abs/2606.16953)（CoRL 2026）在仿真户外场景中测试了九个模型，指出行人和长路线是主要瓶颈。[NavVerse](https://arxiv.org/abs/2607.19695) 运行 10,000 个从室内到室外的回合。
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -134,9 +209,17 @@
 
 ## 延伸阅读
 
+- [The Marathon 2: A Navigation System (Nav2), IROS 2020](https://arxiv.org/abs/2003.00368)
+- [ViNT: A Foundation Model for Visual Navigation, CoRL 2023](https://arxiv.org/abs/2306.14846)
+- [NoMaD: Goal Masked Diffusion Policies for Navigation and Exploration, 2023](https://arxiv.org/abs/2310.07896)
+- [NaVILA: Legged Robot Vision-Language-Action Model for Navigation, 2024](https://arxiv.org/abs/2412.04453)
+- [Elevation Mapping for Locomotion and Navigation using GPU, 2022](https://arxiv.org/abs/2204.12876)
+- [Legged Locomotion in Challenging Terrains using Egocentric Vision, CoRL 2022](https://arxiv.org/abs/2211.07638)
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [ObjectNav Revisited: On Evaluation of Embodied Agents Navigating to Objects, 2020](https://arxiv.org/abs/2006.13171)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

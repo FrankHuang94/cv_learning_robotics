@@ -1,9 +1,9 @@
 # 仿真平台
 
-> **英文原文：** [Simulation Platforms](../../robotics-cv-knowledge-base/07_data_simulation_and_training/04_simulation_platforms.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估仿真平台，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Simulation Platforms](../../robotics-cv-knowledge-base/07_data_simulation_and_training/04_simulation_platforms.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 制约机器人学习的与其说是原始模型容量，不如说是昂贵的带动作标注轨迹、不一致的具身形态、稀少的失败样本以及薄弱的评测。评估“仿真平台”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [跨具身数据集](03_cross_embodiment_datasets.md)、[仿真到现实与域随机化](05_sim2real_and_domain_randomization.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,63 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就仿真平台而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+机器人仿真器由三部分组成：计算运动和接触的物理引擎、产生传感器数据的渲染器，以及带有资产的任务代码。应根据你的项目对哪一部分要求最高来选择。
+
+### 引擎如何处理接触
+
+刚体接触有三个教科书式的条件。物体互不穿透，接触力只能推不能拉，物体分离时力为零（Signorini 条件）：
+
+```math
+0\le \phi \;\perp\; \lambda_n \ge 0 .
+```
+
+摩擦力保持在摩擦锥 $`\|\lambda_t\|\le\mu\lambda_n`$ 之内，并与滑动方向相反。精确求解这三个条件是一个非线性互补问题，它很难求解，有时还没有唯一解，因此每个引擎都会放宽某些条件。
+
+- **迭代式硬接触**（PhysX、Bullet、ODE、DART）。投影高斯-赛德尔求解器逐个扫过各接触点。它速度快，并且可以提前停止，代价是残余误差，表现为堆叠时的抖动和抓取时的打滑。
+- **凸软接触**（MuJoCo）。放弃严格互补性使问题成为凸问题，具有唯一解和良定义的逆。接触会略带柔性，必须调节刚度设置以避免明显的穿透或缓慢滑移。
+- **柔性接触面片**（Drake 的 hydroelastic）。力是接触面积上的压力分布，能得到稳定的抓取和真实的扭转摩擦，但成本更高。
+
+2023 年对这些模型的一项比较得出结论：目前没有完全令人满意的方法，每一种都要在精度、鲁棒性或速度上有所放弃。
+
+### 平台比较
+
+| 平台与引擎 | 接触 | GPU 并行与渲染 | 最适合 |
+|---|---|---|---|
+| MuJoCo，配合 MJX 和 MuJoCo Warp | 凸软接触；布料和软体 | GPU 上数千个并行世界；基本的 OpenGL，Playground 中有批量渲染器 | 控制研究、快速运动训练、可读的模型 |
+| Isaac Sim 上的 Isaac Lab（PhysX） | 硬接触，用于紧配合的符号距离碰撞，FEM 软体 | GPU 物理，分块式光线追踪相机 | 带视觉的大规模强化学习、装配、人形机器人 |
+| ManiSkill3（SAPIEN，PhysX） | 硬接触 | GPU 物理与渲染，每个环境可有不同场景，在其自身测试中 GPU 内存比同类少 2–3 倍 | 视觉操作强化学习、SimplerEnv |
+| Newton（基于 Warp 的多种求解器） | 用户可选 MuJoCo Warp、VBD、MPM 等，并可耦合使用 | GPU，部分可微 | 刚体、布料与颗粒混合的场景 |
+| Genesis World | 刚体、FEM、MPM、粒子和增量势接触 | GPU，支持多家厂商；自有渲染器 | 多材料场景 |
+| Drake | 点接触或 hydroelastic 接触 | CPU；基本相机 | 规划、轨迹优化、接触分析 |
+| robosuite、RoboCasa、LIBERO（MuJoCo） | 与 MuJoCo 相同 | CPU 实例，简单渲染 | 模仿学习基准 |
+| 用于 BEHAVIOR-1K 的 OmniGibson（PhysX 5） | 刚体、布料、流体，以及“已煮熟”等物体状态 | 一个房屋场景约每秒 60 帧 | 长时程家务任务 |
+| Habitat 3.0（Bullet） | 以运动学或简单刚体接触为主 | 在一块 GPU 上用 16 个环境约每秒 1,190 帧 | 导航、社交导航 |
+
+### 如何解读速度声称
+
+每秒帧数取决于接触数量、子步数、场景重置、传感器和并行世界的数量。一台什么都不接触的 Franka 机械臂算不上操作基准。最著名的例子是 2024 年 12 月的 Genesis 首个版本，它宣称在一个 Franka 场景上达到每秒 4300 万帧。ManiSkill3 的作者报告说，修正设置后该数字降到约 29 万，并且在抓取方块任务上，Genesis 比他自己的仿真器慢 3–10 倍。他是竞争者，但其代码是公开的，而且 Genesis 的代码此后已有大幅发展，因此应在你自己的场景上重新运行基准。
+
+要询问时间步长、求解器迭代次数、每个世界的接触数，以及是否渲染了图像。在基于视觉的训练中，渲染通常占主要开销。
+
+### 如何选择
+
+1. **基于本体感觉的腿式或全身控制：** Isaac Lab 或 MuJoCo Playground。两者都能在一块 GPU 上用几分钟到几小时完成训练。
+2. **用强化学习做基于视觉的操作：** ManiSkill3 或 Isaac Lab，因为渲染与物理计算同在 GPU 上运行。
+3. **模仿学习以及与已发表结果比较：** 使用该基准所用的仿真器。更换引擎会改变数值。
+4. **插入与装配：** Isaac Lab 中的符号距离碰撞，或用 Drake 做分析。对插孔做凸分解可能会把孔堵上。
+5. **布料、线缆、颗粒材料：** Newton 或 Genesis World，但要先用一段真实录像与仿真对照。
+6. **评测真实策略：** 对于刚体抓取放置，视觉匹配比物理细节更重要。SimplerEnv 用两种不同的物理引擎得到了相近的排名。
+
+### 仿真特有的错误
+
+- 时间步长过大会使薄物体从手指间穿过。把步长减半，检查成功率是否不变。
+- 质量比过大，例如 2 kg 的夹爪夹住 10 g 的螺钉，会使迭代求解器打滑。
+- 默认的摩擦和电枢惯量数值很少经过测量。调试策略之前，应先通过真实的扫频或正弦测试辨识关节摩擦、阻尼和延迟。
+- 用强化学习训练的策略会利用求解器的瑕疵，例如用力挤压物体直到它朝目标弹出。应观看执行过程，并把策略放到另一个引擎中回放，作为低成本的检验。
+
+向硬件的迁移在[仿真到现实与域随机化](05_sim2real_and_domain_randomization.md)中讨论。
 
 ## 核心技术思想
 
@@ -87,40 +143,49 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-仿真正在围绕 GPU 并行物理、开放标准和学习式世界模拟器进行整合。
+仿真已围绕 GPU 并行物理、开放标准和学习式世界模拟器完成整合。
 
 **物理引擎与模拟器**
 
-- **Newton：** 由 Disney Research、Google DeepMind 和 NVIDIA 基于 NVIDIA Warp 与 OpenUSD 构建的开源 GPU 物理引擎。它于 2025 年 9 月被贡献给 Linux Foundation，目前作为底层支撑 MuJoCo Warp 和 NVIDIA 的各模拟器。
+- **Newton：** 由 Disney Research、Google DeepMind 和 NVIDIA 基于 NVIDIA Warp 与 OpenUSD 构建的开放 GPU 物理引擎，于 2025 年 9 月贡献给 Linux Foundation。Newton 是位于多个求解器（包括 MuJoCo Warp）之上的统一层，NVIDIA 的 Isaac Lab 和 Isaac Sim 可以将其用作物理后端。
 - **NVIDIA Isaac Sim 与 Isaac Lab：**
   - Isaac Sim 5.0 与 Isaac Lab 2.2 在 SIGGRAPH（2025 年 8 月）上正式发布（GA），Isaac Sim 扩展同时开源。
-  - Isaac Lab 3.0 于 2026 年 3 月进入 beta 阶段，带有 Newton 后端。
-  - Isaac Sim 6.0 于 2026 年 6 月正式发布，集成了 Newton。
+  - Isaac Lab 3.0 于 2026 年 3 月开放早期访问，2026 年 10 月正式发布，可在 PhysX 与 Newton 后端之间切换。
+  - Isaac Sim 6.0 于 2026 年 6 月 8 日正式发布，对 Newton 后端提供实验性支持。6.3 版随后于 2026 年 12 月 18 日推出。
 - **MuJoCo Playground**（RSS 2025）将 MJX 与批量渲染相结合，并报告了基于状态和基于像素两种输入的零样本仿真到现实迁移。
-- **ManiSkill3** 报告其 GPU 并行操作仿真速度超过 30,000 FPS。
-- **Genesis：** 其背后的公司 Genesis AI 于 2025 年 7 月成立，获得 1.05 亿美元（$105M）种子轮融资。
+- **ManiSkill3** 报告，在其做过基准测试的操作环境中，速度可达 30,000 FPS 或更高。
+- **Genesis：** 其背后的公司 Genesis AI 于 2025 年 7 月公开亮相，并获得 1.05 亿美元种子轮融资。
 
 **任务套件**
 
 - **RoboCasa365**（ICLR 2026）将家庭操作扩展到 365 个任务和 2,500 个厨房，包含超过 600 小时的人类示范和 1,600 小时的合成示范，并提供排行榜。
 - **AgiBot 的 Genie Sim 3.0** 被用于纯仿真训练，该公司报告其可迁移到真实机器人。
-- **LeRobot v0.6** 在 `lerobot-eval` 下统一了六个仿真基准。
+- **LeRobot v0.6** 在 `lerobot-eval` 命令下新增了六个仿真基准。
 
 **学习式模拟器**
 
-学习式模拟器如今已成为一个互补类别：基于 Veo 的策略评估、Ctrl-World、Cosmos 和 Genie。由高斯泼溅构建的真实到仿真（real-to-sim）孪生同样属于此类；arXiv 2511.04665 报告，在软体任务上仿真成功率与真实成功率之间的相关系数至少为 0.897。它们提供外观真实感和低成本评测，但接触保真度仍是悬而未决的问题。
+学习式模拟器如今已成为一个互补类别：基于 Veo 的策略评估、Ctrl-World、Cosmos 和 Genie。由高斯泼溅构建的真实到仿真（real-to-sim）孪生也是如此；arXiv 2511.04665 报告，在三项软体任务上，仿真成功率与真实成功率之间的 Pearson 相关系数高于 0.9，而 Isaac Lab 基线为 0.24 到 0.65。它们提供外观真实感和低成本评测，但接触保真度仍是悬而未决的问题。
+
+**更新：2026 年 10 月至 12 月**
+
+- **Isaac Lab 3.0** 已宣布[于 2026 年 10 月 29 日可用](https://forums.developer.nvidia.com/t/nvidia-isaac-lab-3-0-now-available/387354)，3.1 版随后于 12 月推出。
+- **MuJoCo 4.0**（2026 年 11 月）新增了[塑性与推测性接触（speculative contact）](https://mujoco.readthedocs.io/en/stable/changelog.html)。4.2 版随后于 12 月推出。
+- **[Steel](https://www.skild.ai/blogs/steel)** 是 Skild AI 与 NVIDIA 为 Newton 开发的开放刚体求解器，报告在 20 项任务上的平均吞吐量为 PhysX 的 3.8 倍。该数字只涉及仿真速度。
+
+**来源：** [Newton joins the Linux Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-contribution-of-newton-by-disney-research-google-deepmind-and-nvidia-to-accelerate-open-robot-learning) · [Isaac Sim 5.0 and Isaac Lab 2.2 GA (NVIDIA)](https://developer.nvidia.com/blog/isaac-sim-and-isaac-lab-are-now-available-for-early-developer-preview/) · [Isaac Sim 6.0 release notes](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/overview/release_notes.html) · [MuJoCo Playground](https://arxiv.org/abs/2502.08844) · [ManiSkill3](https://arxiv.org/abs/2410.00425) · [RoboCasa365](https://arxiv.org/abs/2603.04356) · [Genie Sim 3.0](https://arxiv.org/abs/2601.02078) · [LeRobot v0.6.0](https://huggingface.co/blog/lerobot-release-v060) · [Gaussian-splat policy evaluation](https://arxiv.org/abs/2511.04665) · [Newton 1.0](https://developer.nvidia.com/blog/newton-adds-contact-rich-manipulation-and-locomotion-capabilities-for-industrial-robotics/) · [Isaac Sim 6.3 release notes](https://docs.isaacsim.omniverse.nvidia.com/6.3.0/overview/release_notes.html) · [MuJoCo changelog](https://mujoco.readthedocs.io/en/4.2.0/changelog.html)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
 | Domain Randomization | 2017 | 仿真到现实方法 | 通过大范围合成变化训练不变性 |
-| RoboNet | 2020 | 多机器人数据集 | 早期的大规模异构机器人视频 |
+| RoboNet | 2019 | 多机器人数据集 | 早期的大规模异构机器人视频 |
 | DROID | 2024 | 机器人数据集 | 在大量场景中采集多样化操作数据 |
 | Open X-Embodiment | 2023 | 数据混合 | 确立了跨机器人联合训练 |
 | Isaac Lab | 2024 | 仿真栈 | GPU 并行的机器人学习工作流 |
 | MuJoCo | 2012 | 仿真器 | 接触丰富的动力学与控制 |
 | Isaac Lab | 2024 | 仿真器 | GPU 并行的机器人学习工作流 |
+| ManiSkill3 | 2024 | 仿真器 | 面向接触密集型操作的 GPU 并行仿真与渲染 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -131,6 +196,7 @@
 | DROID | 真实场景（in-the-wild）操作 | 下游任务成功率 | 场景、任务与操作员多样 |
 | BridgeData V2 | 语言条件操作 | 策略成功率 | 覆盖广泛的桌面操作技能 |
 | RoboCasa | 仿真家庭操作 | 任务成功率 | 大规模程序化生成的场景与任务 |
+| RoboCasa365 | 家庭移动操作 | 任务成功率 | 2,500 个仿真厨房中的 365 个任务 |
 | RoboArena | 分布式真实机器人评估 | 成对偏好排名 | 以众包盲测 A/B 对比评估通用策略 |
 | BEHAVIOR Challenge 2025 | 长时程家务任务 | 部分得分 Q-score | 五十个完整长度任务暴露了长时程能力差距 |
 
@@ -165,9 +231,17 @@
 
 ## 延伸阅读
 
+- [Contact Models in Robotics: a Comparative Analysis, arXiv 2023](https://arxiv.org/abs/2304.06372)
+- [MuJoCo documentation: Computation](https://mujoco.readthedocs.io/en/stable/computation/index.html)
+- [Isaac Lab: A GPU-Accelerated Simulation Framework for Multi-Modal Robot Learning, arXiv 2025](https://arxiv.org/abs/2511.04831)
+- [ManiSkill3: GPU Parallelized Robotics Simulation and Rendering for Generalizable Embodied AI, RSS 2025](https://arxiv.org/abs/2410.00425)
+- [MuJoCo Playground, arXiv 2025](https://arxiv.org/abs/2502.08844)
+- [Newton physics engine](https://github.com/newton-physics/newton)
+- [Drake: Hydroelastic Contact User Guide](https://drake.mit.edu/doxygen_cxx/group__hydroelastic__user__guide.html)
+- [Analysis of the first Genesis speed claims, December 2024](https://stoneztao.substack.com/p/the-new-hyped-genesis-simulator-is)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

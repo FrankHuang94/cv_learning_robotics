@@ -1,9 +1,9 @@
 # 主要争论
 
-> **英文原文：** [Major Debates](../../robotics-cv-knowledge-base/00_scope_and_map/03_major_debates.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。评估主要争论，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Major Debates](../../robotics-cv-knowledge-base/00_scope_and_map/03_major_debates.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 本主题界定机器人优先的视觉研究议程应涵盖哪些内容，并防止以被动图像基准的评价逻辑替代具身证据。  
 > **相关章节：** [领域地图](02_field_map.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,62 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就主要争论而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+每个条目给出双方最有力的论据、现有的最佳证据，以及能够改变看法的实验。除非另有说明，结果均为作者自报。
+
+### 1. 模块化流水线还是端到端策略？
+
+- **支持模块化。** 模块可以单独测试，无需任务数据即可复用，并能由规划器加以约束。[Gervet 等人](https://arxiv.org/abs/2212.00922)在六个陌生住宅中寻找物体：模块化学习系统的成功率为 90%，而端到端策略从仿真中的 77% 降到机器人上的 23%。[OK-Robot](https://arxiv.org/abs/2401.12202) 未经训练，在十个家庭的拾取与投放任务上达到 58.5%。
+- **支持端到端。** 没有人能写出一件折到一半的衬衫的状态。[ACT](https://arxiv.org/abs/2304.13705) 从十分钟的示范中学会了装入电池等任务，成功率为 80-90%；[π0.5](https://arxiv.org/abs/2504.16054) 在训练数据中未出现过的家庭里完成了多阶段清洁。
+- **什么能定论。** 使用一种机器人、一组未见过的家庭和一份数据预算，由双方各自调优自己的系统，并记录每次失败的原因。答案很可能按任务划分：导航用模块化，接触用学习。
+
+### 2. 显式三维输入还是 RGB 图像？
+
+- **支持三维。** 深度消除了视角歧义。在 125 个仿真任务上，[Zhu 等人](https://arxiv.org/abs/2402.02500)发现点云常常优于 RGB 和 RGB-D，包括视角改变时。[DP3](https://arxiv.org/abs/2403.03954) 在每个任务只有十条示范的情况下完成了 72 个仿真任务中的大多数。
+- **支持 RGB。** 深度传感器在玻璃、光亮金属和细薄部件上会失效，而大多数大型机器人数据集和预训练编码器都是 RGB 的。[OpenVLA](https://arxiv.org/abs/2406.09246) 和 π0.5 仅凭图像即可泛化，[RoboArena](https://arxiv.org/abs/2506.18123) 的评估者也观察到，当前基于图像的策略能够应对多样的视角和背景。
+- **什么能定论。** 在真实机器人上为匹配的 2D 与 3D 策略绘制数据扩展曲线，并在新的相机位姿下评估。如果三维的优势随数据增长缩小到零，那么三维就是一种提高样本效率的手段。
+
+### 3. 仿真还是真实示范？
+
+- **支持仿真。** 标签和重置都是免费的。行走问题大体上就是这样解决的：在仿真中训练的控制器带着 ANYmal 完成了 [2.2 km 的山地徒步且没有跌倒](https://arxiv.org/abs/2201.08117)。[IndustReal](https://arxiv.org/abs/2305.17110) 把装配迁移到现实，600 次试验的成功率为 83-99%。
+- **支持真实数据。** 与柔软或形态多变的家居物品的接触很难仿真，场景的搭建成本也很高。[Lin 等人](https://arxiv.org/abs/2410.18647)使用 32 个真实环境、每个环境 50 条示范，在新环境中达到约 90% 的成功率。
+- **目前的综合做法。** 在两者上[联合训练](https://arxiv.org/abs/2503.24361)使真实性能平均提高 38%。
+- **什么能定论。** 给出一个兑换率：在真实成功率相同的前提下，多少小时的仿真可以替代一小时真实数据，并按任务类别报告。
+
+### 4. 人类视频能教会机器人行动吗？
+
+- **支持。** 人类视频便宜且多样。[EgoMimic](https://arxiv.org/abs/2410.24221) 发现，多一小时手部数据比多一小时机器人数据更有价值。[Kareer 等人](https://arxiv.org/abs/2512.22414)报告，一旦机器人预训练足够多样，来自人类视频的迁移就会出现，在仅见于人类数据的场景设置上性能接近翻倍。
+- **反对。** 视频不含力信息，手也不对。[Burns 等人](https://arxiv.org/abs/2312.12444)发现，用操作视频预训练的编码器在光照或纹理的微小变化下并不能可靠地保持有效。那些正面结果也依赖手部跟踪或大型机器人数据集。
+- **什么能定论。** 固定机器人数据集，逐步加入人类视频做消融，并在接触密集任务以及拾取放置任务上测试。
+
+### 5. 更多示范，还是从经验中学习？
+
+- **支持示范。** 模仿学习稳定且可预期。成功率随数据多样性上升，[TRI](https://arxiv.org/abs/2507.05331) 在盲测中发现，多任务预训练把所需的任务数据减少到原来的 1/3 至 1/5。
+- **支持经验。** 示范中很少包含失败，因此策略学不会恢复。[π\*0.6](https://arxiv.org/abs/2511.14759) 利用自主尝试和纠正，把最难任务的失败率大致减半。[HIL-SERL](https://arxiv.org/abs/2410.21845) 在真实机器人上进行 1-2.5 小时强化学习后，在单项任务上达到接近完美的成功率。
+- **什么能定论。** 把相同的操作员工时分别用于新示范或带纠正的尝试，并比较成功率高于 95% 时的失败率，两者的差异在那里应当最大。
+
+### 6. 扩散策略与流匹配策略为何有效？
+
+- **通行观点。** 它们能同时表示多个有效动作，而回归会把这些动作平均掉。[Diffusion Policy](https://arxiv.org/abs/2303.04137) 在 12 个任务上比先前方法平均提高 46.9%。
+- **质疑。** [Pan 等人](https://arxiv.org/abs/2512.01809)发现，收益来自带中间监督的迭代计算。他们的两步回归策略在常用基准上与流匹配策略相当。
+- **什么能定论。** 选用多模态程度经过测量的任务，在相同主干上比较单步、少步和生成式动作头。实际的利害在于推理延迟。
+
+### 7. 触觉是否必要？
+
+- **支持。** 夹爪会遮住接触部位。[3D-ViTac](https://arxiv.org/abs/2410.24091) 和 [Reactive Diffusion Policy](https://arxiv.org/abs/2503.02881) 在易碎物体和接触密集任务上优于纯视觉基线。在 [Amazon 的上架机器人](https://arxiv.org/abs/2505.04572)中，接触测量把自由空间估计的平均偏差从 36 mm 降到 0.15 mm，但离散程度仍在 35-40 mm 附近。
+- **反对。** 触觉皮肤会磨损，且个体之间存在差异。ACT 只用相机就能装入电池，IndustReal 则因成本、噪声和易损而有意避开力/力矩传感器。
+- **什么能定论。** 对同一策略，分别去掉触觉以及用另一次试验的记录替换触觉，并在数千次接触中测试，从而把传感器磨损计入。
+
+### 8. 仿真评估能否取代真实试验？
+
+- **支持。** [SIMPLER](https://arxiv.org/abs/2405.05941) 表明，在常见机器人配置上，仿真与真实的策略性能高度相关；[THE COLOSSEUM](https://arxiv.org/abs/2402.08191) 发现仿真与现实中扰动的影响相关（R² 为 0.614）。
+- **反对。** Gervet 等人发现，仿真与现实中的失败原因不同。在弱策略上测得的相关性，在排名真正重要的强策略之间未必成立。
+- **什么能定论。** 由仿真器对真实成功率高于 80% 的策略预先登记排名预测，再以 RoboArena 式的盲测加以检验。
+
+### 另有专门笔记的相关争论
+
+[通才模型与专才模型](../06_vla_and_embodied_foundation_models/07_generalist_vs_specialist.md)和[世界模型与 VLA 之争](../10_frontier_2024_2026/05_world_model_vs_vla.md)另行讨论。有两点已接近定论：在识别上，学习得到的视觉特征优于手工设计的特征；无论采用何种策略，硬性安全限制都应放在单独的、经过验证的层中。
 
 ## 核心技术思想
 
@@ -135,9 +190,17 @@
 
 ## 延伸阅读
 
+- [Navigating to Objects in the Real World, 2022](https://arxiv.org/abs/2212.00922)
+- [Point Cloud Matters: Rethinking the Impact of Different Observation Spaces on Robot Learning, NeurIPS 2024](https://arxiv.org/abs/2402.02500)
+- [Sim-and-Real Co-Training: A Simple Recipe for Vision-Based Robotic Manipulation, 2025](https://arxiv.org/abs/2503.24361)
+- [Emergence of Human to Robot Transfer in Vision-Language-Action Models, 2025](https://arxiv.org/abs/2512.22414)
+- [A Careful Examination of Large Behavior Models for Multitask Dexterous Manipulation, 2025](https://arxiv.org/abs/2507.05331)
+- [Much Ado About Noising: Dispelling the Myths of Generative Robotic Control, 2025](https://arxiv.org/abs/2512.01809)
+- [Stow: Robotic Packing of Items into Fabric Pods, 2025](https://arxiv.org/abs/2505.04572)
+- [Evaluating Real-World Robot Manipulation Policies in Simulation (SIMPLER), 2024](https://arxiv.org/abs/2405.05941)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 闭环机器人视觉
 
-> **英文原文：** [Closed Loop Robot Vision](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估闭环机器人视觉，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Closed Loop Robot Vision](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/07_closed_loop_robot_vision.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“闭环机器人视觉”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [基于视觉表示的规划](06_planning_with_visual_representations.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,92 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就闭环机器人视觉而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 视觉伺服：参照案例
+
+基于图像的视觉伺服（IBVS）把观测图像特征与期望图像特征之间的误差 $`e = s - s^\ast`$ 驱动到零。相机以速度 $`v_c`$（先线速度，后角速度）运动时，归一化图像位置为 $`(x, y)`$、深度为 $`Z`$ 的静止点按 $`\dot s = L\,v_c`$ 运动，其中交互矩阵为
+
+```math
+L = \begin{bmatrix} -\frac{1}{Z} & 0 & \frac{x}{Z} & xy & -(1+x^2) & y \\ 0 & -\frac{1}{Z} & \frac{y}{Z} & 1+y^2 & -xy & -x \end{bmatrix}
+```
+
+要求误差按指数衰减 $`\dot e = -\lambda e`$，就得到控制律
+
+```math
+v_c = -\lambda\,\hat L^{+}\,e
+```
+
+控制六个自由度至少需要三个点，但三个点会产生多个解和奇异情形，因此通常使用四个或更多。深度只出现在平移列中，粗略的估计通常仍能收敛。[Chaumette 与 Hutchinson 的教程](https://www.irisa.fr/lagadic/pdf/2006_ieee_ram_chaumette.pdf)（2006 年）是标准参考文献。
+
+| 变体 | 优点 | 缺点 |
+|---|---|---|
+| 基于图像（IBVS） | 能容忍标定误差；特征更容易留在视野内 | 相机路径可能怪异；绕光轴大角度旋转时相机会后退 |
+| 基于位置（PBVS） | 3D 路径直接；可使用任意 6D 位姿跟踪器 | 继承位姿和标定偏差；目标可能离开视野 |
+| 学习策略 | 无需手工特征，能处理杂乱场景 | 没有收敛性证明；依赖训练视角 |
+
+### 延迟限制增益
+
+设从曝光到运动的总延迟为 $`\tau`$，标量回路为 $`\dot x(t) = -\lambda\,x(t-\tau)`$。它仅在 $`\lambda\tau < \pi/2`$ 时稳定，仅在 $`\lambda\tau \le 1/e`$ 时无振荡地收敛。
+
+| 延迟 | 高于此增益则不稳定 | 无振荡的增益上限 |
+|---|---|---|
+| 50 ms | 每秒 31 | 每秒 7.4 |
+| 100 ms | 每秒 16 | 每秒 3.7 |
+| 200 ms | 每秒 7.9 | 每秒 1.8 |
+
+因此 200 ms 的延迟会迫使时间常数超过半秒。对于移动目标，稳态滞后约为 $`v/\lambda`$：速度为 10 cm/s 且 $`\lambda = 3`$ 每秒时为 33 mm，除非对目标速度作前馈。补救办法按价值排序如下：
+
+- 在曝光时刻给图像打时间戳，并使用该时刻的机械臂位姿；
+- 缩短处理流水线；
+- 把目标预测到执行时刻；
+- 降低增益。
+
+只提高帧率而不降低延迟，帮助不大。
+
+### 高频回路与动作分块
+
+模仿策略往往预测一个动作分块，并在不再次观察的情况下执行其中一部分。
+
+| 系统 | 视觉多久进入一次 | 没有新视觉的时间 |
+|---|---|---|
+| [GG-CNN](https://arxiv.org/abs/1804.05172) 抓取 | 最高 50 Hz，每帧 19 ms | 约一帧 |
+| [Diffusion Policy](https://arxiv.org/abs/2303.04137) | 每 8 个动作一次，动作频率 10 Hz | 0.8 s |
+| [π0](https://arxiv.org/abs/2410.24164) | 每执行 50 个预测动作中的 25 个，动作频率 50 Hz | 0.5 s |
+| [Reactive Diffusion Policy](https://arxiv.org/abs/2503.02881) | 视觉 1 到 2 Hz，触觉高于 20 Hz | 0.5 到 1 s，由触觉衔接 |
+
+分块使运动保持连贯，并减少误差累积。在 0.5 s 的盲执行期间，以 10 cm/s 移动的物体会走过 5 cm。短分块适合动态场景，长分块适合静态的精密场景。
+
+推理时间带来第二个问题：机器人会停顿，或者新分块与正在进行的运动不一致。[实时分块](https://arxiv.org/abs/2506.07339)（NeurIPS 2025）在执行当前分块的同时计算下一个分块，并固定那些届时已经执行的动作。在额外增加 100 和 200 ms 延迟时，其任务吞吐量没有下降，而对重叠分块取平均则引起振荡，触发了机器人的保护性停机。
+
+### 移动相机以看得更清楚
+
+主动感知选择能够降低任务相关不确定性的视角。在 [Multi-View Picking](https://arxiv.org/abs/1809.08564)（ICRA 2019）中，腕部相机根据预测抓取的离散程度选择下一个视角，在杂乱场景中达到 80% 的成功率，比单一视角高 12%。这一收益要与多花的几秒钟相权衡。示范中很少包含有意的观察，因此模仿策略很少学会这一点。
+
+### 反应式抓取
+
+GG-CNN 对家用物体的抓取成功率为 88%，尽管每个物体在接近过程中都被移动了至少 10 cm，这与静态物体的结果相近。在机械臂运动中注入误差后，其最差情形为闭环 68%、开环 38%。[QT-Opt](https://arxiv.org/abs/1806.10293)（2018 年）从 580,000 次真实尝试中学习，在未见过的物体上达到 96%，包括打滑后重新抓取。薄弱点在接近过程的末段。GG-CNN 在距物体约 7 cm 以内得不到有效深度，因此无法纠正那里的误差；必须由触觉或 RGB 接手。
+
+### 监测器与安全过滤器
+
+监测器用于检测策略正在失败：
+
+- **[FAIL-Detect](https://arxiv.org/abs/2503.08558)**（RSS 2025）只从成功的执行中学习，并用共形预测设定阈值。
+- **[SAFE](https://arxiv.org/abs/2506.09937)**（NeurIPS 2025）读取 VLA 的内部特征，并能泛化到训练中未见过的任务。
+
+安全过滤器对指令作尽可能小的修改，使状态保持在安全集 $`h(x) \ge 0`$ 之内。[控制障碍函数](https://arxiv.org/abs/1903.11199)的形式为
+
+```math
+u^\ast = \arg\min_u \; \tfrac{1}{2}\lVert u - u_{\text{policy}} \rVert^2 \quad \text{s.t.} \quad L_f h(x) + L_g h(x)\,u \ge -\alpha(h(x))
+```
+
+如果 $`h`$ 是到障碍物的距离，且 $`\alpha(h) = 2h`$，那么在 10 cm 处接近速度被限制为 0.2 m/s。这一保证的可靠程度取决于测得的 $`h`$。应减去感知误差界以及延迟期间走过的距离；[测量鲁棒的障碍函数](https://arxiv.org/abs/2010.16001)把这一点形式化。感知漏掉的障碍物不会产生任何约束，因此必须保留一个独立的、达到安全等级的停机装置。
+
+### 已有定论与仍有争议之处
+
+延迟限制、时间戳的价值以及对快速内环的需求都已有定论。分块应当多长，以及学习型监测器是否可靠到无需人工就能据此行动，仍有争议。
+
+**默认选择：** 视觉更新不低于 10 Hz，并实测端到端延迟；分块取 0.3 到 0.8 s，配合异步推理；底层有力回路；对每条指令都施加基于距离的过滤器。参见[实时性约束](../02_robot_perception_foundations/07_real_time_constraints.md)。
 
 ## 核心技术思想
 
@@ -134,9 +219,17 @@
 
 ## 延伸阅读
 
+- [Visual Servo Control, Part I: Basic Approaches, IEEE Robotics and Automation Magazine 2006](https://www.irisa.fr/lagadic/pdf/2006_ieee_ram_chaumette.pdf)
+- [ViSP tutorial: Image-based visual servo](https://visp-doc.inria.fr/doxygen/visp-daily/tutorial-ibvs.html)
+- [Closing the Loop for Robotic Grasping (GG-CNN), RSS 2018](https://arxiv.org/abs/1804.05172)
+- [Real-Time Execution of Action Chunking Flow Policies, NeurIPS 2025](https://arxiv.org/abs/2506.07339)
+- [Reactive Diffusion Policy: Slow-Fast Visual-Tactile Policy Learning for Contact-Rich Manipulation, RSS 2025](https://arxiv.org/abs/2503.02881)
+- [Control Barrier Functions: Theory and Applications, 2019](https://arxiv.org/abs/1903.11199)
+- [Can We Detect Failures Without Failure Data? (FAIL-Detect), RSS 2025](https://arxiv.org/abs/2503.08558)
+- [Guaranteeing Safety of Learned Perception Modules via Measurement-Robust Control Barrier Functions, 2020](https://arxiv.org/abs/2010.16001)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

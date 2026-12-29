@@ -1,8 +1,8 @@
 # Must Know Datasets
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** A research database is useful only if it distinguishes landmark evidence, reproducible resources, institutional incentives, and benchmark blind spots. Must Know Datasets must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** A research database is useful only if it distinguishes landmark evidence, reproducible resources, institutional incentives, and benchmark blind spots.  
 > **Related Sections:** [Must Read Papers](01_must_read_papers.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,91 @@ Resources should be selected by the decision they enable. Dataset size alone hid
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For must know datasets, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### How to use this catalogue
+
+Pick a dataset by the variable you need to vary (object, scene, robot, viewpoint, task), then check four things: the licence, whether camera calibration is included and trustworthy, how actions are defined and at what rate, and whether the test split holds out what you care about. Sizes below are the ones the authors state. Links go to the paper or project page.
+
+### Robot manipulation demonstrations
+
+| Dataset | Size and sensors | Good for | Main caveat |
+|---|---|---|---|
+| [Open X-Embodiment](https://arxiv.org/abs/2310.08864), 2023 | 1M+ trajectories, 22 robot types, pooled from 60 datasets | Cross-robot pretraining | Mixed action definitions, cameras and quality; a few sources dominate |
+| [DROID](https://droid-dataset.github.io/), 2024 | 76k trajectories, 350 h, 564 scenes; Franka, two external stereo cameras and one wrist | Scene diversity on one robot | First calibrations were noisy; improved ones for 36k episodes came in April 2025 |
+| [BridgeData V2](https://rail-berkeley.github.io/bridgedata/), 2023 | 60,096 trajectories, 24 environments, WidowX 250 | Cheap, reproducible baseline studies | Toy kitchens, light objects, low control rate |
+| [AgiBot World](https://arxiv.org/abs/2503.06669), 2025 | 1M+ trajectories, 217 tasks, about 100 dual-arm robots | Long, bimanual and dexterous tasks | CC BY-NC-SA licence; one robot family |
+| [RoboMIND](https://arxiv.org/abs/2412.13877), 2024 | 107k trajectories, 479 tasks, four robot types | Comparing embodiments under one protocol; 5k labelled failures | Lab scenes |
+| [RH20T](https://rh20t.github.io/), 2023 | 110k contact-rich sequences with force, audio, 8 to 10 external cameras | Learning with force and sound | Several robot setups to reconcile |
+| [FurnitureBench](https://arxiv.org/abs/2305.12821), 2023 | 200+ h, 5,000+ demonstrations, 3D-printable parts | Long-horizon assembly that others can replicate | Hard; most policies fail late stages |
+
+### Grasping, objects and 6D pose
+
+| Dataset | Size and sensors | Good for | Main caveat |
+|---|---|---|---|
+| [GraspNet-1Billion](https://graspnet.net/), 2020 | 190 cluttered scenes, 88 objects, 1.1 billion grasp labels, two RGB-D cameras | Parallel-jaw grasp detection | Few objects; grasp labels are computed, not executed |
+| [ACRONYM](https://arxiv.org/abs/2011.09584), 2020 | 17.7M simulated grasps, 8,872 objects | Training grasp samplers | Simulated contact; meshes only |
+| [DexGraspNet](https://arxiv.org/abs/2210.02697), 2022 | 1.32M ShadowHand grasps, 5,355 objects | Dexterous grasp generation | One hand, static grasps, non-commercial licence |
+| [YCB-Video](https://arxiv.org/abs/1711.00199), 2017 | 92 videos, 133,827 frames, 21 objects | Classic 6D pose baseline | Saturated; adjacent frames are near-duplicates |
+| [BOP](https://bop.felk.cvut.cz/datasets/), ongoing | One format over many pose datasets, with industrial and hand-held sets | Fair pose comparison, including unseen objects | Read which track a result comes from |
+| [DexYCB](https://dex-ycb.github.io/), 2021 | 582k RGB-D frames, 10 subjects, 20 objects, 8 views | Hand-object pose, handover | Lab background, non-commercial licence |
+| [Objaverse](https://objaverse.allenai.org/), 2022 | 800k+ 3D models; 10M+ in the XL version | Synthetic data, simulation assets | Unknown scale and physics; licence varies per object |
+
+### Navigation, odometry and driving
+
+| Dataset | Size and sensors | Good for | Main caveat |
+|---|---|---|---|
+| [TUM RGB-D](https://cvg.cit.tum.de/data/datasets/rgbd-dataset), 2012 | 39 Kinect sequences with motion-capture poses | First SLAM tests | Few indoor places, old sensor, near saturation |
+| [EuRoC MAV](https://projects.asl.ethz.ch/datasets/euroc-mav/), 2016 | Drone stereo at 20 fps, IMU at 200 Hz, laser or mocap truth | Visual-inertial odometry | Clean calibration, few places |
+| [KITTI odometry](https://www.cvlibs.net/datasets/kitti/eval_odometry.php), 2012 | 22 stereo and LiDAR sequences, 39.2 km | Outdoor odometry | One city, good weather, saturated |
+| [TartanAir](https://tartanair.org/), 2020 | Photorealistic simulation: stereo, depth, LiDAR, IMU, optical flow | Training learned SLAM on hard motion | Synthetic images |
+| [SCAND](https://arxiv.org/abs/2203.15041), 2022 | 8.7 h, 138 trajectories, 25 miles of social driving | Moving among people | Small; two robot types |
+| [nuScenes](https://arxiv.org/abs/1903.11027), 2019 | 1,000 scenes of 20 s; 6 cameras, 5 radars, LiDAR | Multi-sensor 3D detection, occupancy | Two cities; annotations at 2 Hz |
+| [Waymo Open](https://arxiv.org/abs/1912.04838), 2019 | 1,150 scenes of 20 s, LiDAR and cameras | High-quality 3D detection and tracking | Non-commercial terms |
+
+### 3D scenes
+
+| Dataset | Size and sensors | Good for | Main caveat |
+|---|---|---|---|
+| [ScanNet](https://arxiv.org/abs/1702.04405), 2017 | 1,513 scans, 2.5M RGB-D views | 3D segmentation, detection | Blurry frames, incomplete meshes |
+| [ScanNet++](https://scannetpp.mlsg.cit.tum.de/scannetpp/), 2023 | 1,000+ scenes in v2; laser scans, DSLR, iPhone | Novel views, fine geometry | Terms of use; static scenes |
+| [HM3D](https://aihabitat.org/datasets/hm3d/), 2021 | 1,000 building scans | Object-goal navigation in simulation | Static meshes; academic use only |
+| [3RScan](https://arxiv.org/abs/1908.06109), 2019 | 1,482 scans of 478 rooms over time | Change detection, relocalizing moved objects | Modest quality |
+
+### Egocentric human video
+
+| Dataset | Size and sensors | Good for | Main caveat |
+|---|---|---|---|
+| [Ego4D](https://ego4d-data.org/), 2021 | 3,670 h, 74 locations, 9 countries | Visual pretraining, episodic memory | Little hand pose; signed licence |
+| [Ego-Exo4D](https://arxiv.org/abs/2311.18259), 2023 | 1,286 h, 740 people, synchronized first and third person | Linking observer view to actor view | Sports, music and repair more than household work |
+| [EPIC-KITCHENS-100](https://arxiv.org/abs/2006.13256), 2020 | 100 h, 90k actions, 45 kitchens | Action anticipation | Kitchens only; non-commercial |
+| [EgoDex](https://arxiv.org/abs/2505.11709), 2025 | 829 h with 3D hand and finger tracking, 194 tabletop tasks | Pretraining manipulation from human hands | Headset tracking errors under occlusion; no-derivatives licence |
+| [Egocentric-10K](https://huggingface.co/datasets/builddotai/Egocentric-10K), 2025 | 10,000 h in factories, fisheye with intrinsics, Apache-2.0 | Scale, real work | No hand poses or action labels listed |
+| [HOT3D](https://facebookresearch.github.io/hot3d/), 2024 | 833 min, 19 subjects, 33 objects, headset cameras | Hand and object pose from headsets | Few objects |
+
+### Tactile
+
+| Dataset | Size and sensors | Good for | Main caveat |
+|---|---|---|---|
+| [Touch and Go](https://touch-and-go.github.io/), 2022 | 13.9k touches on about 3,971 objects, GelSight and video | Vision-touch representation learning | Human probing; no robot actions |
+| [TVL](https://arxiv.org/abs/2402.13232), 2024 | 44k vision-touch pairs with text | Touch-language alignment | 90% of labels come from GPT-4V |
+
+### Simulation suites
+
+| Suite | Content | Good for | Main caveat |
+|---|---|---|---|
+| [LIBERO](https://libero-project.github.io/main.html), 2023 | 130 language-labelled tasks | Quick VLA comparison | Saturated: fine-tuned models pass 95% |
+| [CALVIN](https://arxiv.org/abs/2112.03227), 2021 | 34 tasks, about 24 h of play data | Chained language instructions | One tabletop |
+| [RoboCasa](https://robocasa.ai/), 2024 and 2026 | RoboCasa365: 365 kitchen tasks, 2,500+ scenes | Scene and task diversity | Demanding to run |
+| [BEHAVIOR-1K](https://behavior.stanford.edu/), 2022 | 1,000 activities, 50 scenes, 9,000+ objects | Long-horizon household work | Heavy simulator; low absolute scores |
+| [ManiSkill3](https://www.maniskill.ai/), 2024 | GPU-parallel tasks across 12 domains | Fast RL with rendering | Not a single standard leaderboard |
+| [SIMPLER](https://simpler-env.github.io/), 2024 | Simulated copies of real Google Robot and WidowX setups | Checking whether simulation predicts real ranking | Few tasks |
+
+### Three habits that prevent wasted months
+
+1. **Replay before training.** Play recorded actions in simulation or on the robot. Wrong frames, gripper signs and time offsets show up in minutes.
+2. **Split by scene or object.** Random frame splits inflate results in every table above.
+3. **Read the licence of each component.** A permissive code repository often wraps non-commercial data. Several datasets here forbid commercial training.
 
 ## Core Technical Ideas
 
@@ -146,7 +230,7 @@ is not an analysis.
 
 | Name | Year | Type | Why It Matters |
 |------|------|------|----------------|
-| Papers with Code | 2018 | index | Links methods, code, and benchmarks |
+| Papers with Code | 2018 | index | Linked methods, code, and benchmarks; shut down in July 2025, relaunched at paperswithcode.co in May 2026 |
 | Hugging Face LeRobot | 2024 | open ecosystem | Standardizes datasets, policies, and hardware interfaces |
 | Open X-Embodiment | 2023 | community dataset | Coordinates cross-institution robot data |
 | ROS 2 | 2017 | middleware | Production-oriented communication and tooling |
@@ -192,9 +276,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Open X-Embodiment: Robotic Learning Datasets and RT-X Models, 2023](https://arxiv.org/abs/2310.08864)
+- [DROID project page and documentation, 2024](https://droid-dataset.github.io/)
+- [BOP: Benchmark for 6D Object Pose Estimation](https://bop.felk.cvut.cz/datasets/)
+- [A benchmark for the evaluation of RGB-D SLAM systems, IROS 2012](https://doi.org/10.1109/IROS.2012.6385773)
+- [LeRobotDataset v3.0 documentation](https://huggingface.co/docs/lerobot/lerobot-dataset-v3)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

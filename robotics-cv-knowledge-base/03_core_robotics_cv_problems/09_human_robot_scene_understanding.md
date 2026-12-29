@@ -1,8 +1,8 @@
 # Human Robot Scene Understanding
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Human Robot Scene Understanding must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Human Robot Scene Understanding must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Deformable Object Perception](08_deformable_object_perception.md), [Failure Modes in Robot Perception](10_failure_modes_in_robot_perception.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,71 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For human robot scene understanding, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### What to estimate about a person
+
+| Quantity | Typical method | Reported accuracy | Used for |
+|---|---|---|---|
+| Presence and distance | Safety laser scanner, light curtain, safety-rated 3D camera | Certified tolerance | Slowing and stopping |
+| 2D keypoints | ViTPose | 80.9 AP on COCO test-dev | Attention, activity |
+| 3D body | HMR 2.0 | 70 mm joint error on 3DPW, pelvis-aligned | Proximity by body part, prediction |
+| Gaze target | Gaze-LLE | State of the art at CVPR 2025 | Who or what a person attends to |
+
+The 70 mm excludes the error in the person's absolute position. For distance to the robot, combine keypoints with measured depth.
+
+### Speed and separation monitoring
+
+The robot may move while the distance to every person stays above the protective separation distance:
+
+```math
+S_p=S_h+S_r+S_s+C+Z_d+Z_r
+```
+
+- $`S_h=v_h(T_r+T_s)`$ is the distance the person covers while the system reacts and stops. The default approach speed is $`v_h=1.6`$ m/s.
+- $`S_r=v_rT_r`$ is robot motion during the reaction time, and $`S_s`$ is its stopping distance.
+- $`C`$ is how far a body part can intrude before it is sensed. $`Z_d`$ and $`Z_r`$ are the position uncertainties of person and robot.
+
+Example with illustrative values: reaction time 0.2 s, stopping time 0.4 s, robot speed 1 m/s with linear braking, and 0.1 m for the last three terms. The sum is 0.96 + 0.20 + 0.20 + 0.10 = 1.46 m. Every extra 100 ms of perception delay adds 0.26 m. A published setup with a UR3 at 0.5 m/s, 28 ms reaction and 400 ms stopping time arrived at about 0.8 m. Latency therefore decides floor space, and a slower but more accurate network can make the cell worse.
+
+The alternative is **power and force limiting**: contact is allowed below pressure and force limits for each body region. The two modes combine well. Slow down as a person approaches, and stop for the head, where contact is not accepted.
+
+### Standards
+
+ISO 10218-1 and -2 were revised in 2025 and absorbed most of ISO/TS 15066, which until then was a separate technical specification. This summary relies on a 2026 review article and a manufacturer interview, because the standards are sold commercially.
+
+- Collaboration is now a property of the application. The term "collaborative robot" was dropped.
+- Speed and separation monitoring, power and force limiting, and hand-guided control are described as safety functions. Required levels are PL d or SIL 2 for Class II robots and PL b or SIL 1 for the lighter Class I.
+- The scope excludes domestic and medical use and robots on mobile platforms, so home humanoids need other standards.
+- The EU Machinery Regulation applies from 20 January 2027.
+
+A neural body tracker has no such safety rating. The accepted architecture has two layers. A certified sensor and controller guarantee the stop. The learned perception runs above it and makes stops rarer by slowing, replanning or waiting early.
+
+### Motion and intent
+
+For walking people, a constant-velocity model outperformed the learned predictors in a 2019 comparison, so always include it as a baseline. For reaching arms, useful horizons are short. Intent signals such as gaze, head direction and reach onset help to choose the robot's next task. A cautious design lets predictions enlarge the protected zone and never shrink it.
+
+### Handover
+
+A handover has two phases, and perception changes between them.
+
+1. **Before contact:** detect that a person offers or requests an object, estimate object and hand pose, and choose a grasp that leaves the fingers clear. For robot-to-human handover, present the handle or a free side.
+2. **During contact:** vision is occluded, so force decides. Release when the measured load shifts to the person, and hold when it does not.
+
+HandoverSim provides a reproducible benchmark based on recorded human motion. It counts contact with the hand and dropping the object as failures.
+
+### Privacy
+
+Robots at home also record visitors and family members who never agreed to it. In 2022 MIT Technology Review reported that intimate images from development versions of iRobot's Roomba J7 had been posted online by contract labelers. iRobot said that its paid testers had signed consent agreements. Practical measures are to convert images to keypoints on the device, store no raw video by default, show when recording is active, and set deletion dates. The EU AI Act has prohibited emotion inference at the workplace since 2 February 2025, except for medical or safety reasons. That limits "worker state" features in industrial products.
+
+### Failure cases and defaults
+
+- A seated, crouching or partly hidden person is missed. Test these poses explicitly.
+- A person carrying a large box no longer looks like a person. Distance sensing must not depend on classification.
+- Mannequins, posters and mirrors cause false stops.
+- Skin tone, clothing and wheelchairs belong in the test matrix.
+
+Start with a certified scanner for the stop function, add depth-based distance per body part for smooth slowing, and treat gaze and intent as hints. How learned perception could itself earn a safety rating is unresolved.
 
 ## Core Technical Ideas
 
@@ -149,6 +213,13 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **Data with people present.** [HABIT](https://arxiv.org/abs/2606.31682), a [NeurIPS 2026 award runner-up](https://blog.neurips.cc/2026/12/08/neurips-2026-best-paper-awards/), records more than 10,000 episodes in which a person acts as collaborator, coworker or supervisor.
+- **Benchmarks with active people.** [HARP-Bench](https://arxiv.org/abs/2611.11123) (CoRL 2026) tests cueing, interruption and shared presence during manipulation. [Follow-Bench 2.0](https://arxiv.org/abs/2611.32579) (NeurIPS 2026) tests socially aware person following. Both run in simulation.
+- **Perception.** [SAM 3D Body](https://arxiv.org/abs/2602.15989) recovers body, hand and foot pose from one image.
+- **Navigation.** [SocialNav](https://arxiv.org/abs/2511.21135) (CVPR 2026) trains socially aware navigation on 7 million samples and reports 38% higher success than the previous best method.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -157,6 +228,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -199,9 +271,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Comparative Analysis of ISO 10218 (2011 vs. 2025) and Integration of ISO/TS 15066, 2026](https://arxiv.org/abs/2602.17822)
+- [Safe Physical HRI: Speed and Separation Monitoring with Power and Force Limiting, IROS 2019](https://arxiv.org/abs/1908.03046)
+- [Vision-Based Safety System for Barrierless Human-Robot Collaboration, IROS 2022](https://arxiv.org/abs/2208.02010)
+- [Object Handovers: a Review for Robotics, 2020](https://arxiv.org/abs/2007.12952)
+- [HandoverSim, ICRA 2022](https://arxiv.org/abs/2205.09747)
+- [What the Constant Velocity Model Can Teach Us About Pedestrian Motion Prediction, 2019](https://arxiv.org/abs/1903.07933)
+- [Humans in 4D (HMR 2.0), ICCV 2023](https://arxiv.org/abs/2305.20091)
+- [A Roomba recorded a woman on the toilet, MIT Technology Review 2022](https://www.technologyreview.com/2022/12/19/1065306/roomba-irobot-robot-vacuums-artificial-intelligence-training-data-privacy/)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

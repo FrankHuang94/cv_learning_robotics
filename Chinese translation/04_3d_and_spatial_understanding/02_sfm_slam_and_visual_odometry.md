@@ -1,9 +1,9 @@
 # SfM、SLAM 与视觉里程计
 
-> **英文原文：** [SfM SLAM and Visual Odometry](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估SfM、SLAM 与视觉里程计，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [SfM SLAM and Visual Odometry](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“SfM、SLAM 与视觉里程计”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [点云、体素与网格](01_point_clouds_voxels_meshes.md)、[神经场景表示](03_neural_scene_representations.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -13,6 +13,73 @@
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
 视觉里程计估计局部运动；SLAM 则将运动估计与可复用的地图及回环检测（loop closure）耦合在一起。基于特征的系统高效且可解释，直接法利用光度信息，而基于学习的系统可以改进先验或提升鲁棒性。动态物体违背了静态世界假设，而光照变化、重复纹理、卷帘快门（rolling shutter）和标定漂移则会造成灾难性、有时却悄无声息的失效。
+
+## 专题内容
+
+### 共享同一套几何的三个问题
+
+- **运动恢复结构（SfM）** 以无序图像集为输入，通过全局光束法平差离线求解相机与点。
+- **视觉里程计（VO）** 用最近一段窗口内的帧估计运动，误差沿路径无界增长。
+- **SLAM** 增加了持久地图、重定位和回环检测，因此在机器人重访的地方误差保持有界。
+
+### 前端与后端
+
+前端把图像转化为约束：跟踪到的特征、光度残差或学习式匹配。后端在所有约束下求最可能的状态，通常表示为关于位姿、路标、速度和 IMU 零偏的因子图：
+
+```math
+X^{*}=\arg\min_{X}\sum_{k}\rho\!\left(r_k(X_k)^\top \Sigma_k^{-1} r_k(X_k)\right)
+```
+
+鲁棒核 $`\rho`$ 限制错误匹配造成的损害。为保持计算量恒定，滑动窗口估计器通过 Schur 补把旧状态 $`m`$ 边缘化为保留状态 $`b`$ 上的先验：
+
+```math
+\Lambda_{\text{prior}}=\Lambda_{bb}-\Lambda_{bm}\Lambda_{mm}^{-1}\Lambda_{mb}
+```
+
+这会固定被移除状态的线性化点，并使其余状态相互耦合。此后在其他地方反复重新线性化会使滤波器过度自信，因此估计器会使用首次估计雅可比（first-estimate Jacobians），或保留关键帧以便重新优化。
+
+前端分为三类：
+
+- **特征法**（ORB-SLAM3）最小化匹配角点的重投影误差。同一组描述子还可用于重定位和宽基线匹配。它在空白墙面和运动模糊下会失效。
+- **直接法**（DSO）最小化高梯度像素的光度误差。它能更好地利用弱纹理，但需要小幅运动、光度标定，最好还有全局快门。
+- **学习法**（DROID-SLAM、DPVO）预测光流或图像块更新，并送入可微的光束法平差层。它跟丢的次数少得多，但需要 GPU。
+
+### 尺度与惯性传感
+
+单个运动相机只能在相差一个尺度的意义下恢复平移，而且该尺度会漂移。双目基线、深度、轮式里程计或 IMU 可以确定尺度。视觉-惯性里程计（VIO）还能使横滚角和俯仰角可观测，而全局位置和偏航角仍不可观测。从 IMU 得到尺度需要变化的加速度：匀速行驶的轮式机器人就是退化情形，而静止时启动单目 VIO 是典型的初始化失败。预积分把两个关键帧之间的 IMU 采样压缩为一个因子。
+
+### 回环检测
+
+用图像描述子检索候选地点，做几何验证，加入相对位姿因子，优化位姿图，然后可选择再次运行光束法平差。在走廊重复的建筑里，一个错误回环就能扭曲整张地图，因此宁可漏掉回环，也不要接受错误回环，并应使用鲁棒或可切换的回环因子。旧位姿移动时，必须通知各建图层。
+
+### 已发表的精度
+
+11 个 EuRoC 无人机序列上的平均绝对轨迹误差（ATE）：
+
+| 系统 | 输入 | 平均 ATE | 备注 |
+|---|---|---|---|
+| DSO | 单目 | 0.601 m | 无回环检测；仅一个序列就达 3.81 m |
+| ORB-SLAM3 | 单目 | 0.041 m | 平均值不含失败的 V203 |
+| VINS-Mono | 单目 + IMU | 0.110 m | 由 ORB-SLAM3 作者运行 |
+| ORB-SLAM3 | 双目 + IMU | 0.035 m | 完成全部 11 个序列 |
+| DROID-SLAM | 单目 | 0.022 m | 两块 RTX 3090 GPU 上 20 帧/s |
+| MASt3R-SLAM | 单目 | 已标定 0.041 m，未标定 0.164 m | 一块 RTX 4090 |
+
+单目结果用相似变换对齐，消除了尺度误差，因此与双目或惯性行相比会显得更好。EuRoC 的房间也很小。在长 0.9–2.7 km 的 TUM-VI 室外序列上，双目-惯性 ORB-SLAM3 的误差为 5 到 55 m。对 LiDAR 而言，KITTI 上里程的 0.5% 是优秀里程计的典型漂移。DSO 的平均值说明了为什么失败次数应与均值并列报告。
+
+### 前馈式几何带来了什么变化
+
+DUSt3R 类网络预测的点图在宽基线和未知相机下依然有效，而这正是特征匹配崩溃的场合。其局限也很具体。VGGT 的骨干网络在 H100 上处理 100 帧需要 3.1 s 和 21 GB，200 帧需要 40.6 GB。VGGT-SLAM 表明，未标定的子图之间可能相差一个 15 自由度的射影变换，因此只用旋转、平移和尺度来对齐是不够的。目前最好的用法，是在带优化的 SLAM 系统中充当匹配器、初始化器和重定位器。
+
+### 今天在机器人上该运行什么
+
+- **带双目相机的 Jetson：** cuVSLAM，一到多组双目加 IMU。在用于跟踪的帧上关闭深度相机的红外投射器，因为其光斑会随机器人移动。
+- **不绑定厂商的开源方案：** 轻量里程计用 OpenVINS（MSCKF 滤波器），需要复用地图时用 ORB-SLAM3（GPLv3 许可证），还需要稠密子图、LiDAR 或 GNSS 时用 OKVIS2-X。
+- **LiDAR：** 有 IMU 用 FAST-LIO2，没有则用 KISS-ICP，再加一个处理回环的位姿图。
+- **ROS 中的多会话 RGB-D 或 LiDAR：** RTAB-Map。
+- **离线：** COLMAP，自 4.0 版（2026 年 3 月）起已包含 GLOMAP 全局流水线。
+
+应融合轮式或腿式里程计，记录跟踪特征数量与新息大小，并在它们超出正常范围时让机器人停下。不确定性的处理见[状态估计](../02_robot_perception_foundations/05_state_estimation_and_uncertainty.md)。
 
 ## 核心技术思想
 
@@ -92,11 +159,18 @@
 - **MASt3R-SLAM**（CVPR 2025）：在 MASt3R 先验之上实现约 15 FPS 的实时单目稠密 SLAM。它不假设参数化相机模型，并加入了回环检测与全局优化。
 - **CUT3R**（CVPR 2025）：维护一个持久的循环状态，可针对静态和动态场景在线输出度量点图。
 - **VGGT** 与 **π³** 通过单次前馈即可给出相机估计，对于短序列可用于初始化或替代经典的运动恢复结构（SfM）。
-- **2026 年的流式变体：** 一波预印本瞄准长序列和里程计，但目前仍仅见于 arXiv。
+- **2026 年的流式变体** 面向长序列，并将内存占用控制在固定上限内。其中数项现已通过同行评审：IncVGGT（ICLR 2026）、OVGGT（ECCV 2026）、Anchor3R（CoRL 2026）和 HIST3R（NeurIPS 2026）。
 
 **机器人领域的开放问题**
 
 长时程漂移、重定位以及场景变化下的地图维护，仍然更适合采用具有显式优化后端的系统。基准应同时报告长轨迹上的精度和失效频率。
+
+**更新：2025 年下半年至 2026 年**
+
+- **[MetricTrail](https://arxiv.org/abs/2611.07555)**（NVIDIA，2026 年 11 月）将单图像度量深度输入稀疏里程计后端。论文报告其在 KITTI、Oxford Spires 和 VBR 上取得最低的平均误差，运行速度为 12.7 FPS，占用 3.2 GB 内存。
+- **[LingBot-Map 2.0](https://arxiv.org/abs/2611.36099)**（2026 年 11 月）在网络内部重新处理关键帧。其作者报告，它在大多数基准上的精度优于带回环检测的系统。
+
+**来源：** [MASt3R-SLAM](https://arxiv.org/abs/2412.12392) · [CUT3R](https://arxiv.org/abs/2501.12387) · [VGGT](https://arxiv.org/abs/2503.11651) · [pi^3](https://arxiv.org/abs/2507.13347) · [Anchor3R](https://arxiv.org/abs/2606.05035) · [HIST3R](https://arxiv.org/abs/2611.12011)
 
 ## 关键系统/方法/论文
 
@@ -111,6 +185,7 @@
 | D4RT | 2025 | 前馈式四维重建 | 可在任意时刻查询任意点的动态几何与运动 |
 | DROID-SLAM | 2021 | 学习式 SLAM | 稠密循环式光束法平差 |
 | iMAP | 2021 | 神经 SLAM | 在线隐式场景建图 |
+| MASt3R-SLAM | 2025 | 学习式 SLAM | 基于双视图三维重建先验的实时稠密单目 SLAM |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
 
@@ -120,7 +195,7 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
 | TartanAir | 视觉里程计 | ATE | 多样且高难度的合成轨迹 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
@@ -154,9 +229,17 @@
 
 ## 延伸阅读
 
+- [ORB-SLAM3, IEEE T-RO 2021](https://arxiv.org/abs/2007.11898)
+- [DROID-SLAM, NeurIPS 2021](https://arxiv.org/abs/2108.10869)
+- [On-Manifold Preintegration for Real-Time Visual-Inertial Odometry, IEEE T-RO 2016](https://arxiv.org/abs/1512.02363)
+- [MASt3R-SLAM, CVPR 2025](https://arxiv.org/abs/2412.12392)
+- [VGGT-SLAM: Dense RGB SLAM Optimized on the SL(4) Manifold, NeurIPS 2025](https://arxiv.org/abs/2505.12549)
+- [cuVSLAM: CUDA accelerated visual odometry and mapping, arXiv 2025](https://arxiv.org/abs/2506.04359)
+- [FAST-LIO2: Fast Direct LiDAR-inertial Odometry, IEEE T-RO 2022](https://arxiv.org/abs/2107.06829)
+- [COLMAP documentation and changelog](https://colmap.github.io/changelog.html)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

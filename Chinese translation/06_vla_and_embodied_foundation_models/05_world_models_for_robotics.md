@@ -1,9 +1,9 @@
 # 面向机器人的世界模型
 
-> **英文原文：** [World Models for Robotics](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估面向机器人的世界模型，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [World Models for Robotics](../../robotics-cv-knowledge-base/06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 具身基础模型将视觉表示学习置于“感知—记忆—推理—动作”闭环之中，其中的误差会改变下一时刻的观测，并可能导致物理层面的失效。评估“面向机器人的世界模型”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [pi0、GR00T 与 Helix](04_pi0_gr00t_helix.md)、[扩散策略与动作生成](06_diffusion_policy_and_action_generation.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,7 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-机器人世界模型预测任务相关状态在动作作用下如何变化：p(z[t+1:t+H] | z[t], a[t:t+H-1])。状态可以是像素、物体槽（object slot）、占据、几何、与语言对齐的特征，或学习得到的隐变量。该模型可以支持模型预测控制、反事实评估、基于想象推演的策略训练、数据生成或异常检测。
+机器人世界模型预测任务相关状态在动作作用下如何变化：$`p(z_{t+1:t+H}\mid z_t, a_{t:t+H-1})`$。状态可以是像素、物体槽（object slot）、占据、几何、与语言对齐的特征，或学习得到的隐变量。该模型可以支持模型预测控制、反事实评估、基于想象推演的策略训练、数据生成或异常检测。
 
 像素预测保留了外观并生成可供检查的视频，但会把容量耗费在纹理上，并可能生成视觉上合理、物理上却不一致的接触。抽象隐空间预测可以聚焦于可预测的结构并扩展到更长的时域，但可能丢弃插装与抓取稳定性所需的细微几何或力的线索。以物体为中心的模型提升了组合性与恒存性，但需要鲁棒的物体发现与跟踪。3D 或 4D 模型增加了视角一致性，但会带来显著的传感与计算开销。
 
@@ -20,7 +20,7 @@
 
 世界模型可以通过以下方式辅助感知：补全被遮挡的物体、预测被移动的物体应在何处重新出现、在自身运动过程中维持状态，以及区分预期结果与异常结果。其主要的失效模式是模型利用（model exploitation）：规划器找到在学习得到的模型中看起来很好、但在物理上失败的轨迹。因此，不确定性估计、短的重规划时域、基于真实数据的修正以及硬约束都是必需的。
 
-世界模型学习 p(z_{t+1}|z_t,a_t) 或更长时域的预测分布。像素级预测保留了外观信息，但会把模型容量消耗在无关细节上；隐空间预测可以聚焦于可控状态，却有丢失与接触相关几何信息的风险。被动视频预训练能够习得动力学先验，但缺乏干预语义；而动作条件化的机器人数据则能够辨识因果性的状态转移。规划可以优化想象出的轨迹、检索技能，或利用合成推演来训练策略，但模型被策略钻空子（model exploitation）与误差累积的问题依然严重。
+世界模型学习 $`p(z_{t+1}\mid z_t,a_t)`$ 或更长时域的预测分布。像素级预测保留了外观信息，但会把模型容量消耗在无关细节上；隐空间预测可以聚焦于可控状态，却有丢失与接触相关几何信息的风险。被动视频预训练能够习得动力学先验，但缺乏干预语义；而动作条件化的机器人数据则能够辨识因果性的状态转移。规划可以优化想象出的轨迹、检索技能，或利用合成推演来训练策略，但模型被策略钻空子（model exploitation）与误差累积的问题依然严重。
 
 ## 核心技术思想
 
@@ -112,23 +112,23 @@ a_t=\Pi(z_t,g;p_\phi).
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-从 2025 年年中到 2026 年 10 月，首次出现了可信的证据，表明世界模型可以服务于机器人控制与评估，而不仅仅用于可视化。除非另有说明，以下性能数据均为作者或公司自己给出的结果。
+2025 年年中到 2026 年 12 月这段时间，出现了迄今最有力的证据，表明世界模型可以服务于机器人控制与评估，而不仅仅用于可视化。除非另有说明，以下性能数据均为作者或公司自己给出的结果。
 
 **潜在空间预测器**
 
 - **V-JEPA 2 / V-JEPA 2-AC**（Meta，2025 年 6 月，arXiv 2506.09985）
-  - 一个 1.2B 的视频编码器，在超过一百万小时的视频上预训练。
-  - 一个动作条件预测器，基于不到 62 小时的 DROID 视频训练。
+  - 一个约 1B 参数的视频编码器（ViT-g），在超过一百万小时的视频上预训练。
+  - 一个 300M 参数的动作条件预测器，基于不到 62 小时的 DROID 视频训练。
   - 通过交叉熵方法（cross-entropy method）模型预测控制朝目标图像进行规划，在新的实验室中实现了零样本抓取放置。
 - **RoboJEPA**（arXiv 2610.10515，2026 年 10 月）
-  - 将此类预测器扩展到 8B 参数，使用来自 12 种具身形态的约 15,000 小时数据。
-  - 报告称潜在“想象误差”随计算量呈幂律变化，并与真实规划成功率相关。
-- 由 Yann LeCun 创立的 **AMI Labs** 完成了 $1.03B 的种子轮融资（2026 年 3 月），用于构建表征空间世界模型。
+  - 将潜在预测器扩展到 8B 参数，使用来自 12 种具身形态的约 15,000 小时视频，其中约 6,700 小时带有同步动作。
+  - 报告称潜在“想象误差”随计算量呈二阶幂律变化，并与下游规划性能相关。
+- 由 Yann LeCun 联合创立的 **AMI Labs** 完成了 10.3 亿美元的种子轮融资（2026 年 3 月），用于构建在表征空间中进行预测的世界模型。
 
 **交互式生成世界**
 
 - **Genie 3**（Google DeepMind，2025 年 8 月）：以 24 fps 和 720p 进行实时交互式生成，可保持数分钟的一致性。
-- **Project Genie**（2026 年 1 月）：面向消费者开放，之后又扩展了基于 Street View 的场景。
+- **Project Genie**（2026 年 1 月）：面向美国 Google AI Ultra 订阅用户的实验性原型，2026 年 5 月扩展了基于 Street View 的场景。
 - **Dreamer 4**（arXiv 2509.24527）：完全在离线世界模型内部训练智能体，并在 Minecraft 中获得了钻石。它被定位为机器人领域的范本，因为在机器人领域在线 RL 并不安全。
 
 **用于策略评估的世界模型**
@@ -144,11 +144,21 @@ a_t=\Pi(z_t,g;p_\phi).
 **视频加动作（“世界动作模型”）**
 
 - **Cosmos Predict 2.5**（2025 年 10 月）与 **Cosmos Reason 2**（2026 年 1 月）。
-- **Cosmos 3**（2026 年 6 月）：将 VLM 推理器与一个同时输出视频和动作的扩散生成器耦合。
+- **Cosmos 3**（2026 年 5 月 31 日）：将 VLM 推理器与一个同时输出视频和动作的扩散生成器耦合。
 - **DreamZero**（arXiv 2602.15922）：一个 14B 的自回归视频扩散世界动作模型，以 7 Hz 闭环运行。
 - **1X 的世界模型**（2026 年 1 月）：一个 14B 的视频模型，适配了第一人称人类视频和 NEO 日志，并配有一个将想象帧转换为动作的逆动力学模型。
 
 上文列出的失效模式（模型被利用、物理上错误的接触、误差累积）仍未解决。变化在于，预测模型如今承担了可度量的任务级角色：数据生成、评估以及策略骨干网络。
+
+**更新：2026 年 10 月至 12 月**
+
+- **通过可微模型进行控制。** [SuperMimic](https://arxiv.org/abs/2610.28480)（CoRL 2026 最佳论文）通过对较短的想象推演进行反向传播来训练人形机器人跟踪策略。在一块 GPU 上训练三小时，其回报即超过一个在 128 块 GPU 上训练七天的跟踪器。一项后续研究发现，[0.5% 的推演占据了 22% 的梯度范数，且未得到仿真器的证实](https://arxiv.org/abs/2611.27648)。
+- **与 VLA 的对等比较。** 在动作专家和数据相同的条件下，世界动作模型[在 114 项仿真任务中胜出 62 项，另有 20 项打平](https://arxiv.org/abs/2612.41454)。在扰动条件下，其领先幅度进一步扩大。去掉视频监督后，它在全部六种设置中都落后于 VLA。
+- **从失败中学习。** [LoopWAM](https://arxiv.org/abs/2610.18873) 同时在成功和失败的执行轨迹上训练，经过三轮迭代，RoboChallenge 成功率从 23.67% 提高到 43.33%。
+- **潜在空间模型。** [V-JEPA 2.1](https://arxiv.org/abs/2603.14482)（2026 年 3 月）增加了稠密预测损失，并报告真实抓取成功率比 V-JEPA 2-AC 高 20 个百分点。
+- **生成。** [Genie 4](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-genie-4/)（2026 年 10 月）增加了声音和实时文本控制，但没有报告机器人方面的结果。
+
+**来源：** [V-JEPA 2](https://arxiv.org/abs/2506.09985) · [RoboJEPA](https://arxiv.org/abs/2610.10515) · [Genie 3 (DeepMind)](https://deepmind.google/blog/genie-3-a-new-frontier-for-world-models/) · [Project Genie and Street View (Google)](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/project-genie-expands/) · [Dreamer 4](https://arxiv.org/abs/2509.24527) · [Ctrl-World](https://arxiv.org/abs/2510.10125) · [Veo policy evaluator](https://arxiv.org/abs/2512.10675) · [Cosmos 3](https://arxiv.org/abs/2606.02800) · [DreamZero](https://arxiv.org/abs/2602.15922) · [1X world model](https://www.1x.tech/discover/world-model-self-learning)
 
 ## 关键系统/方法/论文
 
@@ -160,10 +170,12 @@ a_t=\Pi(z_t,g;p_\phi).
 | Octo | 2024 | 开源策略 | 在多个机器人数据集上训练的通用 Transformer |
 | pi0 | 2024 | 流匹配 VLA | 采用流匹配动作专家 |
 | Helix | 2025 | 人形机器人 VLA | 将 7-9 Hz 语义推理与 200 Hz 控制解耦 |
+| GR00T N1 | 2025 | 开放人形机器人 VLA | 以机器人、人类视频与合成数据训练的双系统开放模型 |
+| SmolVLA | 2025 | 紧凑型开放 VLA | 使用社区采集的 LeRobot 数据，单 GPU 即可训练 |
 | Gemini Robotics 1.5 / 2 | 2025 | 推理器 + VLA | 将具身推理规划器与 VLA 配对；第 2 版加入人形机器人全身控制 |
-| pi*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
-| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 以 Cosmos Reason 为规划器的开放人形机器人策略 |
-| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；是 GR00T N2 预览版的基础 |
+| pi\*0.6 (RECAP) | 2025 | 经强化学习精调的 VLA | 基于经验与人工干预、以优势为条件的强化学习 |
+| GR00T N1.6 / N1.7 | 2025 | 人形机器人 VLA | 采用 Cosmos 视觉语言主干的开放人形机器人策略 |
+| DreamZero | 2026 | 世界动作模型 | 联合预测视频与动作；GR00T 2 的前身 |
 | pi0.7 | 2026 | 可引导的 VLA | 提示可混合子任务文本、元数据与子目标图像 |
 
 这些系统不应被解读为一张线性的排行榜。它们对标定、数据获取、动作空间、环境结构以及评估方式做出了不同的假设。最有用的比较方式是追问：在目标机器人的部署场景中，哪些假设依然成立。
@@ -175,6 +187,7 @@ a_t=\Pi(z_t,g;p_\phi).
 | Open X-Embodiment | 跨具身策略学习 | 各任务成功率 | 汇聚异构机器人经验 |
 | LIBERO | 终身学习操作 | 任务成功率 | 测试迁移与任务干扰 |
 | CALVIN | 语言条件长时程任务 | 序列完成度 | 衡量技能的链式执行 |
+| LIBERO-Plus | VLA 鲁棒性 | 扰动下的成功率 | 七个扰动维度揭示 LIBERO 高分背后的脆弱性 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -215,10 +228,12 @@ a_t=\Pi(z_t,g;p_\phi).
 - [Figure Helix（Figure AI 官方发布）](https://www.figure.ai/news/helix)
 - [Gemini Robotics（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T 开发者页面](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6（RECAP）论文](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5（Google DeepMind 博客）](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2 论文](https://arxiv.org/abs/2506.09985)
 - [RoboArena 论文](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos 3 发布](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2 项目主页](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL 真实机器人基准论文](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

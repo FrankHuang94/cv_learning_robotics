@@ -1,8 +1,8 @@
 # Task Map
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Task Map must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Task Map must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Object Detection for Robotics](01_object_detection_for_robotics.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,64 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For task map, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+Each perception task below hands one kind of state to one consumer. When you design a system, read the consumer column first, find the state it needs, then choose the task.
+
+### Tasks, outputs and consumers
+
+| Task | Output state | Consumer | Main metrics |
+|---|---|---|---|
+| [Object detection](01_object_detection_for_robotics.md) | Mask or box, class or phrase, instance ID | Target selection; cropping for pose and grasp models | AP, HOTA, false positives per absent-object query |
+| [6D pose](02_pose_estimation_and_6d_pose.md) | Object frame in SE(3), ideally with several hypotheses | Grasp lookup, insertion, placement | ADD-S, BOP AR and AP, maximum surface error in mm |
+| [Affordance](03_affordance_detection.md) | Contact region, motion direction | Skill selection, motion generation | Heatmap similarity, success of the proposed interaction |
+| [Grasp perception](04_grasp_perception.md) | Gripper pose, width, score | Goal set of the motion planner | AP over friction levels, picks per hour |
+| [Scene understanding](05_scene_understanding_for_manipulation.md) | Support, containment, joint state, hidden shape | Task planner, collision checker | Relation accuracy, joint error, amodal IoU |
+| [Semantic mapping](06_semantic_mapping_for_navigation.md) | Labeled places and objects in a map frame | Global planner, language queries | SPL, retrieval recall, change-detection F1 |
+| [Egocentric perception](07_egocentric_perception.md) | Head and hand pose, visible workspace | Policy input, retargeting, teleoperation | World-frame joint error, policy success |
+| [Deformable objects](08_deformable_object_perception.md) | Keypoints, mesh or particles, topology | Folding, cable and bag skills | Coverage, keypoint error |
+| [Human–robot scenes](09_human_robot_scene_understanding.md) | Body position, distance, intent | Safety controller, handover planner | Missed-detection rate, latency |
+| [Failure detection](10_failure_modes_in_robot_perception.md) | Fault flag and its cause | Supervisor, recovery behavior | Lead time, false-alarm rate |
+
+### Deriving requirements from a task
+
+1. List every contact event, and write down the position and angle error each one tolerates.
+2. Split the tolerance between calibration, perception and robot. For independent random errors plus a delay $`\Delta t`$ at relative speed $`v`$, the tolerance $`\delta`$ must satisfy the inequality below.
+3. Choose the output state that carries that tolerance. A box is enough to choose a target. Insertion needs a pose or a direct view of the hole.
+4. Set the update rate from the speed term, and the operating threshold from the cost of a wrong action against the cost of a second look.
+5. Define what the robot does when the estimate is missing, and test that branch.
+
+```math
+\delta \ \ge\ \sqrt{e_{\mathrm{cal}}^2+e_{\mathrm{perc}}^2+e_{\mathrm{robot}}^2}\;+\;v\,\Delta t
+```
+
+### Worked example: loading a dishwasher
+
+The geometry here is illustrative. A 260 mm plate with a 6 mm edge goes into a rack slot that is 12 mm wide, which leaves 3 mm on each side.
+
+| Step | State needed | Tolerance | Perception choice |
+|---|---|---|---|
+| Find a dirty plate | Mask, instance count | Whole object | Open-vocabulary segmentation with absent-object tests |
+| Pick from a stack | Rim pose, which plate is on top | About 5 mm along the approach | Wrist depth plus support order |
+| Pull out the rack | Handle pose, sliding axis | About 10 mm with a compliant arm | Handle detector, axis refined by motion |
+| Place in the slot | Free slot, slot pose, plate pose in the hand | 3 mm and 0.7° | Close wrist view, contact-guarded motion |
+| Verify | Plate seated, gripper empty | Yes or no | Image after the action, gripper width |
+
+Budget for the placement step:
+
+- With 1.5 mm hand-eye error, 2 mm perception error and 0.5 mm robot error, the root sum is 2.5 mm. That leaves 0.5 mm for everything else.
+- A rotation error of 0.7° moves the far edge of the plate by 3 mm and uses the whole tolerance alone.
+- Open-loop placement from a fixed camera is therefore marginal. Two changes fix it: measure slot and plate again from close range after the grasp, and let the rack tines guide a compliant arm.
+
+Three results transfer to other tasks. The tightest contact decides sensor placement. The pose of the object in the hand must be measured after the grasp, because closing the gripper moves the object. The detector, usually the first component people optimize, has the loosest tolerance here.
+
+### Reliability multiplies
+
+Five steps at 98% each give 90% per plate. Twelve plates without recovery then succeed 30% of the time. OK-Robot measured this effect with real modules: its pick-and-drop success was 58.5% in ten cluttered homes and 82.4% after decluttering. Verification and retry usually buy more than another point of detector accuracy.
+
+### What is contested
+
+An end-to-end policy can skip most of these intermediate states, and for short tasks with many demonstrations it often should. Explicit state remains the common choice when a cell must be audited, when a tolerance is below a few millimeters, or when the robot must answer "the object is not here". Many current systems combine both: explicit state for search, planning and safety, and a learned policy for the last centimeters.
 
 ## Core Technical Ideas
 
@@ -157,6 +214,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -199,9 +257,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [BOP benchmark task definitions](https://bop.felk.cvut.cz/tasks/)
+- [GraspNet project and benchmark](https://graspnet.net/)
+- [On Evaluation of Embodied Navigation Agents, 2018](https://arxiv.org/abs/1807.06757)
+- [OK-Robot: What Really Matters in Integrating Open-Knowledge Models for Robotics, 2024](https://arxiv.org/abs/2401.12202)
+- [Decomposing the Generalization Gap in Imitation Learning for Visual Robotic Manipulation, 2023](https://arxiv.org/abs/2307.03659)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

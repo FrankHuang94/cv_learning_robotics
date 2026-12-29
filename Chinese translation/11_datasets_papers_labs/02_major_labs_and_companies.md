@@ -1,9 +1,9 @@
 # 主要实验室与公司
 
-> **英文原文：** [Major Labs and Companies](../../robotics-cv-knowledge-base/11_datasets_papers_labs/02_major_labs_and_companies.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。评估主要实验室与公司，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Major Labs and Companies](../../robotics-cv-knowledge-base/11_datasets_papers_labs/02_major_labs_and_companies.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 研究数据库只有在能够区分里程碑式证据、可复现资源、机构激励与基准盲点时才有用。  
 > **相关章节：** [必读论文](01_must_read_papers.md)、[开源生态](03_open_source_ecosystem.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,66 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就主要实验室与公司而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 学术团队
+
+负责人与任职信息于 2026-12-29 在各团队自己的页面上核对。名单偏向代码、数据或方法被广泛复用的团队，不是排名。
+
+| 团队 | 负责人 | 方向 | 被复用的成果或产业关联 |
+|---|---|---|---|
+| [IRIS, Stanford](https://irislab.stanford.edu/) | Chelsea Finn | 大规模机器人学习 | Physical Intelligence 联合创始人 |
+| [REAL, Stanford](https://real.stanford.edu/) | Shuran Song | 操作、数据采集装置 | Diffusion Policy、UMI |
+| [IPRL, Stanford](https://web.stanford.edu/~bohg/) | Jeannette Bohg | 面向操作的视觉与触觉感知 | 交互式感知 |
+| [SVL, Stanford](https://svl.stanford.edu/) | Fei-Fei Li、Jiajun Wu 等 | 场景与物体理解、仿真 | BEHAVIOR、ObjectFolder |
+| [RAIL, Berkeley](https://rail.eecs.berkeley.edu/) | Sergey Levine | 强化学习与离线学习 | BridgeData V2 |
+| [Robot Locomotion Group, MIT](https://locomotion.csail.mit.edu/) | Russ Tedrake | 基于优化的规划与控制 | Drake |
+| [Improbable AI, MIT](https://people.csail.mit.edu/pulkitag/) | Pulkit Agrawal | 灵巧操作、足式控制 | Eka Robotics 联合创始人 |
+| [SPARK, MIT](https://web.mit.edu/sparklab/) | Luca Carlone | 鲁棒估计、度量-语义建图 | 可认证感知、3D 场景图 |
+| [AirLab, CMU](https://theairlab.org/) | Sebastian Scherer | 野外自主、学习式 SLAM | TartanAir、MAC-VO |
+| [Pathak group, CMU](https://deepakpathak.com/) | Deepak Pathak | 仿真到现实、低成本灵巧手 | LEAP Hand；Skild AI 首席执行官 |
+| [RPL, UT Austin](https://ut-austin-rpl.github.io/) | Yuke Zhu | 通用机器人、仿真 | robosuite、RoboCasa；共同领导 NVIDIA GEAR |
+| [RSE, Washington](https://rse-lab.cs.washington.edu/) | Dieter Fox | 状态估计、操作 | PoseCNN 与 YCB-Video；同时任职于 Ai2 |
+| [WEIRD, Washington](https://weirdlab.cs.washington.edu/) | Abhishek Gupta | 家庭操作、在真实机器人上学习 | 真实世界强化学习方法 |
+| [GRAIL, New York University](https://www.lerrelpinto.com/) | Lerrel Pinto | 低成本机器人、触觉、家庭环境 | AnySkin；同时任职于 Meta |
+| [RoboPIL, Columbia](https://yunzhuli.github.io/) | Yunzhu Li | 学习式动力学、3D 交互 | 在 World Labs 领导机器人工作 |
+| [RSL, ETH Zurich](https://rsl.ethz.ch/) | Marco Hutter | 足式与野外机器人 | legged_gym、高程建图 |
+| [ASL, ETH Zurich](https://asl.ethz.ch/) | Roland Siegwart | 建图、无人机、定位 | EuRoC 数据集 |
+| [Robot Vision, Imperial](https://www.doc.ic.ac.uk/~ajd/) | Andrew Davison | 实时 SLAM、神经地图 | MonoSLAM 系列工作 |
+| [Robot Learning Lab, Imperial](https://www.imperial.ac.uk/robot-learning/) | Edward Johns | 从少量示范学习 | 上下文模仿学习 |
+| [Computer Vision Group, TU Munich](https://cvg.cit.tum.de/) | Daniel Cremers | 直接法 SLAM、三维重建 | LSD-SLAM、TUM RGB-D |
+| [H2T, Karlsruhe](https://h2t.iar.kit.edu/) | Tamim Asfour | 面向人类环境的人形机器人 | ARMAR 机器人系列 |
+| [MVIG, Shanghai Jiao Tong](https://www.mvig.org/) | Cewu Lu（卢策吾） | 抓取、高接触数据 | GraspNet-1Billion、RH20T |
+| [EPIC, Peking University](https://hughw19.github.io/) | He Wang | 灵巧抓取、合成数据 | DexGraspNet；Galbot（银河通用）创始人兼首席技术官 |
+| [OpenDriveLab, Hong Kong](https://opendrivelab.com/) | Hongyang Li | 具身智能与驾驶 | AgiBot World |
+
+大学与公司之间的界线已经变薄。仅在这张表中，就有八位负责人在公司或非营利实验室任职。对学生而言，这意味着更快获得硬件和算力，也意味着成果不能发表或导师只是兼职的可能性更高。加入之前两点都要问清楚。
+
+### 按策略划分的企业团队
+
+| 策略 | 例子 | 发布什么 | 应关注什么 |
+|---|---|---|---|
+| 模型供应商：出售或许可策略 | Physical Intelligence、Skild AI、Google DeepMind 机器人团队 | 技术报告、视频；有时发布权重 | 试验次数、未见过的家庭、第三方评测 |
+| 垂直整合者：自有机器人、模型和数据 | Figure、Tesla、1X | 视频、发布文章，论文很少 | 两次人工干预之间的小时数、付费客户 |
+| 平台供应商：出售算力和工具 | NVIDIA | 开放代码、模型、基准 | 离开其硬件后结果是否成立 |
+| 机器人制造商：出售硬件 | Unitree（宇树）、AgiBot（智元）、Universal Robots、Franka | 数据手册、监管文件、部分开放模型 | 按用途划分的出货量、SDK 质量、备件 |
+| 企业研究实验室 | Toyota Research Institute、RAI Institute、Ai2 | 同行评审论文、开放数据、严谨试验 | 方法细节；通常可复现性最好 |
+| 运营者：在自身业务中使用机器人 | Amazon、BMW、物流企业 | 机队数量、案例研究 | 真正自动化的任务、停机时间 |
+
+融资、发布和出货情况见本笔记的现状表以及[2026 年产业现状](../10_frontier_2024_2026/08_industry_status_2026.md)。
+
+### 解读激励
+
+- **如果大家相信这个数字，谁会受益？** 正在融资的初创公司、出售模组的芯片厂商和追求引用的大学团队各有偏好的指标。要询问他们没有报告的那个指标。
+- **证据阶梯**，由弱到强：渲染或剪辑过的视频、未剪辑视频、带试验次数的技术报告、同行评审论文、公开的代码和权重、由其他团队复现的结果、带人工干预率的付费部署。
+- **开放发布是一种策略。** 当模型免费时，硬件和算力销售者获益。模型供应商通常发布较早一代的模型。要核对日期以及权重的许可证，不能只看代码。
+- **由获胜者自己主办的基准**需要第二个来源。[RoboArena](https://robo-arena.github.io/) 和 [RoboChallenge](https://robochallenge.ai/) 等社区平台在作者无法控制的机器人上运行策略。
+- **负面结果**主要来自学术和非营利实验室。如果某个方法在其作者后来的工作中不再出现，这本身就是信息。
+- **招聘和设备**往往比论文更早揭示方向：触觉工程师、遥操作员、安全认证人员。
+
+### 仍有争议
+
+规模化是否必须依靠公司，仍无定论。产业界掌握了大多数大型专有示范数据集和大部分训练算力。但产业界所用的许多方法仍起源于学术团队，包括动作分块、扩散策略、基于并行仿真的行走以及手持式数据采集。
 
 ## 核心技术思想
 
@@ -87,40 +146,45 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-截至 2026 年 10 月的产业状况。融资数字为公告时所报数据；除非另有说明，估值均为投后估值。
+截至 2026 年 12 月 29 日的公司状况。融资数字为公告时所报数据。
 
-| 机构 | 方向 | 最新已核实里程碑 |
-|------|------|------------------|
-| Physical Intelligence | VLA 基础模型 | π\*0.6（2025 年 11 月）、π0.7（2026 年 4 月）、API 公测（2026 年 10 月）；以约 $5.6B 估值融资 $600M（2025 年 11 月）；据报道 2026 年完成约 $11B 估值的一轮融资 |
-| Google DeepMind | Gemini Robotics VLA + ER | 1.5（2025 年 9 月）、ER 1.6（2026 年 4 月）、Gemini Robotics 2 / ER 2 / On-Device 2（2026 年 7 月）；合作伙伴包括 Apptronik、Boston Dynamics、Agile Robots |
-| NVIDIA | 算力、仿真、GR00T、Cosmos | Jetson Thor 正式发售（2025 年 8 月）；GR00T N1.6/N1.7、N2 预览版；Cosmos 3（2026 年 6 月）；Newton 物理引擎（Linux Foundation，2025 年 9 月）、Isaac Lab 3.0 测试版（2026 年 3 月）、Isaac Sim 6.0（2026 年 6 月） |
-| Figure AI | 人形机器人 + Helix | $39B 估值 C 轮（2025 年 9 月）；Figure 03（2025 年 10 月）；Helix 02（2026 年 2 月）；BMW Spartanburg 工厂部署（2026 年 6 月） |
-| Tesla | Optimus | Fremont 产线改造；首批机器人用于内部数据采集；V3 尚未发布（2026 年 10 月） |
-| Boston Dynamics / Hyundai | 电动版 Atlas | 量产版 Atlas（2026 年 1 月）；与 TRI 合作的 LBM 全身控制演示（2025 年 8 月）；Hyundai 目标为 2028 年前形成年产 3 万台机器人的产能 |
-| Skild AI | 全具身（omni-bodied）机器人大脑 | Skild Brain（2025 年 7 月）；以超过 $14B 估值融资约 $1.4B（2026 年 1 月） |
-| Generalist AI | 大规模真实世界数据模型 | GEN-0（2025 年 11 月）、GEN-1（2026 年 4 月）；以约 $2B 估值融资 $400M（2026 年 6 月） |
-| 1X | NEO 家用人形机器人、世界模型 | 开放预订（2025 年 10 月）；世界模型（2026 年 1 月）；Hayward 工厂（2026 年 4 月） |
-| Agility Robotics | Digit 物流人形机器人 | 以 $2.5B 投前估值达成 SPAC 协议（2026 年 6 月） |
-| Apptronik | Apollo 人形机器人 | $520M A 轮扩展融资（2026 年 2 月）；Gemini Robotics 2 平台 |
-| Unitree | 低成本人形/四足机器人 | R1（2025 年 7 月）、H2（2025 年 10 月）；科创板 IPO（2026 年 8 月 19 日） |
-| AgiBot | 人形机器人、GO 系列模型 | 据 Omdia，2025 年出货量第一；GO-2（2026 年 4 月）；香港 IPO 进程（2026 年 7 月） |
-| UBTech | Walker S 工业人形机器人 | 2025 年售出 1,079 台全尺寸人形机器人（年度业绩） |
-| Toyota Research Institute | 大型行为模型 | LBM 研究（2025 年 7 月）；Atlas 合作 |
-| Meta FAIR / AMI Labs | 潜在世界模型 | V-JEPA 2（2025 年 6 月）；AMI Labs $1.03B 种子轮（2026 年 3 月） |
-| Hugging Face | 开放工具链 | SmolVLA（2025 年 6 月）；LeRobot v0.6.0（2026 年 7 月） |
+| 机构 | 方向 | 最新里程碑 |
+|------|------|------------|
+| Physical Intelligence | VLA 基础模型 | π0.7（2026 年 4 月）、API 测试版（2026 年 10 月）、π1（2026 年 12 月）；据报道以 206 亿美元估值融资 15 亿美元或以上（2026 年 12 月，公司尚未宣布） |
+| Google DeepMind | Gemini Robotics VLA 与具身推理 | Gemini Robotics 2（2026 年 7 月）与 2.5（2026 年 11 月，仅限合作伙伴）；合作伙伴包括 Apptronik、Boston Dynamics 与 Agile Robots |
+| NVIDIA | 算力、仿真、GR00T、Cosmos | Cosmos 3（2026 年 5 月）、GR00T 2 与 Isaac Lab 3.0（2026 年秋）；同意收购 Hugging Face（2026 年 9 月，预计 2027 年上半年完成交割） |
+| Figure AI | 人形机器人与 Helix | 390 亿美元估值（2025 年 9 月）；Helix 02（2026 年 1 月）；据 BMW 称，Figure 03 在 BMW 的测试已结束（2026 年 10 月）；机队强化学习“The Loop”（2026 年 12 月） |
+| Tesla | Optimus | Fremont 早期生产（2026 年 10 月）；目标在 2027 年底前后开始对外交付；V3 尚未亮相 |
+| Boston Dynamics / Hyundai | 电动版 Atlas | 量产版 Atlas（2026 年 1 月）；佐治亚州工厂试点（2026 年 12 月）；Rohit Prasad 出任 CEO（2026 年 10 月） |
+| Skild AI | 一个模型适配多种机器人本体 | 以超过 140 亿美元估值融资约 14 亿美元（2026 年 1 月） |
+| Generalist AI | 大规模人工录制的操作数据 | GEN-1（2026 年 4 月）、GEN-1.6（2026 年 12 月）；据报道估值 30 亿美元（2026 年 8 月） |
+| 1X | NEO 家用人形机器人、世界模型 | 开放预订（2025 年 10 月）；Hayward 工厂（2026 年 4 月）；截至 2026 年 12 月 28 日未宣布任何家庭交付 |
+| Agility Robotics | Digit 物流人形机器人 | 在 Nasdaq 上市（2026 年 11 月 5 日）；预计 2026 年收入微乎其微 |
+| Apptronik | Apollo 人形机器人 | 5.2 亿美元 A 轮扩展融资（2026 年 2 月）；与 GXO 签署至多 1,000 台的意向书（2026 年 11 月） |
+| Agile Robots | 工业机器人与人形机器人 | 以 85 亿美元估值融资 5 亿美元（2026 年 11 月） |
+| Unitree（宇树） | 低成本人形机器人与四足机器人 | 在上海上市（2026 年 8 月 19 日）；第三季度收入增长 70%，净利润下降 17.4% |
+| AgiBot（智元） | 人形机器人与 GO 系列模型 | GO-2（2026 年 4 月）；2026 年第三季度出货份额最大（Counterpoint）；启动香港上市程序（2026 年 7 月） |
+| UBTech（优必选） | Walker S 工业人形机器人 | 2025 年售出 1,079 台全尺寸人形机器人；Walker S3（2026 年 11 月） |
+| Toyota Research Institute | 大型行为模型 | LBM 研究（2025 年 7 月）；Walden Robotics 分拆独立，由 Russ Tedrake 领导（2026 年 7 月） |
+| Meta FAIR / AMI Labs | 潜在世界模型 | V-JEPA 2（2025 年 6 月）；AMI Labs 10.3 亿美元种子轮（2026 年 3 月） |
+| OpenAI | 将通用模型应用于机器人 | 独立机器人团队解散（2026 年 11 月）；GPT-Ada 据报告在内部机器人任务上有所提升（2026 年 12 月） |
+| Amazon | 仓储自动化 | 机器人达到一百万台及 DeepFleet（2025 年 7 月）；FAR-1 操作模型，据称已用于约 500 台机器人（2026 年 12 月） |
+| Hugging Face | 开放工具链 | LeRobot v0.6.0（2026 年 7 月）；被 NVIDIA 收购的交易尚待完成 |
 
 其他值得关注的动向：
 
-- SoftBank 同意以 $5.375B 收购 ABB Robotics（2025 年 10 月；尚未查到交割完成的公告）。
-- Mobileye 同意以约 $900M 收购 Mentee Robotics（2026 年 1 月）。
-- Microsoft 凭借 Rho-alpha 进入机器人领域（2026 年 1 月）。
-- Amazon 部署的机器人突破一百万台，并发布了 DeepFleet 协调模型（2025 年 7 月）。
+- SoftBank 以 53.75 亿美元收购 ABB Robotics 的交易尚未完成交割。2026 年 11 月 4 日，中国禁止了对 ABB 在华机器人业务的收购。
+- Mobileye 于 2026 年 2 月完成对 Mentee Robotics 的收购。
+- SoftBank 于 2026 年 11 月完成对 RAI Institute 的收购。
+- Microsoft 于 2026 年 1 月凭借 Rho-alpha 进入机器人领域。
+
+**来源：** [Figure Series C](https://www.figure.ai/news/series-c) · [Skild AI Series C](https://techcrunch.com/2026/01/14/robotic-software-maker-skild-ai-hits-14b-valuation/) · [TNW: Physical Intelligence round and pi1](https://thenextweb.com/news/physical-intelligence-1-5bn-20-6bn-valuation-pi1) · [Generalist valuation report](https://techcrunch.com/2026/08/25/robotics-startup-generalist-reaches-3b-valuation-sources-say/) · [Apptronik Series A extension](https://techcrunch.com/2026/02/11/humanoid-robot-startup-apptronik-has-now-raised-935m-at-a-5b-valuation/) · [AMI Labs seed](https://techcrunch.com/2026/03/09/yann-lecuns-ami-labs-raises-1-03-billion-to-build-world-models/) · [Agile Robots Series F](https://www.agile-robots.com/en/news/detail/physical-ai-leader-agile-robots-raises-500-million-series-f-funding/) · [Google DeepMind: Gemini Robotics 2.5](https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence) · [OpenAI Voyager and GPT-Ada](https://openai.com/index/voyager/) · [Fortune: OpenAI robotics team reorganized](https://fortune.com/2026/11/13/openai-disbands-robotics-team-as-its-general-models-start-running-robots/) · [NVIDIA 8-K: Hugging Face acquisition](https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000078/nvda-20260902.htm) · [ABB: update on Robotics divestment](https://resources.news.e.abb.com/attachments/published/140154/en-US/0A15DBC92198/20261105_Update_on_divestment_of_ABB_Robotics_EN.pdf) · [IEEE Spectrum: Walden Robotics, TRI spinout](https://spectrum.ieee.org/humanoid-robots-walden-robotics-toyota) · [Boston Dynamics: new CEO](https://bostondynamics.com/news/boston-dynamics-appoints-rohit-prasad-as-chief-executive-officer/) · [Microsoft Rho-alpha](https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/)
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| Papers with Code | 2018 | 索引 | 关联方法、代码与基准 |
+| Papers with Code | 2018 | 索引 | 关联方法、代码与基准；2025 年 7 月关停，2026 年 5 月在 paperswithcode.co 重新上线 |
 | Hugging Face LeRobot | 2024 | 开放生态 | 统一数据集、策略与硬件接口 |
 | Open X-Embodiment | 2023 | 社区数据集 | 协调跨机构的机器人数据 |
 | ROS 2 | 2017 | 中间件 | 面向生产的通信与工具链 |
@@ -166,9 +230,15 @@
 
 ## 延伸阅读
 
+- [RoboArena: distributed real-world evaluation](https://robo-arena.github.io/)
+- [RoboChallenge: online real-robot testing](https://robochallenge.ai/)
+- [Toyota Research Institute, robotics](https://www.tri.global/our-work/robotics)
+- [Ai2 robotics: open models, simulation and data](https://allenai.org/robotics)
+- [Robotics and AI Institute](https://rai-inst.com/)
+- [NVIDIA GEAR: Generalist Embodied Agent Research](https://research.nvidia.com/labs/gear/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

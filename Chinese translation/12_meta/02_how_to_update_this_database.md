@@ -1,9 +1,9 @@
 # 如何更新本数据库
 
-> **英文原文：** [How to Update This Database](../../robotics-cv-knowledge-base/12_meta/02_how_to_update_this_database.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 基础
-> **对机器人的意义：** 研究笔记需要明确的定义、阅读顺序、更新规则和可证伪的问题，才能在领域变化中保持有用。评估如何更新本数据库，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [How to Update This Database](../../robotics-cv-knowledge-base/12_meta/02_how_to_update_this_database.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 基础  
+> **对机器人的意义：** 研究笔记需要明确的定义、阅读顺序、更新规则和可证伪的问题，才能在领域变化中保持有用。  
 > **相关章节：** [博士生阅读路线](01_reading_path_for_phd_student.md)、[研究问题清单](03_research_questions_backlog.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,87 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就如何更新本数据库而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+`robotics-cv-knowledge-base/` 和 `Chinese translation/` 下的每个文件都是生成的。直接在这两个目录中所做的修改会在下次构建时丢失。请编辑 `scripts/` 中的 Python 源文件，然后重新构建两个版本。构建器只使用标准库，因此任何较新的 Python 3 都可以运行。
+
+### 各类内容存放在哪里
+
+| 内容 | 英文源 | 中文源 |
+|---|---|---|
+| 笔记清单及其顺序 | `build_kb.py` 中的 `STRUCTURE` | `kb_zh/titles.py` |
+| 目录内共用的文字：重要性、核心段落、形式化问题 | `build_kb.py` 中的 `DOMAIN` 和 `DOMAIN_FORMALISM` | `kb_zh/domain.py`、`kb_zh/formalism.py` |
+| 专题讲解正文及其阅读清单 | `kb_topics/n<directory>.py`（`NOTES`、`READING`） | `kb_zh/topics/n<directory>.py`（`NOTES`） |
+| 带日期的进展及其来源 | `kb_recent.py` 中的 `RECENT_UPDATES` 和 `RECENT_SOURCES` | `kb_zh/recent_a.py` 至 `recent_e.py` |
+| 部分笔记的附加分析 | `build_kb.py` 中的 `SPECIAL` 和 `VLA_DEEP_DIVES` | `kb_zh/special_a.py` 至 `special_c.py`、`kb_zh/vla_deep_dives_a.py` 和 `_b.py` |
+| 系统表与数据集表中的行 | `build_kb.py` 中的 `DOMAIN`、`TOPIC_SYSTEMS`、`TOPIC_DATASETS` | `kb_zh/phrases.py` |
+| 所有笔记共用的措辞 | `build_kb.py` 中的 `note()` 和 `research_depth()` | `kb_zh/templates.py` |
+| README 与索引页 | `build_kb.py` 中的 `make_readme()` 和 `make_index()` | `kb_zh/pages.py` |
+
+根目录的 `README.md` 由人工编写。阅读链接由两个版本共用，因此无需翻译。
+
+### 键的规则
+
+- `NOTES` 和 `READING` 只使用 slug，例如 `03_major_debates`，因为目录由文件名提供。
+- `RECENT_UPDATES` 和 `RECENT_SOURCES` 使用 `directory/slug`。
+- `SPECIAL` 使用不带目录的 slug。`00_overview` 这个 slug 存在于多个目录，因此以它为键的条目会出现在所有这些目录中。
+- `TOPIC_SYSTEMS` 和 `TOPIC_DATASETS` 会匹配任何包含该键的 slug。因此键 `pose` 会作用于所有含有该字符串的 slug。请检查新键会落在哪些笔记上。
+
+### 添加或修改内容
+
+1. 选对位置。两年后仍然成立的事实放入专题正文。带日期的事件连同来源放入 `kb_recent.py`。
+2. 编辑英文源并添加来源链接。
+3. 把 `build_kb.py` 中的 `UPDATED` 设为核对来源的日期。
+4. 按照 `scripts/kb_zh/GLOSSARY.md` 中的术语表，编辑对应的中文条目。
+5. 构建并审计：
+
+```bash
+python3 scripts/build_kb.py      # writes the English edition
+python3 scripts/build_kb_zh.py   # writes the Chinese edition
+python3 scripts/check_kb.py      # audits both; add --urls to test external links
+```
+
+如果缺少某个已译条目或表格短语，中文构建器会停止。审计脚本做得更多。它比较两种语言之间的标题、表格行、列表项、链接和公式，并报告失效的内部链接、列数不齐的表格、没有来源的进展、没有专题正文的笔记，以及比源文件旧的页面。发现问题时它以错误码退出，因此可以在每次提交之前运行。它无法判断一项主张是否属实，也无法判断翻译是否出色。
+
+要添加一篇笔记，请把它的 slug 放入 `STRUCTURE`，在 `kb_zh/titles.py` 中添加标题，并用两种语言编写专题正文。新目录还需要 `DOMAIN` 和 `DOMAIN_FORMALISM` 条目及其译文。
+
+### 构建器所依赖的书写规则
+
+- 行内公式写在“反斜杠加圆括号”定界符之间，独立公式写在“反斜杠加方括号”定界符之间并单独成行。构建器会把两者转换为 GitHub 能够渲染的形式。含有竖线的公式不要放进表格。
+- 使用三级及以下标题，因为二级标题由模板提供。
+- 不要连续输入两个小于号。中文构建器把它们用作占位符。
+- 用相对路径链接到其他笔记，例如 `../12_meta/00_research_glossary.md`。
+- 当近期进展所覆盖的时间段改变时，请修改 `build_kb.py` 的 `recent_updates()` 以及 `kb_zh/recent.py` 中的章节标题。
+
+### 证据标签
+
+| 措辞 | 含义 | 最低来源要求 |
+|---|---|---|
+| 不加限定直接陈述 | 论文中的实测结果，或任何人都能核对的事实 | 论文、数据集页面、标准或监管备案文件 |
+| “预印本” | 尚未经过同行评审 | arXiv 页面 |
+| “公司自报” | 数字来自销售方或开发方 | 公司页面，并注明日期 |
+| “据报道” | 仅通过二手报道得知 | 注明媒体名称，待一手来源替换 |
+| “未经证实” | 没有找到足够的来源 | 仅当读者会在别处遇到该说法时才保留 |
+
+[领域现状](../10_frontier_2024_2026/00_state_of_the_field.md)中的 A 至 D 等级评定的是一项能力如何被测试。这里的标签评定的是一句话来自哪里。一项主张可能两者都需要。
+
+### 单个条目的检查清单
+
+- 打开一手来源。在该页面上核对标题、日期、发表去处和每一个数字。
+- 记录任务、机器人、传感器、试验次数、成功判定规则，以及是否有人工干预。
+- 说明留出了什么：物体、场景、任务还是机器人。
+- 补充一条作者声明的局限，或协议所隐含的局限。
+- 寻找与该主张相矛盾的结果并附上链接。
+- 更新因该条目而过时的笔记；如果出现新术语，还要更新[研究术语表](00_research_glossary.md)。
+
+### 更新节奏
+
+- **每月：** 为 VLA、世界模型和产业类笔记浏览 arXiv 与公司发布。只添加会改变结论的结果。
+- **ICRA、RSS、CVPR、IROS 和 CoRL 之后：** 用发表去处替换预印本标签，并更新数据集与论文类笔记。
+- **每季度：** 重新核对每个标为“据报道”或“未经证实”的条目，并带 `--urls` 运行审计。
+- **每年：** 冻结当年的前沿笔记，开始下一年的笔记，并复查成熟度表和[研究问题清单](03_research_questions_backlog.md)。
+
+当证据推翻某一陈述时，请更正专题正文，并在近期进展中保留一行带日期的说明，写明改了什么以及为什么。
 
 ## 核心技术思想
 
@@ -87,34 +167,24 @@
 
 ## 近期进展（2025 年中至 2026 年 12 月）
 
-**2026 年 10 月更新**
+**2026 年 12 月更新**
 
-- 2026 年 10 月的更新为受影响的笔记添加了带日期的“近期进展”章节，并重写了 2025 年与 2026 年的前沿笔记。
-- 本次更新新增了 `10_frontier_2024_2026/08_industry_status_2026.md`。
-- 更新内容位于 `scripts/kb_recent.py` 以及 `scripts/build_kb.py` 的 `SPECIAL` 条目中。
+- 2026 年 10 月新增的每一条论断，凡一手来源可以打开的，均已对照一手来源核查。错误或夸大的论断已就地更正，并在每个“近期进展”章节下补充了链接。
+- 新增了 2026 年 10 月 18 日至 12 月 29 日期间的进展。
+- 77 篇笔记有了各自的“专题内容”章节。在此之前，其中大多数只有共用模板。
+- 核查了 2026 年 6 月构建版本中的表格行，修正了错误的年份、指标与描述。
+- 公式现在使用 [GitHub 能够渲染的定界符](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions)。
 
-**本次更新的信息来源**
+**已知局限**
 
-- 大多数条目收集自指向一手来源的网络搜索结果：公司博客、arXiv、官方新闻稿与监管备案文件。
-- 标注为“据报道”的条目依赖二手报道，引用前应重新核实。
-
-**简体中文参考版**
-
-- 简体中文参考版由 `scripts/build_kb_zh.py` 根据 `scripts/kb_zh/` 中的译文生成，输出至 `Chinese translation/`。
-- 每篇中文笔记均链接至其英文原文。
-
-**同步更新两个版本**
-
-1. 编辑英文源文件。
-2. 运行 `python3 scripts/build_kb.py`。
-3. 将对应译文添加到 `scripts/kb_zh/`。
-4. 运行 `python3 scripts/build_kb_zh.py`。中文构建器遇到任何未翻译的新条目都会报错失败，因此两个版本不会在不知不觉中出现偏差。
+- 部分网站拒绝自动读取，包括 Physical Intelligence 自己的网站和若干新闻机构。来自这些网站的事实以 arXiv 版本或具名的二手报道为依据。
+- 大多数性能数字仍由开发者自行报告。
 
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
 |------|------|------|------|
-| PRISMA | 2020 | 综述规范 | 提供透明的文献筛选规范 |
+| PRISMA 2020 | 2021 | 综述规范 | 提供透明的文献筛选规范 |
 | Semantic Scholar | 2015 | 文献图谱 | 支持引用追溯 |
 | Connected Papers | 2020 | 文献发现工具 | 梳理相邻文献 |
 | Zotero | 2006 | 文献管理工具 | 维护来源元数据与快照 |
@@ -160,9 +230,12 @@
 
 ## 延伸阅读
 
+- [Robot Learning as an Empirical Science: Best Practices for Policy Evaluation, 2024](https://arxiv.org/abs/2409.09491)
+- [arXiv API user manual](https://info.arxiv.org/help/api/user-manual.html)
+- [Writing mathematical expressions (GitHub documentation)](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

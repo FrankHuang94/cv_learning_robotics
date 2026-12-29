@@ -1,8 +1,8 @@
 # Failure Modes in Robot Perception
 
-> **Last Updated:** 2026-10-18
-> **Level:** Intermediate
-> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Failure Modes in Robot Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Intermediate  
+> **Why It Matters for Robotics:** This problem converts visual evidence into state variables that manipulation, navigation, and interaction policies can use under clutter, occlusion, contact, and time pressure. Failure Modes in Robot Perception must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Human Robot Scene Understanding](09_human_robot_scene_understanding.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -11,7 +11,59 @@ Robot perception tasks should be defined by downstream decision sufficiency, not
 
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
-For failure modes in robot perception, the central design question is which representation remains sufficient after viewpoint change, occlusion, object motion, and robot intervention. Offline perception metrics should be paired with downstream task success, latency, calibration sensitivity, and abstention quality. A model that improves average recognition but removes metric consistency or uncertainty may degrade the complete robot.
+## Topic Notes
+
+### Failure taxonomy
+
+| Symptom | Root cause | Run-time detection | Mitigation |
+|---|---|---|---|
+| Gripper closes behind or through a glass | Refraction returns background depth; highlights leave holes | RGB mask and depth plane disagree; hole ratio inside the mask | Learned stereo, extra views, contact-guarded approach |
+| All grasps miss by the same offset | Hand-eye drift or a bumped mount; 0.5° at 0.6 m is 5 mm | Project the known gripper into the image and track the residual | Automatic recalibration, wrist servoing |
+| Miss distance grows with speed | Time stamps differ; 50 ms at 0.5 m/s is 25 mm | Cross-correlate image motion with joint velocity | Hardware trigger, delay compensation |
+| Robot fetches a wrong object for a missing one | Open-vocabulary scores rank the best match, even a poor one | Presence score, second view, tests with absent objects | Abstain and ask |
+| Target jumps to an identical neighbor | Association by appearance after occlusion | Position change larger than physics allows | Motion gating, keep identity in the map |
+| Pose flips by 180° | Symmetry, or a hidden handle or label | Two hypotheses with similar scores | Symmetry-aware grasps, new viewpoint |
+| Two items lifted as one | Touching objects merged in one mask | Mask volume or lifted weight too large | Push apart, suction on one face |
+| Robot searches where the object used to be | Stale map | Camera rays pass through the stored box | Free-space deletion, time stamps |
+| Robot stops for nothing | Flying pixels at edges, multipath, steam, dust, a second depth camera | Obstacle appears in one sensor or for few frames | Edge filter, voting over time and sensors |
+| Smeared or skewed image in fast motion | Exposure and rolling shutter; 10 ms at 1 m/s is 10 mm | Gyro rate, sharpness score | Short exposure, more light, global shutter |
+| Policy collapses after a camera or lamp was moved | Visual shortcut in training data | Embedding distance to training data | Vary viewpoints in training, fix the mount |
+| Robot continues after dropping the object | No check of the result | Gripper width, force, image after the action | Explicit verification and retry |
+
+### Documented cases
+
+- **Lost history after relabeling (Uber test vehicle, Tempe, March 2018).** The NTSB report shows that the system detected the pedestrian 5.6 s before impact. Her label then alternated between vehicle, other and bicycle. Each change discarded the tracking history, so the system predicted a static object or motion within the neighboring lane. *Lesson:* keep motion state independent of class labels.
+- **Wrong contact location (Cruise, San Francisco, October 2023).** Another car had thrown a pedestrian into the robotaxi's path. The engineering analysis found that its object-detection lidar saw only her raised leg just before impact. The system classified the collision as a side impact and pulled over instead of making an emergency stop, dragging her about 20 feet. *Lesson:* after any unexplained contact, the safe default is to stay still.
+- **A long tail (OK-Robot, homes, 2024).** The three most frequent causes were a wrong object from memory (9.3% of trials), a difficult grasp pose (8.0%) and hardware faults (7.5%). No single fix would have removed most failures.
+- **Hidden shortcuts (LIBERO-Plus, 2025).** Vision-language-action models that scored about 95% fell below 30% under modest changes of camera viewpoint and initial robot pose.
+
+### Run-time monitors
+
+**Consistency checks** cost little and need no training. For a tracked state with prediction $`\hat{x}`$ and measurement $`z`$, test the normalized residual:
+
+```math
+d^2=(z-h(\hat{x}))^\top S^{-1}(z-h(\hat{x}))
+```
+
+For a three-dimensional position, $`d^2>11.3`$ should occur in only 1% of cases if the error model is right. A rising average means that calibration, timing or the noise model has changed. The same idea applies to depth against a rendered model, and to vision against gripper width.
+
+**Learned monitors** watch the policy:
+
+- FAIL-Detect trains on successful runs only and sets a time-varying threshold by conformal prediction.
+- SAFE reads the internal features of a vision-language-action model and predicts failure on tasks it was not trained on. It needs examples of failed runs.
+- Sentinel combines two detectors: inconsistency between successive action chunks, and a vision-language model that asks whether the task progresses. The second one catches policies that are confidently wrong.
+
+Conformal guarantees hold when deployment data resemble the calibration data. A new site breaks that assumption, so recalibrate there. Judge a monitor by warning time before damage and by false alarms per shift. At 500 episodes per day, a 1% false-alarm rate means five needless stops.
+
+### Three quick field tests
+
+1. **Repeat:** approach one fixed target 20 times. A constant offset points to calibration, scatter points to perception noise.
+2. **Change speed:** run the same motion at 25% and 100%. An offset that scales with speed points to timing.
+3. **Change distance:** measure at 0.4, 0.8 and 1.2 m. Error that grows linearly points to rotation or intrinsics. Quadratic growth points to stereo or structured-light depth.
+
+### Settled and open
+
+It is settled that networks report high confidence on unfamiliar input, so their own score is a weak alarm. Independent physical checks remain the best value. Open questions are how early learned monitors can warn before contact, and how to compare them, since each paper defines failure and detection time differently.
 
 ## Core Technical Ideas
 
@@ -149,6 +201,13 @@ is not an analysis.
 6. Which failures are detectable early enough for abstention, replanning, or
    human assistance, and what is the cost of those safeguards?
 
+## Recent Developments (Mid-2025 to December 2026)
+
+- **Navigation models in the field.** [Five published navigation models](https://arxiv.org/abs/2603.25937) collided often on real robots, confused similar places, and degraded under motion blur and sun glare.
+- **Depth on glass.** Of the depth values one sensor returned on glass, [68.6% were wrong](https://arxiv.org/abs/2612.22514) (single-author preprint).
+- **Attention without correct action.** Six VLAs [reached for the location seen in training although their attention followed the moved object](https://arxiv.org/abs/2611.32206). A saliency map therefore does not prove that a policy uses what it looks at.
+- **Tactile faults.** [Injected sensor faults](https://arxiv.org/abs/2612.24575) lowered success by 8.5-41.2% in simulation, sometimes below a policy without touch.
+
 ## Key Systems / Methods / Papers
 
 | Name | Year | Type | Why It Matters |
@@ -157,6 +216,7 @@ is not an analysis.
 | DenseFusion | 2019 | 6D pose | Fused RGB and depth at pixel level |
 | Contact-GraspNet | 2021 | grasp perception | Generated collision-aware 6-DoF grasps in clutter |
 | Grounded SAM | 2023 | open-vocabulary segmentation | Composed language grounding with segmentation |
+| SAM 2 | 2024 | video segmentation | Promptable segmentation with streaming memory for real-time video |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
 
@@ -199,9 +259,17 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [NTSB report HAR-19/03 on the Tempe collision, 2019](https://www.ntsb.gov/investigations/AccidentReports/Reports/HAR1903.pdf)
+- [Quinn Emanuel and Exponent report on the Cruise accident, 2024](https://assets.ctfassets.net/95kuvdv8zn1v/1mb55pLYkkXVn0nXxEXz7w/9fb0e4938a89dc5cc09bf39e86ce5b9c/2024.01.24_Quinn_Emanuel_Report_re_Cruise.pdf)
+- [LIBERO-Plus: In-depth Robustness Analysis of VLA Models, 2025](https://arxiv.org/abs/2510.13626)
+- [Can We Detect Failures Without Failure Data? (FAIL-Detect), RSS 2025](https://arxiv.org/abs/2503.08558)
+- [SAFE: Multitask Failure Detection for VLA Models, NeurIPS 2025](https://arxiv.org/abs/2506.09937)
+- [Unpacking Failure Modes of Generative Policies (Sentinel), CoRL 2024](https://arxiv.org/abs/2410.04640)
+- [Introspective Perception: Learning to Predict Failures in Vision Systems, IROS 2016](https://arxiv.org/abs/1607.08665)
+- [A Gentle Introduction to Conformal Prediction, 2021](https://arxiv.org/abs/2107.07511)
 - [Probabilistic Robotics](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)

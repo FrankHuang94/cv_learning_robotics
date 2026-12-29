@@ -1,6 +1,6 @@
 # Robotics-CV Knowledge Base
 
-> **Last Updated:** 2026-10-18
+> **Last Updated:** 2026-12-29
 
 This repository is a living, robotics-first research database about the transition from passive visual recognition to actionable spatial intelligence. It focuses on manipulation, navigation, 3D/4D scene understanding, multimodal sensing, vision-language-action models, world models, robot data, and closed-loop evaluation.
 
@@ -12,9 +12,15 @@ questions. Section 06 adds architecture-specific mathematical and experimental
 analysis for VLAs, action generators, world models, language grounding, and
 cross-embodiment scaling.
 
-The October 2026 refresh adds dated "Recent Developments" sections to 45 notes,
-rewrites the 2025 and 2026 frontier notes, and adds an industry-status snapshot
-in [10_frontier_2024_2026/08_industry_status_2026.md](10_frontier_2024_2026/08_industry_status_2026.md).
+Each note combines four kinds of content: teaching material on its own topic
+("Topic Notes" or the analysis in the overview), a shared research-method
+template, tables of reference systems and benchmarks, and, for 55 notes, dated
+"Recent Developments" with links to sources. The current snapshot covers
+research and industry up to December 29, 2026. Start with
+[2026 Current Frontier](10_frontier_2024_2026/03_2026_current_frontier.md) and
+[Industry Status 2026](10_frontier_2024_2026/08_industry_status_2026.md) for the
+latest picture.
+
 A Simplified Chinese reference translation with the same structure lives in
 [`Chinese translation/`](../Chinese%20translation/README.md).
 

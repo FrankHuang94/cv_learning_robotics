@@ -1,9 +1,9 @@
 # 点云、体素与网格
 
-> **英文原文：** [Point Clouds Voxels Meshes](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/01_point_clouds_voxels_meshes.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估点云、体素与网格，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Point Clouds Voxels Meshes](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/01_point_clouds_voxels_meshes.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“点云、体素与网格”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [概述](00_overview.md)、[SfM、SLAM 与视觉里程计](02_sfm_slam_and_visual_odometry.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,67 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就点云、体素与网格而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 每种格式的成本
+
+- **点云。** 一帧 640 × 480 深度图有 307,200 个点，按每点三个 32 位浮点数计为 3.7 MB，30 Hz 时约 110 MB/s。64 线、每圈 1,024 列、10 Hz 的 LiDAR 每秒产生 655,360 个点。
+- **稠密体素。** 10 × 10 × 3 m 的房间在 5 cm 分辨率下有 240 万个体素，在 1 cm 下有 3 亿个。按每体素 8 字节（距离与权重）计算，分别为 19 MB 和 2.4 GB。
+- **网格。** 封闭三角网格的面数约为顶点数的两倍，因此 100,000 个顶点的位置与索引约需 3.6 MB。存储量很小；场景变化时修改拓扑才是代价高的部分。
+
+### 空间索引：KD 树、体素哈希还是八叉树
+
+| 结构 | 查找 | 擅长 | 弱点 |
+|---|---|---|---|
+| KD 树 | 对数时间，精确最近邻 | 密度不均时的配准与法向估计 | 点持续流入时需要重建 |
+| 体素哈希 | 平均常数时间 | 流式融合、GPU 分块、大场景 | 分辨率固定；有哈希冲突与分块开销 |
+| 八叉树（OctoMap） | 与树深成正比 | 大片自由区域、多分辨率查询、显式自由空间 | 插入较慢，不适合 GPU |
+
+已发表的数字体现了这种权衡。对 44 × 18 × 3 m 的走廊，OctoMap 在 5 cm 下占 42 MB，稠密栅格占 79 MB；对 292 × 167 × 28 m 的校园，20 cm 下分别为 130 MB 和 649 MB。16 层的树在 1 cm 体素下可覆盖 655 m。FAST-LIO2 使用的 ikd-Tree 支持增量插入、删除和再平衡，在作者的测试中运行时间仅为静态 KD 树的 4%。Nießner 等人提出的哈希方式只在观测到的表面附近分配块；nvblox 在 GPU 上使用 8 × 8 × 8 的体素块。
+
+### 法向
+
+取一个点的 10–30 个最近邻，或某一半径内的邻点，计算其协方差。最小特征值对应的特征向量即法向，该特征值与三个特征值之和的比值衡量局部曲率。法向的符号是任意的，因此要把每个法向翻转到朝向传感器的一侧。半径过小会放大深度噪声，过大则会磨圆夹爪需要的边缘。应先去除深度不连续处的飞点，因为它们会在前景与背景之间形成虚假的倾斜表面。
+
+### 配准
+
+ICP 在匹配点与求解变换 $`T`$ 之间交替进行。点到面 ICP 最小化沿目标法向 $`n_i`$ 的误差：
+
+```math
+E_{\text{plane}}(T)=\sum_i \left(n_i^\top (T p_i - q_i)\right)^2
+```
+
+Generalized ICP（RSS 2009）为两侧都赋予局部协方差 $`C_i`$，因此成为面到面方法：
+
+```math
+E_{\text{GICP}}(T)=\sum_i d_i^\top \left(C_i^{q}+R\,C_i^{p}R^\top\right)^{-1} d_i,\qquad d_i=q_i-T p_i
+```
+
+- **点到点**不需要法向。KISS-ICP 加入了运动模型、自适应匹配阈值和鲁棒核，在 KITTI 序列 00–10 上报告了 0.50% 的平移漂移。它在带运动补偿时约以 38 Hz 运行，并对不同传感器使用同一组参数。
+- **点到面与 GICP** 在结构化场景中迭代次数更少。small_gicp 库是一个良好的并行实现。
+- 初始猜测较差时必须做**全局配准**。先匹配 FPFH 或学习式描述子，再鲁棒求解，最后用 ICP 精化。TEASER++ 可容忍 99% 以上的外点对应，运行时间为毫秒级。
+- **退化**是主要失效。在隧道中或沿平直墙面时，$`T`$ 的某个方向不受约束，ICP 会滑动而残差并不大。应检查正规矩阵的最小特征值，并让 IMU 或轮式里程计约束该方向。
+
+### 学习式骨干网络
+
+PointNet++（2017）采样中心点，在球形邻域内分组，并应用共享 MLP 与最大池化。MinkowskiNet 等稀疏卷积网络只在占据体素上做卷积。Point Transformer V3（CVPR 2024）用空间填充曲线排序取代邻域搜索，使注意力每个分块可覆盖 1,024 个点。
+
+| 骨干网络 | ScanNet 验证集 mIoU | nuScenes 推理时间 | 显存 |
+|---|---|---|---|
+| MinkUNet | 72.2 | 48 ms | 1.7 GB |
+| Point Transformer V2 | 75.4 | 146 ms | 12.3 GB |
+| Point Transformer V3 | 77.5 | 44 ms | 1.2 GB |
+
+以上为 PTv3 作者的测量结果。LitePT（CVPR 2026）报告，在一系列任务上以 3.6 分之一的参数量和两倍的速度达到相当或更高的精度。
+
+分割排名并不能迁移到策略学习。在 3D Diffusion Policy 的编码器消融中，一个带最大池化的小型 MLP 平均成功率为 78.3%，而从头训练的 PointNet++、PointNeXt 和 Point Transformer 均低于 3%。作者把 PointNet 自身差距的大部分归因于其 T-Net 和批归一化层。
+
+### 网格化
+
+- **Marching cubes** 查看每个单元八个角点的符号（256 种情况，按对称性归为 15 种），并插值出零交叉位置。它需要带符号的场，且无法表示厚度小于约两个体素的结构。
+- **Poisson 重建**求解一个指示函数，使其梯度与带朝向的法向一致。它抗噪并产生封闭表面，因此要裁掉采样密度低的区域，否则机器人会绕着虚构的几何体规划。
+
+**默认选择：** 在线使用体素哈希 TSDF 加 marching cubes；干净的离线物体扫描使用 screened Poisson；任何配准之前先做体素下采样。玻璃、抛光金属和细线缆在所有格式中都会失效，因为深度传感器从未测到它们；见[深度、立体视觉与 RGB-D](../02_robot_perception_foundations/03_depth_stereo_rgbd.md)。
 
 ## 核心技术思想
 
@@ -105,7 +165,7 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -138,9 +198,17 @@
 
 ## 延伸阅读
 
+- [Generalized-ICP, RSS 2009](https://www.roboticsproceedings.org/rss05/p21.html)
+- [KISS-ICP: In Defense of Point-to-Point ICP, RA-L 2023](https://arxiv.org/abs/2209.15397)
+- [TEASER: Fast and Certifiable Point Cloud Registration, IEEE T-RO 2020](https://arxiv.org/abs/2001.07715)
+- [Real-time 3D Reconstruction at Scale using Voxel Hashing, ACM TOG 2013](https://niessnerlab.org/projects/niessner2013hashing.html)
+- [ikd-Tree: An Incremental K-D Tree for Robotic Applications, arXiv 2021](https://arxiv.org/abs/2102.10808)
+- [Point Transformer V3, CVPR 2024](https://arxiv.org/abs/2312.10035)
+- [LitePT: Lighter Yet Stronger Point Transformer, CVPR 2026](https://arxiv.org/abs/2512.13689)
+- [Poisson Surface Reconstruction, SGP 2006](https://hhoppe.com/proj/poissonrecon/)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

@@ -1,9 +1,9 @@
 # 概述
 
-> **英文原文：** [Overview](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/00_overview.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 高级
-> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估概述，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Overview](../../robotics-cv-knowledge-base/04_3d_and_spatial_understanding/00_overview.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 高级  
+> **对机器人的意义：** 机器人在持续存在且随时间变化的度量三维世界中行动；因此，二维识别必须被提升为具备空间、时间与不确定性感知的表示。评估“概述”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [点云、体素与网格](01_point_clouds_voxels_meshes.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,56 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就概述而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 从查询出发选择表示
+
+先明确规划器、控制器或策略要问的问题，再检查答案的刷新速度能否跟上场景变化。下表数字来自不同论文和不同硬件，只宜当作数量级参考。
+
+| 查询 | 表示 | 成本（一个已发表数字） | 更新频率 |
+|---|---|---|---|
+| 我在哪里？ | 稀疏路标或 LiDAR 子图，加位姿图 | cuVSLAM 双目跟踪：Jetson AGX Orin 上每帧 1.8 ms（公司自报） | 相机或 LiDAR 频率 |
+| 最近的表面有多远，在哪个方向？ | 在体素哈希上由 TSDF 融合得到的 ESDF | nvblox：Jetson Xavier AGX 上批量距离查询每次约 3 ns | GPU 上可达深度相机频率 |
+| 这块空间是自由、占据还是未见过？ | 对数几率八叉树（OctoMap） | 292 × 167 × 28 m 的校园、20 cm 分辨率：130 MB | 人形机器人机载约 10 Hz |
+| 脚或轮子可以落在哪里？ | 2.5D 高程图 | 每次 43,000 点扫描 6.9 ms，10 × 10 m、4 cm 分辨率，Jetson Xavier | 16–50 Hz |
+| 我即将接触哪个表面？ | 分割后的点云，或带位姿跟踪的物体网格 | FoundationPose 跟踪：约 32 Hz | 相机频率 |
+| 相机从那里会看到什么？ | 3D 高斯或 NeRF | 每个 Mip-NeRF 360 场景 734 MB、拟合 42 分钟 | 离线，或在高斯 SLAM 中每秒数帧 |
+| 指令所说的东西在哪里？ | 物体列表或特征场 | F3RM：扫描 100 s，再拟合 90 s | 每个关键帧 |
+| 一秒后什么会在哪里？ | 点轨迹、场景流、占据预测 | ZeroFlow：V100 上每对 LiDAR 扫描 29 ms | 10–30 Hz |
+
+本章其他笔记分别对应各行：[点云、体素与网格](../04_3d_and_spatial_understanding/01_point_clouds_voxels_meshes.md)、[SLAM](../04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry.md)、[神经场](../04_3d_and_spatial_understanding/03_neural_scene_representations.md)、[高斯泼溅](../04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics.md)、[4D 场景](../04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding.md)和[占据](../04_3d_and_spatial_understanding/06_occupancy_and_world_representation.md)。物体列表与场景图见[语义建图](../03_core_robotics_cv_problems/06_semantic_mapping_for_navigation.md)。
+
+### 各种表示如何相互转换
+
+| 从 | 到 | 方法 | 丢失或假设的内容 |
+|---|---|---|---|
+| 带位姿的深度 | 点云 | 反投影 | 自由空间射线，除非保存了传感器原点 |
+| 带位姿的深度 | 占据或 TSDF | 光线投射、加权平均 | 小于体素尺寸的细节 |
+| TSDF | ESDF | 从表面体素向外传播距离 | 继承 TSDF 的所有空缺 |
+| TSDF 或神经 SDF | 网格 | 在栅格上运行 marching cubes | 哪些空间未被观测的记录 |
+| 带朝向的点 | 网格 | Poisson 重建 | 在孔洞处凭空补出表面 |
+| 高斯 | 网格 | 渲染深度，融合为 TSDF，再做 marching cubes | 半透明与视角相关的效果 |
+| 图像 | 点图 | 前馈网络 | 度量尺度，除非由模型或其他传感器提供 |
+
+这些步骤大多会丢弃无法恢复的信息。网格不记录哪些区域从未被观测；没有传感器原点的点云也无法还原出自由空间。应把带位姿的深度关键帧作为原始依据保存下来。当回环检测修正了旧位姿时，派生层必须用这些关键帧重新融合，或逐个子图校正。
+
+### 一套合理的默认方案
+
+对于配备一个或多个深度相机和机载 GPU 的移动操作机器人：
+
+- **状态：** 视觉-惯性或 LiDAR-惯性里程计，回环检测放在独立线程。以下各层都使用它的位姿。
+- **碰撞层：** 工作空间内 2–5 cm 的 TSDF 与 ESDF，人和其他运动物体放在单独的、会衰减的占据层中。
+- **物体层：** 分割出的实例，带网格、位姿、时间戳和特征向量。语言与任务规划查询的就是这一层。
+- **接触层：** 实时、未融合的深度或腕部视图，因为融合后的地图误差往往大于抓取容差。
+- **离线层：** 由日志重建的泼溅或网格，用于仿真和复盘。
+
+各层应处在同一棵坐标系树中，并各自带时间戳。许多被归咎于地图的失效，其实是层与层之间的位姿或时间偏移。
+
+### 哪些已有定论，哪些仍有争议
+
+- **已有定论：** 碰撞检测使用距离或占据，照片级渲染使用泼溅。直接在泼溅上运行的研究型规划器是存在的，但通行做法是另设一个几何层。
+- **有争议：操作策略是否需要显式 3D 输入。** 大多数视觉-语言-动作模型只使用 RGB。相反方向的证据是，3D Diffusion Policy 使用稀疏点云、最少仅 10 条示范，在 72 个仿真任务上报告了相对其基线 24.2% 的提升。这一证据来自小数据集；在最大规模策略的数据量下，该增益是否仍然存在，尚无定论。
+- **有争议：前馈式点图是否会取代显式建图。** 它们省去了标定和特征匹配，但还不能提供经过校准的不确定性、显式的未知状态，也不能在回环检测之后低成本地修正，因此当前系统会将其与优化器配合使用。
 
 ## 核心技术思想
 
@@ -105,6 +154,8 @@
 - 这些模型为机器人提供了无需逐场景优化的快速空间前端。
 - 度量尺度、不确定性以及机器人交互后的在线更新仍是未解决的问题。
 
+**来源：** [VGGT](https://arxiv.org/abs/2503.11651) · [CUT3R](https://arxiv.org/abs/2501.12387) · [pi^3](https://arxiv.org/abs/2507.13347) · [MapAnything](https://arxiv.org/abs/2509.13414) · [Depth Anything 3](https://arxiv.org/abs/2511.10647) · [VGGT-Omega](https://arxiv.org/abs/2605.15195) · [D4RT](https://arxiv.org/abs/2512.08924) · [CVPR 2026 Best Papers](https://cvpr.thecvf.com/Conferences/2026/News/Best_Papers)
+
 ## 关键系统/方法/论文
 
 | 名称 | 年份 | 类型 | 意义 |
@@ -125,7 +176,7 @@
 |--------------|------|------|------|
 | ScanNet | 室内三维理解 | mIoU、AP | 真实重建的室内场景 |
 | Replica | 照片级真实感室内仿真 | 渲染与导航指标 | 支持受控的具身评测 |
-| Dynamic Replica | 动态三维场景 | 深度与运动误差 | 面向时变几何 |
+| Dynamic Replica | 动态场景立体深度 | 视差误差、TEPE | 面向时间一致的几何 |
 
 离线指标对于诊断是必要的，但对机器人学而言并不充分。还应加入闭环成功率、完成时间、碰撞或损坏率、人工干预次数、恢复成功率、标定误差、最差组性能以及置信度校准。应报告跨试验、跨环境的不确定性，而不是挑选演示视频。
 
@@ -158,9 +209,15 @@
 
 ## 延伸阅读
 
+- [Past, Present, and Future of SLAM, IEEE T-RO 2016](https://arxiv.org/abs/1606.05830)
+- [nvblox: GPU-Accelerated Incremental Signed Distance Field Mapping, ICRA 2024](https://arxiv.org/abs/2311.00626)
+- [Neural Fields in Robotics: A Survey, arXiv 2024](https://arxiv.org/abs/2410.20220)
+- [How NeRFs and 3D Gaussian Splatting are Reshaping SLAM: a Survey, arXiv 2024](https://arxiv.org/abs/2402.13255)
+- [3D Diffusion Policy, RSS 2024](https://arxiv.org/abs/2403.03954)
+- [VGGT: Visual Geometry Grounded Transformer, CVPR 2025](https://arxiv.org/abs/2503.11651)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

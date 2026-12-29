@@ -1,9 +1,9 @@
 # 基于视觉表示的规划
 
-> **英文原文：** [Planning with Visual Representations](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/06_planning_with_visual_representations.md)
-> **最后更新：** 2026-10-18
-> **难度级别：** 中级
-> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估基于视觉表示的规划，必须看它对物理决策的影响，而不能仅看被动识别的准确率。
+> **英文原文：** [Planning with Visual Representations](../../robotics-cv-knowledge-base/08_manipulation_navigation_and_control/06_planning_with_visual_representations.md)  
+> **最后更新：** 2026-12-29  
+> **难度级别：** 中级  
+> **对机器人的意义：** 感知只有在闭合回路时才真正有用：选择目标、约束规划、检测接触与进展，并触发恢复。评估“基于视觉表示的规划”这一主题，必须看它对物理决策的影响，而不能仅看被动识别的准确率。  
 > **相关章节：** [任务与运动接口](05_task_and_motion_interface.md)、[闭环机器人视觉](07_closed_loop_robot_vision.md)、[知识库索引](../INDEX.md)
 
 ## 概述
@@ -12,7 +12,70 @@
 
 机器人优先的视角关心的不是模型能否描述一幅图像，而是它能否维持进行干预所需的正确状态。相关状态包括位姿、自由空间、铰接结构、支撑关系、容纳关系、材质、接触、不确定性，以及在动作作用下的预期变化。由于动作会改变观测，感知与控制构成了一个耦合的动力学系统。这使得标定、时间一致性、恢复以及分布外检测成为首要的研究关切。
 
-就基于视觉表示的规划而言，核心设计问题在于：哪种表示在视角变化、遮挡、物体运动和机器人干预之后仍然是充分的。离线感知指标应与下游任务成功率、延迟、标定敏感性以及拒绝执行（abstention）的质量结合起来评估。一个提升了平均识别性能、却丢失了度量一致性或不确定性的模型，可能会使整个机器人系统变差。
+## 专题内容
+
+### 一套流程，多种状态空间
+
+视觉规划先对当前图像编码，用学习得到的模型预测候选动作的结果，对照目标打分，执行前几个动作，然后重复：
+
+```math
+\min_{a_{0:H-1}} \; \sum_{t=1}^{H} c(\hat z_t, z_g) \quad \text{s.t.} \quad \hat z_0 = e(o_0), \;\; \hat z_{t+1} = f_\theta(\hat z_t, a_t)
+```
+
+多数系统用采样来求解。交叉熵方法（CEM）抽取 $`N`$ 条动作序列，保留最好的一部分，重新拟合高斯分布，并重复 $`I`$ 次。MPPI 用加权平均代替硬选择。一次决策大约需要 $`N \cdot I \cdot H`$ 次模型步进，因此模型的大小决定了控制频率。
+
+### 选择状态
+
+| 状态 | 适用场景 | 弱点 | 例子 |
+|---|---|---|---|
+| 像素 | 任意物体，无需标签 | 慢、模糊、接触错误 | [Visual Foresight](https://arxiv.org/abs/1812.00568) |
+| 学习得到的隐变量 | 快速控制、接触 | 需要奖励；在数据之外失效 | [TD-MPC2](https://arxiv.org/abs/2310.16828) |
+| 冻结的视觉特征 | 用离线数据实现新目标 | 特征距离是粗糙的代价 | [DINO-WM](https://arxiv.org/abs/2411.04983)、[V-JEPA 2-AC](https://arxiv.org/abs/2506.09985) |
+| 关键点 | 精确的几何目标、同类别的新实例 | 遮挡、柔软物体 | [kPAM](https://arxiv.org/abs/1903.06684)、[ReKep](https://arxiv.org/abs/2409.01652) |
+| 粒子 | 面团、颗粒、堆料 | 需要良好的 3D 输入；隐藏部分 | [RoboCraft](https://arxiv.org/abs/2205.02909)、[RoboCook](https://arxiv.org/abs/2306.14447) |
+| 价值图 | 用语言表述的目标 | 没有动力学，分辨率粗糙 | [VoxPoser](https://arxiv.org/abs/2307.05973) |
+
+结构化状态需要的数据更少，因为物理规律更容易表达。RoboCraft 用 10 分钟的机器人交互数据就学会了塑形面团。Visual Foresight 自主采集了 35,000 条轨迹，才在像素空间中学会推动和抓取。
+
+### 代价设计的影响超出预期
+
+最清楚的证据来自 Visual Foresight。在预测模型和规划器相同的情况下，只改变代价。短距离推动时，各种变体的成功率都是 83%。长距离推动时，若用模型自身的预测跟踪目标像素，成功率为 20%；用标准跟踪器为 45%；若每次重新规划后都用学习得到的配准步骤重新定位物体，则为 66%。
+
+- **到目标图像的像素或特征距离。** 无需标签。它也会奖励机械臂姿态、光照和背景的匹配。远离目标时往往是平坦的。
+- **学习得到的奖励或价值。** TD-MPC2 只向前规划 3 步，之后的一切由学习得到的价值补上。这需要奖励标签，并且要对每类任务训练。
+- **几何代价。** 关键点之间或到表面的距离便于检查，梯度也有用。它依赖跟踪。
+- **正则项。** 对过大或陌生的动作加以惩罚，使优化器留在数据范围之内。没有它们，优化器会找到模型的错误并加以利用。
+
+目标图像在实验室里很方便，在实际使用中却很别扭，因为必须有人提供完成状态的图片。可选办法有：由人摆好场景拍照，像 [SuSIE](https://arxiv.org/abs/2310.10639) 那样生成子目标图像，或用语言表述目标。对多阶段任务，单张目标图像往往不够。在抓取-放置任务中，V-JEPA 2-AC 得到了物体被抓住时和被搬运时的图像作为子目标，因为它的单步规划器是贪心的，不会预见最终的放置。
+
+### 运行时的算力
+
+| 系统 | 每次决策的搜索量 | 报告的时间 | 结果 |
+|---|---|---|---|
+| TD-MPC2，2023 年 | 512 个样本，6 次迭代，时域 3 | 小型隐变量模型 | 一套设置用于 104 个仿真任务 |
+| DINO-WM，2024 年 | 100 个样本，10 次迭代 | 在 A6000 上每次规划 53 s | 仿真中 Push-T 为 90%，点迷宫为 98% |
+| V-JEPA 2-AC，2025 年 | 800 个样本，10 次迭代，时域 1 | 在 RTX 4090 上每个动作 16 s | 真实抓取-放置：杯子 80%，盒子 50% |
+| Cosmos 视频模型，由 V-JEPA 2 作者测试 | 80 个样本，10 次迭代，时域 1 | 每个动作 4 min | 到达任务 80%，抓取-放置 0% |
+| [Navigation World Models](https://arxiv.org/abs/2412.03572)，2024 年 | 模拟一条候选路径 | 30 s，经蒸馏和跳时后降至 0.4 s | 为 32 条 4 s 的候选路径排序 |
+
+V-JEPA 2-AC 使用的无标签机器人视频不到 62 小时，其成功率来自每个技能 10 次试验。该表解释了为什么大型世界模型目前通常离线使用，充当评估器或数据生成器，而小型隐变量模型在回路中运行。
+
+常见的省时办法：
+
+- 从上一次的解平移一步开始搜索；
+- 在学习得到的策略附近采样；
+- 只预测特征，不解码图像；
+- 把规划器蒸馏成策略。
+
+### 时域与重新规划
+
+预测误差随 $`H`$ 增长，而时域过短会错过延迟出现的效果。当场景宽容时，重新规划可以掩盖模型误差。DINO-WM 在执行过程中重新规划后，其 wall 任务从 74% 提高到 96%。通常的折中是：时域取几步到几秒，其后用终端价值或子目标，并在算力允许的范围内尽量频繁地重新规划。
+
+### 已有定论与仍有争议之处
+
+已有定论的是：存在紧凑状态时，控制不需要预测像素；闭环重新规划优于执行一个长计划。规划是否胜过用相同数据训练的策略仍有争议。规划可以在测试时加入新目标和新约束，无需重新训练。策略在毫秒级给出回答，也不需要代价函数。
+
+**默认选择：** 刚性物体用关键点加优化器，可变形材料用粒子，有奖励时用 TD-MPC2 之类的隐变量模型，只有离线数据和目标图像时用特征空间模型。参见[面向机器人的世界模型](../06_vla_and_embodied_foundation_models/05_world_models_for_robotics.md)。
 
 ## 核心技术思想
 
@@ -134,9 +197,16 @@
 
 ## 延伸阅读
 
+- [Visual Foresight: Model-Based Deep Reinforcement Learning for Vision-Based Robotic Control, 2018](https://arxiv.org/abs/1812.00568)
+- [TD-MPC2: Scalable, Robust World Models for Continuous Control, ICLR 2024](https://arxiv.org/abs/2310.16828)
+- [DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning, 2024](https://arxiv.org/abs/2411.04983)
+- [V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning, 2025](https://arxiv.org/abs/2506.09985)
+- [Keypoints into the Future: Self-Supervised Correspondence in Model-Based Reinforcement Learning, 2020](https://arxiv.org/abs/2009.05085)
+- [RoboCraft: Learning to See, Simulate, and Shape Elasto-Plastic Objects with Graph Networks, RSS 2022](https://arxiv.org/abs/2205.02909)
+- [Navigation World Models, CVPR 2025](https://arxiv.org/abs/2412.03572)
 - [Probabilistic Robotics（《概率机器人》）](https://mitpress.mit.edu/9780262201629/probabilistic-robotics/)
-- [Modern Robotics（《现代机器人学》）](https://modernrobotics.northwestern.edu/)
+- [Modern Robotics（《现代机器人学》）](https://hades.mech.northwestern.edu/index.php/Modern_Robotics)
 - [Annual Review of Control, Robotics, and Autonomous Systems（《控制、机器人与自主系统年度评论》）](https://www.annualreviews.org/journal/control)
 - [IEEE Robotics and Automation Letters（RA-L）](https://www.ieee-ras.org/publications/ra-l)
 - [Robotics: Science and Systems 会议论文集](https://www.roboticsproceedings.org/)
-- [CoRL 会议论文集](https://proceedings.mlr.press/)
+- [CoRL 2025 会议论文集](https://proceedings.mlr.press/v305/)

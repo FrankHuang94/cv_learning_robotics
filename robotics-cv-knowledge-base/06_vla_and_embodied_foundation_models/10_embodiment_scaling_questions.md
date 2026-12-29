@@ -1,8 +1,8 @@
 # Embodiment Scaling Questions
 
-> **Last Updated:** 2026-10-18
-> **Level:** Advanced
-> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Embodiment Scaling Questions must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.
+> **Last Updated:** 2026-12-29  
+> **Level:** Advanced  
+> **Why It Matters for Robotics:** Embodied foundation models place visual representation learning inside a perception-memory-reasoning-action loop, where errors alter the next observation and can cause physical failure. Embodiment Scaling Questions must be evaluated by its effect on physical decisions, not only by passive recognition accuracy.  
 > **Related Sections:** [Language Conditioned Control](09_language_conditioned_control.md), [Knowledge Base Index](../INDEX.md)
 
 ## Overview
@@ -12,6 +12,52 @@ A VLA maps visual observations, language, and robot state to actions, often by a
 The robotics-first question is not whether a model can describe an image, but whether it can maintain the right state for intervention. Relevant state includes pose, free space, articulation, support, containment, material, contact, uncertainty, and expected change under action. Because actions alter observations, perception and control form a coupled dynamical system. This makes calibration, temporal consistency, recovery, and out-of-distribution detection first-class research concerns.
 
 A VLA is not merely a VLM with an action head: training must align observations with temporally coherent actions, encode robot state, represent embodiment, and remain stable under closed-loop distribution shift. Discrete action tokens integrate naturally with autoregressive backbones but quantize control; continuous heads preserve precision; diffusion and flow heads represent multimodal trajectories at additional inference cost. Action chunking amortizes latency but reduces reactivity.
+
+## Topic Notes
+
+Two claims are often merged. The first is that more robot data improves a policy. The second is that data from other robots improves a policy on this robot. The evidence for the first is strong and specific. The evidence for the second depends on model size, target-data size and how the action spaces are joined.
+
+### What has been measured
+
+| Study | Setup | Result | Limit |
+|---|---|---|---|
+| Open X-Embodiment (ICRA 2024) | 9 manipulators, 3,600 trials | RT-1-X beat the original single-robot methods by 50% on average on small datasets | On the large RT-1 dataset it fell to 73% from 92%; the 55B RT-2-X reached 91% |
+| HPT (NeurIPS 2024) | 52 datasets, about 200,000 trajectories | Pretraining improved fine-tuned success by over 20% on unseen tasks | Scaling curves are validation loss, not robot success |
+| CrossFormer (CoRL 2024) | 900,000 trajectories, 20 embodiments | 73% average, against 67% for single-robot training | Authors report no significant positive transfer |
+| Lin et al. (ICLR 2025) | One robot, 40,000 demonstrations, 15,000 rollouts | Error follows a power law in the number of environments and objects | Single tasks, with a handheld gripper |
+| Embodiment scaling (CoRL 2025) | About 1,000 generated legged robots | More bodies helped more than more data on few bodies | Locomotion with proprioception only |
+| EgoScale (2026) | 20,854 hours of human video | Validation loss was log-linear in hours ($`R^2=0.998`$) and tracked robot scores | One group (NVIDIA-led), one recipe |
+
+Three patterns are consistent across these results.
+
+**Transfer helps where target data is scarce.** RT-1-X improved four of five small datasets and got worse on the two large ones. A larger model removed the penalty, so part of what looked like negative transfer was underfitting.
+
+**Diversity beats repetition.** Lin et al. fit $`1-s=\beta N^{\alpha}`$ with $`\alpha\lt 0`$, where $`s`$ is the normalized score and $`N`$ the number of training environments or objects. Demonstrations per environment saturate at roughly 50. Their extrapolation says that 99% on the mouse-arrangement task would need 1,191 environment-object pairs, which shows how expensive the last points are. The legged-robot study found the same with bodies: with 5% of the bodies, adding trajectories stopped helping at about 20% of the available data.
+
+**More embodiments are not always required.** "Is Diversity All You Need?" (2025, AgiBot World authors) pretrained the same model on one robot with consistent, high-quality data and on Open X-Embodiment, which already contained the test robots. With 125 fine-tuning samples per task the Open X-Embodiment model was slightly ahead. At 250 samples the two were level, and beyond that the single-robot model led. This conflicts with a simple reading of the Open X-Embodiment result. The two studies differ in data quality, collection protocol and model, so neither isolates embodiment count.
+
+### How to join action spaces
+
+| Strategy | Example | Advantage | Cost |
+|---|---|---|---|
+| Shared end-effector action | RT-X: 7 values, frames not aligned | Simple; one head | The same numbers mean different motions on different robots |
+| Zero-padding to the largest robot | π0: 18 dimensions | No extra modules | Slot meaning is only a convention |
+| Physically named slots | RDT-1B: 128 dimensions, unused ones flagged | Slots keep their units | Many empty dimensions |
+| Per-embodiment encoders and heads | HPT stems, GR00T N1, CrossFormer's 4 heads | Any sensor or rate fits | A new robot needs a new head and data |
+| Learned discrete actions | UniAct codebook, latent actions from video | Can use data without actions | The code may capture camera motion |
+
+Padding or named slots work for arms with grippers. Separate heads are safer when the bodies differ in kind, such as an arm and a quadruped. Hands with different finger counts are the unsolved middle case; a common workaround is to retarget to fingertip or keypoint positions.
+
+### Reading a scaling claim
+
+- **Which metric is on the vertical axis?** Validation loss is smooth and easy to fit. Its link to success must be shown on robots, as EgoScale did, and it holds only within one recipe.
+- **How many points support the exponent?** Lin et al. had six per curve and declined to fit an error floor for that reason.
+- **What was held fixed?** If hours, tasks and robots all grow together, the curve describes a collection program and gives no advice on what to collect next.
+- **Is the baseline tuned?** CrossFormer trained smaller models for the single-robot baseline to avoid overfitting. Comparing one large model on little data exaggerates transfer.
+
+### Practical guidance
+
+With a budget of a few hundred robot-hours on one platform, spend it on new rooms and objects, about 50 demonstrations each, and start from a checkpoint pretrained on several robots. Mix in another robot's data when it adds tasks or scenes you lack, and check the target robot alone after adding it. Data that shares the camera view and the controller type is the safest to add. [Yang et al. (2024)](https://arxiv.org/abs/2402.19432) even gained 20% on wrist-camera manipulation from indoor navigation data, and nothing from outdoor trail data. Dataset formats and conventions are compared in [Cross Embodiment Datasets](../07_data_simulation_and_training/03_cross_embodiment_datasets.md).
 
 ## Core Technical Ideas
 
@@ -195,7 +241,7 @@ Several groups now treat egocentric human video as a primary data source:
 
 - Physical Intelligence's human-to-robot transfer (December 2025);
 - Figure's Project Go-Big;
-- reports from Tesla's Optimus team.
+- Tesla's Optimus program, according to press reports.
 
 This partly decouples data growth from robot-hours.
 
@@ -204,6 +250,15 @@ This partly decouples data growth from robot-hours.
 - Independent replication of robot scaling laws.
 - Controlled separation of data volume, diversity and embodiment.
 - Whether the measured exponents survive a change of evaluation protocol.
+
+**Update: October to December 2026**
+
+- **Pace of progress.** A [meta-analysis of 44 policies and 395,092 trials](https://arxiv.org/abs/2611.37509) puts them on one scale and estimates that average capability doubled every 8.5 months.
+- **Human video as the main source.** In GR00T 2, raising human video from none to the full set lifted real-robot task progress [from 50% to 70% with no plateau](https://research.nvidia.com/labs/gear/gr00t-2/). The figures come from NVIDIA.
+- **What makes transfer work.** [ZETA](https://arxiv.org/abs/2609.02546) (CoRL 2026 spotlight) tests 14 held-out robot bodies. End-effector actions, more varied bodies and co-training added about 15, 18 and 7 points.
+- **A caution.** In a small simulated study, a [random subset of equal size recovered most of the gain](https://arxiv.org/abs/2611.22302) credited to a carefully chosen human-data recipe.
+
+**Sources:** [GEN-0 (Generalist AI)](https://generalistai.com/blog/gen-0) · [GEN-1 (Generalist AI)](https://generalistai.com/blog/gen-1) · [RoboJEPA](https://arxiv.org/abs/2610.10515) · [Skild Brain (Skild AI)](https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain) · [X-VLA](https://arxiv.org/abs/2510.10274) · [Human-to-robot transfer](https://arxiv.org/abs/2512.22414) · [Project Go-Big (Figure)](https://www.figure.ai/news/project-go-big)
 
 ## Key Systems / Methods / Papers
 
@@ -215,10 +270,12 @@ This partly decouples data growth from robot-hours.
 | Octo | 2024 | open policy | Generalist transformer trained across robot datasets |
 | pi0 | 2024 | flow VLA | Used a flow-matching action expert |
 | Helix | 2025 | humanoid VLA | Separated 7-9 Hz semantics from 200 Hz control |
+| GR00T N1 | 2025 | open humanoid VLA | Dual-system open model trained on robot, human-video, and synthetic data |
+| SmolVLA | 2025 | compact open VLA | Trains on one GPU using community-collected LeRobot data |
 | Gemini Robotics 1.5 / 2 | 2025 | reasoner + VLA | Pairs an embodied-reasoning planner with a VLA; version 2 adds whole-body humanoid control |
-| pi*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
-| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos Reason planner |
-| DreamZero | 2026 | world action model | Jointly predicts video and actions; basis of the GR00T N2 preview |
+| pi\*0.6 (RECAP) | 2025 | RL-refined VLA | Advantage-conditioned RL from experience and interventions |
+| GR00T N1.6 / N1.7 | 2025 | humanoid VLA | Open humanoid policy with a Cosmos vision-language backbone |
+| DreamZero | 2026 | world action model | Jointly predicts video and actions; precursor of GR00T 2 |
 | pi0.7 | 2026 | steerable VLA | Prompts mix subtask text, metadata, and subgoal images |
 
 These systems should not be read as a linear leaderboard. They make different assumptions about calibration, data access, action spaces, environment structure, and evaluation. The most useful comparison asks which assumptions remain valid in the target robot deployment.
@@ -230,6 +287,7 @@ These systems should not be read as a linear leaderboard. They make different as
 | Open X-Embodiment | cross-embodiment policy learning | per-task success | Aggregates heterogeneous robot experience |
 | LIBERO | lifelong manipulation | task success | Tests transfer and interference |
 | CALVIN | language-conditioned long horizon | sequence completion | Measures chained skill execution |
+| LIBERO-Plus | VLA robustness | success under perturbation | Seven perturbation axes expose brittleness behind high LIBERO scores |
 
 Offline metrics are necessary for diagnosis but insufficient for robotics. Add closed-loop success, time-to-completion, collision or damage rate, human interventions, recovery success, calibration error, worst-group performance, and confidence calibration. Report uncertainty across trials and environments rather than selecting demonstration videos.
 
@@ -262,6 +320,14 @@ This topic sits between sensing and control. It depends on the foundations in `0
 
 ## Further Reading
 
+- [Open X-Embodiment: Robotic Learning Datasets and RT-X Models, ICRA 2024](https://arxiv.org/abs/2310.08864)
+- [Scaling Proprioceptive-Visual Learning with Heterogeneous Pre-trained Transformers (HPT), NeurIPS 2024](https://arxiv.org/abs/2409.20537)
+- [Scaling Cross-Embodied Learning: One Policy for Manipulation, Navigation, Locomotion and Aviation (CrossFormer), CoRL 2024](https://arxiv.org/abs/2408.11812)
+- [Data Scaling Laws in Imitation Learning for Robotic Manipulation, ICLR 2025](https://arxiv.org/abs/2410.18647)
+- [Is Diversity All You Need for Scalable Robotic Manipulation?, arXiv 2025](https://arxiv.org/abs/2507.06219)
+- [Towards Embodiment Scaling Laws in Robot Locomotion, CoRL 2025](https://arxiv.org/abs/2505.05753)
+- [RDT-1B: a Diffusion Foundation Model for Bimanual Manipulation, ICLR 2025](https://arxiv.org/abs/2410.07864)
+- [EgoScale: Scaling Dexterous Manipulation with Diverse Egocentric Human Data, arXiv 2026](https://arxiv.org/abs/2602.16710)
 - [Open X-Embodiment / RT-X](https://robotics-transformer-x.github.io/)
 - [OpenVLA](https://openvla.github.io/)
 - [Octo](https://octo-models.github.io/)
@@ -270,10 +336,12 @@ This topic sits between sensing and control. It depends on the foundations in `0
 - [Figure Helix](https://www.figure.ai/news/helix)
 - [Gemini Robotics](https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/)
 - [NVIDIA GR00T](https://developer.nvidia.com/isaac/gr00t)
-- [Physical Intelligence pi*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
+- [Physical Intelligence pi\*0.6 (RECAP)](https://arxiv.org/abs/2511.14759)
 - [Gemini Robotics 1.5](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/)
 - [V-JEPA 2](https://arxiv.org/abs/2506.09985)
 - [RoboArena](https://arxiv.org/abs/2506.18123)
 - [NVIDIA Cosmos](https://nvidianews.nvidia.com/news/nvidia-launches-cosmos-3-the-open-frontier-foundation-model-for-physical-ai)
+- [NVIDIA GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)
+- [PhAIL real-robot benchmark](https://arxiv.org/abs/2612.16633)
 - [Robotics: Science and Systems proceedings](https://www.roboticsproceedings.org/)
-- [CoRL proceedings](https://proceedings.mlr.press/)
+- [CoRL 2025 proceedings](https://proceedings.mlr.press/v305/)
