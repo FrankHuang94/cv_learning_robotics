@@ -16,7 +16,9 @@ README_ZH = """# 机器人计算机视觉知识库
 
 这些笔记以研究简报而非术语条目的形式撰写。每篇笔记现均包含形式化的问题陈述、明确的假设、假说与基线设计、抗数据泄漏的评估划分、统计报告规范、诊断性消融、可复现性检查清单，以及达到学位论文层面的研究问题。第 06 部分针对 VLA、动作生成器、世界模型、语言接地和跨具身扩展，补充了面向具体架构的数学与实验分析。
 
-2026 年 10 月的更新为 45 篇笔记新增了标注日期的“近期进展”小节，重写了 2025 年与 2026 年的前沿笔记，并在 [2026 年产业现状](10_frontier_2024_2026/08_industry_status_2026.md) 中新增了产业现状快照。结构相同的英文原版位于 [`robotics-cv-knowledge-base/`](../robotics-cv-knowledge-base/README.md)。
+每篇笔记包含四类内容：针对该主题的教学内容（“专题内容”或概述中的分析）、共用的研究方法模板、代表性系统与基准的表格，以及 45 篇笔记中标注日期并附来源链接的“近期进展”。当前快照涵盖截至 2026 年 12 月 29 日的研究与产业动态。想快速了解最新情况，请先阅读 [2026 年当前前沿](10_frontier_2024_2026/03_2026_current_frontier.md) 与 [2026 年产业现状](10_frontier_2024_2026/08_industry_status_2026.md)。
+
+结构相同的英文原版位于 [`robotics-cv-knowledge-base/`](../robotics-cv-knowledge-base/README.md)。
 
 ## “机器人优先的计算机视觉”意味着什么
 
@@ -43,6 +45,8 @@ INDEX_ZH = """# 研究导航索引
 
 ## 从这里开始
 
+刚接触这一领域？请按照 [24 周阅读路线](12_meta/01_reading_path_for_phd_student.md) 学习（其中也有面向投资人的两周版本），并随时查阅 [研究术语表](12_meta/00_research_glossary.md)。
+
 1. 阅读 [范围与领域地图：概述](00_scope_and_map/00_overview.md) 与 [什么算作机器人计算机视觉](00_scope_and_map/01_what_counts_as_robotics_cv.md)。
 2. 通过 [机器人感知概述](02_robot_perception_foundations/00_robot_perception_overview.md) 建立几何与不确定性的基础。
 3. 在 [任务地图](03_core_robotics_cv_problems/00_task_map.md) 中学习任务接口。
@@ -63,7 +67,7 @@ INDEX_ZH = """# 研究导航索引
 
 ## 最新前沿主题
 
-2024–2026 年的笔记追踪开放 VLA、流匹配与扩散动作头、异构数据联合训练、人形机器人全身策略、基于 3D 高斯的场景记忆、动作条件世界模型、空间智能以及视触觉控制。2026 年 10 月的更新新增了以下内容：VLA 的强化学习微调（RECAP、piRL）、“推理器 + 执行器”分层架构（Gemini Robotics 1.5 与 2、GR00T N1.6）、世界动作模型（DreamZero、Cosmos 3）、隐空间世界模型（V-JEPA 2、RoboJEPA）、前馈式 3D/4D 重建（VGGT、D4RT）、概念分割（SAM 3）、竞技场式评估（RoboArena），以及 2026 年的产业格局。这些文件明确标注了快速变化的主张，应依据一手来源定期更新。
+2024–2026 年的笔记追踪开放 VLA、流匹配与扩散动作头、异构数据联合训练、人形机器人全身策略、基于 3D 高斯的场景记忆、动作条件世界模型、空间智能以及视触觉控制。2026 年新增的主题包括：VLA 的强化学习（RECAP、FlowDPG）、世界动作模型（DreamZero、GR00T 2）、隐空间世界模型（V-JEPA 2、RoboJEPA）、直接充当机器人策略的通用多模态模型（GPT-6 Astra）、前馈式 3D 与 4D 重建（VGGT、D4RT）、概念分割（SAM 3）、真实机器人基准与基准审计（RoboArena、PhAIL、LIBERO-PRO），以及产业格局。这些文件标注了快速变化的主张，应依据一手来源定期更新。
 
 每篇笔记的英文原文均可在 [英文版索引](../robotics-cv-knowledge-base/INDEX.md) 中查阅；本译本中每个条目后也附有对应的英文原文链接。
 

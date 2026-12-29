@@ -1,37 +1,38 @@
 # Computer Vision for Robotics Research Database
 
-This repository contains a PhD-level, robotics-first knowledge base on robot
-perception, embodied AI, 3D/4D spatial understanding, multimodal sensing,
-vision-language-action models, world models, robot data, simulation, and
-closed-loop control.
+A PhD-level, robotics-first knowledge base on robot perception, embodied AI,
+3D/4D spatial understanding, multimodal sensing, vision-language-action models,
+world models, robot data, simulation, and closed-loop control.
 
-Start with the [research navigation index](robotics-cv-knowledge-base/INDEX.md).
-The database contains 97 populated research notes plus its own README and
-completion index. Frontier claims are dated and separated from independently
-reproduced evidence.
+**Last updated: 2026-12-29.** 97 research notes, in English and Simplified Chinese.
 
-The knowledge base contains more than 200,000 words. Every research note
-includes a formal problem formulation, assumptions, experimental design,
-generalization and leakage controls, statistical reporting guidance, diagnostic
-ablations, reproducibility requirements, and thesis-level research questions.
-Section 06 receives additional architecture-specific treatment of VLA
-tokenization and fusion, RT-X, open models, flow matching, diffusion policies,
-world models, language grounding, generalization, and embodiment scaling.
+| Start here | English | 简体中文 |
+|---|---|---|
+| Index of all notes | [INDEX](robotics-cv-knowledge-base/INDEX.md) | [索引](Chinese%20translation/INDEX.md) |
+| 24-week reading path, with a two-week investor version | [Reading path](robotics-cv-knowledge-base/12_meta/01_reading_path_for_phd_student.md) | [阅读路线](Chinese%20translation/12_meta/01_reading_path_for_phd_student.md) |
+| Research frontier at the end of 2026 | [2026 frontier](robotics-cv-knowledge-base/10_frontier_2024_2026/03_2026_current_frontier.md) | [2026 年前沿](Chinese%20translation/10_frontier_2024_2026/03_2026_current_frontier.md) |
+| Industry snapshot | [Industry status](robotics-cv-knowledge-base/10_frontier_2024_2026/08_industry_status_2026.md) | [产业现状](Chinese%20translation/10_frontier_2024_2026/08_industry_status_2026.md) |
+| Terms | [Glossary](robotics-cv-knowledge-base/12_meta/00_research_glossary.md) | [术语表](Chinese%20translation/12_meta/00_research_glossary.md) |
 
-**October 2026 refresh (last updated 2026-10-18).** Notes now include dated
-"Recent Developments" sections covering mid-2025 to October 2026 research
-(RL-refined VLAs, whole-body humanoid policies, world action models, latent
-world models, feed-forward 3D/4D vision, SAM 3 and DINOv3, arena-style
-evaluation) and a new
-[industry status snapshot](robotics-cv-knowledge-base/10_frontier_2024_2026/08_industry_status_2026.md).
+## What a note contains
 
-**简体中文版 / Simplified Chinese edition.** A reference translation with the
-same structure is in [`Chinese translation/`](Chinese%20translation/INDEX.md).
-Each Chinese note links back to its English original.
+- Teaching material on its own topic: definitions, equations, numbers from cited papers, comparison tables, and default choices.
+- Dated recent developments with links to sources, for the 45 notes on moving topics.
+- A shared research-method template: problem formulation, experimental design, leakage controls, statistics, ablations, and a reproducibility checklist.
+- Tables of reference systems and benchmarks, and a reading list.
 
-Both editions are reproducible with:
+Company-reported results are labelled as such. Most performance figures in this
+field still come from the developers of the systems, so check the linked source
+before relying on a number.
+
+## Rebuild and check
+
+Both editions are generated from the Python files in `scripts/`. Do not edit the
+two output folders by hand; see
+[How to Update This Database](robotics-cv-knowledge-base/12_meta/02_how_to_update_this_database.md).
 
 ```bash
-python3 scripts/build_kb.py      # English knowledge base
+python3 scripts/build_kb.py      # English edition
 python3 scripts/build_kb_zh.py   # Simplified Chinese edition
+python3 scripts/check_kb.py      # audit content, links, and translation parity
 ```

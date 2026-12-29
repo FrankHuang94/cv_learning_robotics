@@ -1308,9 +1308,15 @@ questions. Section 06 adds architecture-specific mathematical and experimental
 analysis for VLAs, action generators, world models, language grounding, and
 cross-embodiment scaling.
 
-The October 2026 refresh adds dated "Recent Developments" sections to 45 notes,
-rewrites the 2025 and 2026 frontier notes, and adds an industry-status snapshot
-in [10_frontier_2024_2026/08_industry_status_2026.md](10_frontier_2024_2026/08_industry_status_2026.md).
+Each note combines four kinds of content: teaching material on its own topic
+("Topic Notes" or the analysis in the overview), a shared research-method
+template, tables of reference systems and benchmarks, and, for 45 notes, dated
+"Recent Developments" with links to sources. The current snapshot covers
+research and industry up to December 29, 2026. Start with
+[2026 Current Frontier](10_frontier_2024_2026/03_2026_current_frontier.md) and
+[Industry Status 2026](10_frontier_2024_2026/08_industry_status_2026.md) for the
+latest picture.
+
 A Simplified Chinese reference translation with the same structure lives in
 [`Chinese translation/`](../Chinese%20translation/README.md).
 
@@ -1344,6 +1350,8 @@ This index maps a robotics-first computer-vision survey centered on one question
 
 ## Start Here
 
+New to the field? Follow the [24-week reading path](12_meta/01_reading_path_for_phd_student.md), which also has a two-week version for investors, and keep the [glossary](12_meta/00_research_glossary.md) open.
+
 1. Read [Scope Overview](00_scope_and_map/00_overview.md) and [What Counts as Robotics CV](00_scope_and_map/01_what_counts_as_robotics_cv.md).
 2. Establish geometry and uncertainty through [Robot Perception Overview](02_robot_perception_foundations/00_robot_perception_overview.md).
 3. Study the task interface in [Core Task Map](03_core_robotics_cv_problems/00_task_map.md).
@@ -1364,7 +1372,7 @@ This index maps a robotics-first computer-vision survey centered on one question
 
 ## Latest Frontier Topics
 
-The 2024–2026 notes track open VLAs, flow and diffusion action heads, heterogeneous co-training, humanoid whole-body policies, 3D Gaussian scene memory, action-conditioned world models, spatial intelligence, and visuotactile control. The October 2026 refresh adds RL fine-tuning of VLAs (RECAP, piRL), reasoner-plus-actor hierarchies (Gemini Robotics 1.5 and 2, GR00T N1.6), world action models (DreamZero, Cosmos 3), latent world models (V-JEPA 2, RoboJEPA), feed-forward 3D/4D reconstruction (VGGT, D4RT), concept segmentation (SAM 3), arena-style evaluation (RoboArena), and the 2026 industry landscape. These files explicitly mark rapidly changing claims and should be refreshed from primary sources.
+The 2024–2026 notes track open VLAs, flow and diffusion action heads, heterogeneous co-training, humanoid whole-body policies, 3D Gaussian scene memory, action-conditioned world models, spatial intelligence, and visuotactile control. Topics added during 2026 include reinforcement learning for VLAs (RECAP, FlowDPG), world action models (DreamZero, GR00T 2), latent world models (V-JEPA 2, RoboJEPA), general multimodal models used as robot policies (GPT-6 Astra), feed-forward 3D and 4D reconstruction (VGGT, D4RT), concept segmentation (SAM 3), physical benchmarks and benchmark audits (RoboArena, PhAIL, LIBERO-PRO), and the industry landscape. These files mark rapidly changing claims and should be refreshed from primary sources.
 
 A Simplified Chinese reference translation of every note is available in [`Chinese translation/`](../Chinese%20translation/INDEX.md).
 
