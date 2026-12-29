@@ -476,3 +476,8 @@ PHRASE_ZH.update({
     "Predicts future video and actions together across grippers, hands, and humanoids": "在夹爪、灵巧手与人形机器人上联合预测未来视频与动作",
     "Jointly predicts video and actions; precursor of GR00T 2": "联合预测视频与动作；GR00T 2 的前身",
 })
+
+SOURCE_ZH.update({
+    "NVIDIA GR00T 2": "NVIDIA GR00T 2 项目主页",
+    "PhAIL real-robot benchmark": "PhAIL 真实机器人基准论文",
+})

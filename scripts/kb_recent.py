@@ -1,4 +1,4 @@
-"""Dated research and industry updates (mid-2025 to 2026-10-18) appended to notes.
+"""Dated research and industry updates (mid-2025 to 2026-12-29) appended to notes.
 
 Each entry, keyed by "directory/slug", is rendered as a "Recent Developments"
 section inside that note. Claims are dated and labelled by evidence type: peer-reviewed or
@@ -10,11 +10,11 @@ against primary sources before being cited.
 RECENT_UPDATES = {
     # ------------------------------------------------------------------ 06 VLA
     "06_vla_and_embodied_foundation_models/00_overview_roadmap": """
-Three structural shifts define the stack as of October 2026.
+Three structural shifts defined the stack through October 2026.
 
-1. **Reasoner-plus-actor hierarchy became the default.** Google DeepMind pairs Gemini Robotics-ER (embodied reasoning, planning, tool use, progress tracking) with a Gemini Robotics VLA (1.5 in September 2025, 2 in July 2026). NVIDIA's GR00T N1.6 uses Cosmos Reason as its "System 2". Figure's Helix 02 (February 2026) adds a third tier: S2 semantic reasoning, S1 visuomotor control at 200 Hz, and a new S0 learned whole-body controller at 1 kHz.
-2. **Control expanded from arms and upper bodies to the whole body.** Examples are Helix 02, Gemini Robotics 2 on Apptronik Apollo 2, the Boston Dynamics/TRI single Large Behavior Model on Atlas (August 2025), and GR00T N1.6 loco-manipulation on Unitree G1. Navigation, balance and manipulation are now learned jointly rather than composed from separate stacks.
-3. **"World action models" blur the VLA versus world-model boundary.** NVIDIA's DreamZero (February 2026, basis of the GR00T N2 preview) and Cosmos 3 (June 2026) jointly generate future video and actions. 1X's world model (January 2026) imagines a video rollout and recovers actions through inverse dynamics.
+1. **Reasoner-plus-actor hierarchy became the default.** Google DeepMind pairs Gemini Robotics-ER (embodied reasoning, planning, tool use, progress tracking) with a Gemini Robotics VLA (1.5 in September 2025, 2 in July 2026). NVIDIA's GR00T N1.6 uses an internal Cosmos-Reason-2B variant as its "System 2" vision-language backbone, and N1.7 uses the public Cosmos-Reason2-2B. Figure's Helix 02 (January 2026) adds a third tier: S2 semantic reasoning, S1 visuomotor control at 200 Hz, and a new S0 learned whole-body controller at 1 kHz.
+2. **Control expanded from arms and upper bodies to the whole body.** Examples are Helix 02, Gemini Robotics 2 on Apptronik Apollo 2, the Boston Dynamics/TRI single Large Behavior Model on Atlas (August 2025), and GR00T N1.6 loco-manipulation on Unitree G1. Navigation, balance and manipulation are increasingly handled by learned policies end to end, although some systems, such as Helix 02, still train the low-level balance controller separately.
+3. **"World action models" blur the VLA versus world-model boundary.** NVIDIA's DreamZero (February 2026, the precursor of GR00T 2) and Cosmos 3 (May 2026) jointly generate future video and actions. 1X's world model (January 2026) imagines a video rollout and recovers actions through inverse dynamics.
 
 Two further trends:
 
@@ -22,13 +22,19 @@ Two further trends:
 - **Evaluation is moving to distributed arenas and learned simulators.** Examples are RoboArena, RoboChallenge, and the Veo-based and Ctrl-World policy evaluators.
 
 The milestones in this roadmap are unchanged. Persistent memory, calibrated abstention and unattended multi-hour operation remain the weakest-evidenced stages.
+
+**Update: October to December 2026**
+
+- **General multimodal models now act as robot policies.** A frozen GPT-6 Astra, used without task training, [ranked first among 41 policies on the RoboDojo simulation benchmark](https://arxiv.org/abs/2609.24170) with 22.48% success. It was weak at precision, dynamics and two-arm coordination.
+- **Direct control by such models is slow and costly.** NVIDIA measured [18.56 s per direct call and about $36 per agentic episode](https://research.nvidia.com/labs/srl/projects/astranomy/) on another simulated benchmark. The working pattern is a general model that supervises a fast learned policy.
+- **World action models became a second default next to VLAs.** NVIDIA's [GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/) (November 2026) is one, and so were the second- and third-placed entries of the 2026 BEHAVIOR Challenge.
 """,
     "06_vla_and_embodied_foundation_models/01_vla_model_architectures": """
 Recent architectures make the multi-timescale interface more explicit.
 
 **Hierarchy and control rates**
 
-- **Helix 02** (Figure, February 2026, company blog) inserts a 1 kHz learned whole-body controller (S0) beneath the 200 Hz S1 policy. Figure says S0 was trained on more than 1,000 hours of human motion data and replaced about 109,000 lines of hand-written C++ control code.
+- **Helix 02** (Figure, January 2026, company blog) inserts a 1 kHz learned whole-body controller (S0) beneath the 200 Hz S1 policy. Figure says S0 was trained on more than 1,000 hours of human motion data and replaced about 109,000 lines of hand-written C++ control code.
 - **Gemini Robotics 1.5** (September 2025) "thinks before acting": it produces an explicit reasoning trace before emitting motor commands. Gemini Robotics-ER 1.5 acts as an orchestrator that can call tools such as web search.
 
 **Chunked execution and memory**
@@ -38,7 +44,7 @@ Recent architectures make the multi-timescale interface more explicit.
 
 **Conditioning interfaces**
 
-- **π0.7** (April 2026, company report) makes the prompt itself a control interface. Prompts can combine subtask language, episode metadata such as desired quality and speed, and subgoal images. Coverage reports a Gemma 3 4B backbone with an roughly 860M-parameter action expert.
+- **π0.7** (April 2026, arXiv 2604.15483, authors' own evaluation) makes the prompt itself a control interface. Prompts can combine subtask language, episode metadata such as desired quality and speed, and subgoal images. The paper describes a model of roughly 5B parameters: a Gemma 3 4B backbone plus an 860M-parameter flow-matching action expert.
 
 **Cross-embodiment encoding**
 
@@ -46,6 +52,13 @@ Recent architectures make the multi-timescale interface more explicit.
 - **MolmoAct** (Ai2, August 2025) inserts depth-aware perception tokens and an image-space waypoint plan before low-level actions. The intermediate state is therefore inspectable.
 
 The architectural question has shifted from "which action head" to "which intermediate representations, rates and conditioning channels are exposed between reasoning and control".
+
+**Update: October to December 2026**
+
+- **[RoboTTT](https://arxiv.org/abs/2607.15275)** (CoRL 2026 Best Student Paper) adds test-time-training layers whose fast weights store history. Context reaches 8,000 time steps at constant latency, and performance rises 87% over single-step context.
+- **[GR00T 2](https://research.nvidia.com/labs/gear/gr00t-2/)** (NVIDIA, November 2026) is a 2B-parameter diffusion transformer that denoises future video and an action chunk together. Its on-robot version runs at 124 ms on Jetson Thor, and dexterous success falls from 68.6% to 34.3% in that version.
+- **[π1](https://www.i-scoop.eu/physical-intelligence-pi1/)** (Physical Intelligence, December 2026, read through secondary coverage) pretrains actions together with text, images and video. It combines an 8B multimodal reasoner, an action and video predictor, and a value function.
+- **[MolmoAct 2](https://arxiv.org/abs/2605.02881)** (Ai2, May 2026) connects a flow-matching expert to every layer of a discrete-token backbone and releases code and data.
 """,
     "06_vla_and_embodied_foundation_models/02_rt1_rt2_rtx": """
 The RT lineage has been absorbed into Google DeepMind's Gemini Robotics family:
@@ -63,6 +76,11 @@ The research questions RT-X opened are still live, and they now appear in differ
   - X-VLA and GR00T use embodiment-specific prompts or action modules.
   - Generalist AI's GEN-0 report (November 2025) claims power-law relations between pretraining data and post-training performance at more than 270,000 hours of real manipulation data. The figure is company-reported, not independently replicated.
 - **How should heterogeneous actions be normalized?** Action normalization remains unsolved as a universal interface. Recent open models still ship embodiment-specific heads, statistics or prompts.
+
+**Update: October to December 2026**
+
+- **[Gemini Robotics 2.5](https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence/)** (November 10, 2026) reports 30-100% higher success than earlier baselines, in relative terms and depending on the task. It also reports 96% success for part kitting by Apptronik Apollo 2 on Mercedes-Benz lines. The post gives no trial counts or intervention rates, and access is limited to partners.
+- **The embodied-reasoning role is moving to the general model.** Trade press reports that [Gemini 4 Hydrogen takes over from Gemini Robotics-ER 2](https://www.humanoidsdaily.com/news/gemini-4-hydrogen-robotics-antigravity-plugin).
 """,
     "06_vla_and_embodied_foundation_models/03_openvla_octo_and_open_models": """
 The open ecosystem broadened considerably after mid-2025.
@@ -70,7 +88,7 @@ The open ecosystem broadened considerably after mid-2025.
 **Open or partly open models**
 
 - **SmolVLA** (Hugging Face, June 2025, arXiv 2506.01844): a 450M-parameter VLA with a flow-matching action expert, trained on fewer than 30,000 community episodes.
-- **π0, π0-FAST and π0.5 checkpoints** in Physical Intelligence's `openpi` repository (π0.5 weights and a PyTorch port in September 2025, Apache-2.0).
+- **π0, π0-FAST and π0.5 checkpoints** in Physical Intelligence's `openpi` repository (π0.5 weights and a PyTorch port in September 2025; the code is Apache-2.0, and Gemma terms also ship with the repository).
 - **X-VLA** (0.9B, ICLR 2026).
 - **RDT2** (Tsinghua; weights September 2025, paper arXiv 2602.03310, ICML 2026). It is trained on more than 10,000 hours of UMI-style human demonstrations, in a residual-VQ variant and a flow-matching variant.
 - **Galaxea G0** with the Galaxea Open-World Dataset (more than 500 hours of mobile bimanual data).
@@ -90,58 +108,82 @@ LeRobot v0.6.0 (July 2026) added:
 
 **What remains closed or uneven**
 
-- Proprietary fleets still dominate the largest data scales: Generalist reports more than 500,000 hours for GEN-1, and Physical Intelligence, Figure and Tesla do not release raw data.
+- Proprietary data collection still dominates the largest data scales: Generalist reports more than 500,000 hours for GEN-1, and Physical Intelligence, Figure and Tesla do not release raw data.
 - Licenses vary between non-commercial and Apache-2.0 within the same model family, so check the license of each checkpoint.
 - Open-model comparisons increasingly use the same arenas (RoboArena, RoboChallenge) rather than only LIBERO, which is close to saturation.
+
+**Update: October to December 2026**
+
+- **[LeRobot v0.7.0](https://huggingface.co/blog/lerobot/lerobot-release-v070)** (November 2026) adds four world action models and four VLAs. Its evaluation tool now reports 95% Wilson intervals. NVIDIA has agreed to buy Hugging Face, with closing expected in the first half of 2027.
+- **[MolmoAct 2](https://arxiv.org/abs/2605.02881)** (Ai2, May 2026): full code, weights and a 720-hour bimanual dataset.
+- **[Xiaomi-Robotics-0](https://arxiv.org/abs/2602.12684)** (February 2026): 4.7B parameters with asynchronous execution.
+- **[LingBot-VLA 2.0](https://technology.robbyant.com/lingbot-vla-v2)** (July 2026): 6B parameters, trained on 50,000 robot hours and 10,000 egocentric hours.
+- **[Qwen-RobotManip](https://arxiv.org/abs/2606.17846)** (June 2026): about 38,100 hours assembled only from open datasets and human video.
+- **[Optimist](https://maxsobolmark.com/optimist/)** (December 2026): a 14B open model that imagines video before decoding actions.
+- **[PEAR](https://arxiv.org/abs/2611.18562)** (November 2026): reinforcement learning in simulation turns an open 27B vision-language model into a direct robot controller, with 60% success on a real dual-arm robot.
+- **Not open yet:** the GR00T 2 project page still promised code "in December" on December 29, and no checkpoint was found on Hugging Face.
 """,
     "06_vla_and_embodied_foundation_models/04_pi0_gr00t_helix": """
 **Physical Intelligence**
 
 - **π\\*0.6 with RECAP** (November 2025, arXiv 2511.14759). RECAP stands for RL with Experience and Corrections via Advantage-conditioned Policies.
   - Method: offline-RL pretraining of the generalist VLA; a value function labels advantages over all data; the policy is conditioned on those advantages; the loop iterates on autonomous rollouts and teleoperator interventions.
-  - Reported results: more than twice the throughput and roughly half the failure rate on laundry folding, box assembly and espresso making, with multi-hour continuous runs.
-- **Human-to-robot transfer** (December 2025): learning from egocentric human video emerges once robot pretraining is large enough.
+  - Reported results: throughput more than doubled and failure rates roughly halved on the hardest tasks (diverse laundry folding and espresso making), with smaller but clear gains on box assembly and simple laundry.
+- **Human-to-robot transfer** (December 2025, arXiv 2512.22414): transfer from egocentric human video emerges once robot pretraining is diverse enough in scenes, tasks and embodiments.
 - **MEM** (March 2026): memory module.
-- **RL Token** (March 2026): enables fast online RL.
-- **π0.7** (April 2026): a "steerable" generalist that the company reports matches its RL-tuned π\\*0.6 specialists.
-- **Pi API beta** (October 13, 2026): hosted fine-tuning and inference.
+- **RL Token** (blog March 2026; arXiv 2604.23073, April 2026): online RL fine-tuning of a VLA with minutes to a few hours of real-robot practice.
+- **π0.7** (April 2026, arXiv 2604.15483): a "steerable" generalist that the authors report matches its RL-tuned π\\*0.6 specialists.
+- **Pi API beta** (mid-October 2026, trade-press coverage): hosted fine-tuning and inference.
 
 **NVIDIA GR00T**
 
 - **N1.5** (May 2025): trained partly on synthetic "GR00T-Dreams" trajectories.
-- **N1.6** (December 2025): 3B parameters, with Cosmos Reason as the reasoning module and added whole-body teleoperation data.
-- **N1.7** (early access at GTC in March 2026, commercially licensable).
-- **GR00T N2 preview**, built on the DreamZero world action model and promised by the end of 2026. NVIDIA claims more than twice the success of leading VLAs on new tasks and environments; this is a company claim.
-- **Isaac GR00T Reference Humanoid** (June 2026): a Unitree H2 body, Sharpa hands and Jetson Thor compute.
+- **N1.6** (December 2025): 3B parameters, with an internal Cosmos-Reason-2B variant as the vision-language backbone and added whole-body teleoperation data.
+- **N1.7** (announced in early access at GTC on March 16, 2026; weights on Hugging Face in April; general availability in July). Code is Apache-2.0 and weights are under the NVIDIA Open Model License, which permits commercial use.
+- **GR00T N2 preview** (March 2026), built on the DreamZero world action model. It was presented in November 2026 as GR00T 2, described below.
+- **Isaac GR00T Reference Humanoid** (announced May 31, 2026, at GTC Taipei; availability from Unitree planned for late 2026): a Unitree H2 Plus body, Sharpa Wave hands and Jetson Thor compute.
 
 **Figure**
 
 - **Figure 03** (October 2025): a hardware redesign around Helix, with palm cameras, tactile fingertips and wireless charging.
-- **Helix 02** (February 2026):
+- **Helix 02** (January 2026):
   - adds the 1 kHz S0 whole-body controller;
   - was shown loading and unloading a dishwasher autonomously for four minutes (61 actions) without resets.
 - **BMW deployment** (BMW press release, June 25, 2026): Figure 03 robots will take on logistics sequencing at the Spartanburg plant. This follows a Figure 02 pilot that BMW says supported production of more than 30,000 X3 vehicles.
 
 Unit counts and multi-hour shift claims beyond these sources remain company-reported or secondary.
+
+**Update: October to December 2026**
+
+- **π1** (Physical Intelligence, December 16, 2026)
+  - The headline metric is a "physical task horizon": the length of task, measured by expert teleoperation time, at which expected progress falls to 50%. The company reports [6 min 53 s, against 39 s for π0.7](https://hol.org/blog/physical-intelligence-pi1).
+  - The metric counts half of the progress, which is weaker than half of the tasks completed. The company ran all tests and released no weights.
+- **GR00T 2** (NVIDIA, November 9, 2026), announced earlier as GR00T N2
+  - Pretraining used [402,730 hours of human video, 10,184 hours of handheld gripper data and 23,500 hours of teleoperation](https://research.nvidia.com/labs/gear/gr00t-2/).
+  - On 50 tasks never shown on the target robot it reports 40% success without further data and 95% after five demonstrations per task.
+  - The [whitepaper](https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf) lists limits: 0.8 s of history, no tactile input, and a large loss of dexterity in the on-robot version.
+- **Figure**
+  - [Helix 2.5](https://www.figure.ai/news/helix-2-5-zero-shot-30-home-generalization) (September 2026): 56% success on three whole-body tasks in 30 unseen homes, against 9% without human-video pretraining. Interventions counted as failures.
+  - [The Loop](https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale) (December 2026): 400 robots learning dishwashing by real-world reinforcement learning, with no success figures.
 """,
     "06_vla_and_embodied_foundation_models/05_world_models_for_robotics": """
-The period from mid-2025 to October 2026 produced the first credible evidence that world models can serve robot control and evaluation, not just visualization. Performance figures below are the authors' or companies' own unless noted.
+The period from mid-2025 to December 2026 produced the strongest evidence so far that world models can serve robot control and evaluation, not just visualization. Performance figures below are the authors' or companies' own unless noted.
 
 **Latent-space predictors**
 
 - **V-JEPA 2 / V-JEPA 2-AC** (Meta, June 2025, arXiv 2506.09985)
-  - A 1.2B video encoder pretrained on more than a million hours of video.
-  - An action-conditioned predictor trained on under 62 hours of DROID video.
+  - A video encoder of about 1B parameters (ViT-g) pretrained on more than a million hours of video.
+  - A 300M-parameter action-conditioned predictor trained on under 62 hours of DROID video.
   - Planning by cross-entropy-method model-predictive control toward goal images, which achieved zero-shot pick-and-place in new labs.
 - **RoboJEPA** (arXiv 2610.10515, October 2026)
-  - Scales such predictors to 8B parameters on about 15,000 hours from 12 embodiments.
-  - Reports that latent "imagination error" follows a power law in compute and correlates with real planning success.
-- **AMI Labs**, founded by Yann LeCun, raised a $1.03B seed (March 2026) to build representation-space world models.
+  - Scales the latent predictor to 8B parameters on about 15,000 hours of video from 12 embodiments, of which about 6,700 hours have synchronized actions.
+  - Reports that latent "imagination error" follows a second-order power law in compute and correlates with downstream planning performance.
+- **AMI Labs**, co-founded by Yann LeCun, raised a $1.03B seed (March 2026) to build world models that predict in representation space.
 
 **Interactive generative worlds**
 
 - **Genie 3** (Google DeepMind, August 2025): real-time interactive generation at 24 fps and 720p with minutes of consistency.
-- **Project Genie** (January 2026): consumer access, later extended with Street View–grounded scenes.
+- **Project Genie** (January 2026): an experimental prototype for Google AI Ultra subscribers in the U.S., extended in May 2026 with scenes grounded in Street View.
 - **Dreamer 4** (arXiv 2509.24527): trained agents entirely inside an offline world model and obtained Minecraft diamonds. It is pitched as a template for robotics, where online RL is unsafe.
 
 **World models for policy evaluation**
@@ -157,11 +199,19 @@ The period from mid-2025 to October 2026 produced the first credible evidence th
 **Video plus actions ("world action models")**
 
 - **Cosmos Predict 2.5** (October 2025) and **Cosmos Reason 2** (January 2026).
-- **Cosmos 3** (June 2026): couples a VLM reasoner to a diffusion generator that outputs both video and actions.
+- **Cosmos 3** (May 31, 2026): couples a VLM reasoner to a diffusion generator that outputs both video and actions.
 - **DreamZero** (arXiv 2602.15922): a 14B autoregressive video-diffusion world action model running closed-loop at 7 Hz.
 - **1X's world model** (January 2026): a 14B video model adapted to egocentric human video and NEO logs, with an inverse-dynamics model that converts imagined frames into actions.
 
 The failure modes listed above (model exploitation, physically false contact, compounding error) are not resolved. What changed is that predictive models now have measurable, task-level roles: data generation, evaluation, and policy backbones.
+
+**Update: October to December 2026**
+
+- **Control through a differentiable model.** [SuperMimic](https://arxiv.org/abs/2610.28480) (CoRL 2026 Best Paper) trains a humanoid tracking policy by backpropagating through short imagined rollouts. Three hours on one GPU pass the return of a tracker that took seven days on 128 GPUs. A follow-up found that [0.5% of the rollouts carry 22% of the gradient norm and are not confirmed by the simulator](https://arxiv.org/abs/2611.27648).
+- **A matched comparison with VLAs.** With the same action expert and data, a world action model [won 62 of 114 simulated tasks with 20 ties](https://arxiv.org/abs/2612.41454). Its lead grew under perturbation. Without video supervision it fell behind the VLA in all six settings.
+- **Learning from failures.** [LoopWAM](https://arxiv.org/abs/2610.18873) trains on successful and failed rollouts, and three rounds raised RoboChallenge success from 23.67% to 43.33%.
+- **Latent models.** [V-JEPA 2.1](https://arxiv.org/abs/2603.14482) (March 2026) adds a dense prediction loss and reports 20 points more real grasping success than V-JEPA 2-AC.
+- **Generation.** [Genie 4](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-genie-4/) (October 2026) adds sound and live text control. It reports no robot results.
 """,
     "06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation": """
 **Flow matching has become the default continuous action generator in open and industrial VLAs.** Examples include:
@@ -181,20 +231,25 @@ The failure modes listed above (model exploitation, physically false contact, co
 - **πRL** (arXiv 2510.25889) derives tractable likelihoods or SDE-based exploration for flow-matching VLAs.
 - **RECAP** (π\\*0.6) instead conditions a flow policy on learned advantages.
 
-**TRI's large behavior model study** (arXiv 2507.05331, July 2025) is the most careful public evaluation of diffusion-based multitask policies. It used about 1,700 hours of data, around 1,800 real trials and more than 47,000 simulated rollouts. Fine-tuned multitask models beat single-task baselines and needed substantially less task-specific data.
+**TRI's large behavior model study** (arXiv 2507.05331, July 2025) is the most careful public evaluation of diffusion-based multitask policies. It used about 1,700 hours of data, around 1,800 real trials and more than 47,000 simulated rollouts. In aggregate, fine-tuned multitask models beat single-task baselines, most clearly under distribution shift, and needed substantially less task-specific data.
 
 **Discrete tokenization has not disappeared.**
 
 - RDT2 offers a residual-VQ variant.
 - The RSS 2026 finalist "OAT: Ordered Action Tokenization" revisits token design.
+
+**Update: October to December 2026**
+
+- **[FlowDPG](https://arxiv.org/abs/2606.22303)** (Skild AI, CoRL 2026) applies deterministic policy gradients to flow policies without backpropagating through the integration steps. On an AirPods assembly task it reports 64% success for behavior cloning, 88% after offline RL and 92% after online RL, with 25 trials each.
+- **Joint denoising of video and actions** is now a mainstream alternative to an action-only head, as in GR00T 2.
 """,
     "06_vla_and_embodied_foundation_models/07_generalist_vs_specialist": """
 Evidence from 2025–2026 sharpens rather than settles the debate.
 
 **For the generalist side**
 
-- TRI's careful study of large behavior models (July 2025) found that fine-tuned multitask policies beat single-task specialists. They were also more robust to distribution shift and needed much less task data.
-- Physical Intelligence reports that one π0.7 model matches its own RL-fine-tuned π\\*0.6 task specialists (April 2026, company report).
+- TRI's careful study of large behavior models (July 2025) found that fine-tuned multitask policies beat single-task specialists in aggregate, although many individual task comparisons were not statistically significant. They were also more robust to distribution shift and needed much less task data.
+- Physical Intelligence reports that one π0.7 model matches its own RL-fine-tuned π\\*0.6 task specialists (April 2026, arXiv 2604.15483, authors' own evaluation).
 
 **For the specialist side**
 
@@ -203,12 +258,18 @@ Evidence from 2025–2026 sharpens rather than settles the debate.
 - Gemini Robotics 2's reported pickup success rates show how far broad generality remains from industrial reliability (company figures): 68.4% from tables, 45.7% from floors and 76.3% from shelves.
 
 The practical synthesis is "generalist initialization, specialist certification": shared pretraining for breadth, plus per-deployment data, RL and validation for reliability.
+
+**Update: October to December 2026**
+
+- **A third contender appeared: general multimodal models without robot training.** In [PhAIL](https://arxiv.org/abs/2612.16633), a set of 3,800 physical trials, zero-shot GPT-6.2 Astra completed 81.1% of tasks, world and video action models 61-68%, standard VLAs 37-52% and human teleoperators 95.6%.
+- **Speed reverses the ranking.** On the [live board](https://phail.ai/) of December 27 the leading language model finished 0.60 tasks per minute, against 2.92 for the best learned policy.
+- **Nobody has solved multi-step work.** Every autonomous system in PhAIL stays at or below 37% on multi-step tasks.
 """,
     "06_vla_and_embodied_foundation_models/08_levels_of_generalization": """
 Recent claims make the "generalize along which axis" question concrete:
 
-- **π0.7:** compositional transfer of a task to a robot without platform data (company report).
-- **GR00T N2 / DreamZero:** gains on unseen tasks from 10–20 minutes of video-only cross-embodiment data (paper).
+- **π0.7:** zero-shot transfer of shirt folding to a bimanual UR5e for which no laundry-folding data had been collected (arXiv 2604.15483). Success was 80%, against 80.6% for expert teleoperators new to the task on that robot.
+- **DreamZero:** a relative improvement of more than 42% on unseen tasks from 10–20 minutes of video-only demonstrations by another robot or by humans. The authors call absolute success rates moderate (arXiv 2602.15922).
 - **Physical Intelligence human-to-robot work:** transfer to tasks seen only in human video (December 2025).
 
 These correspond to different rows of the taxonomy above: embodiment, task composition and data modality. They should not be merged into a single "generalization" score.
@@ -217,18 +278,31 @@ Benchmarks have not kept pace:
 
 - **Saturating benchmarks:** LIBERO is near saturation, with reported averages of 98% and above.
 - **Distributed real-world evaluation:** RoboArena (CoRL 2025) ranks policies by blind pairwise comparisons on DROID setups that evaluators choose themselves. This tests open-ended generalization but confounds the axes unless tasks are logged and stratified.
+
+**Update: October to December 2026**
+
+- **Recombining skills still fails.** Even with training on multi-step plans, VLAs [almost completely fail to recombine learned skills into an unseen task](https://arxiv.org/abs/2612.30380), although each skill works alone.
+- **High benchmark scores can be memorized.** Models above 90% on LIBERO [fall to 0% when objects, positions, instructions or environments change](https://arxiv.org/abs/2510.03827).
+- **Learning from one example.** [Skild S1](https://www.skild.ai/blogs/s1) (August 2026, company-reported) reaches 66% on unseen long tasks when prompted with one video, against 9% for a language prompt. [GEN-1.5](https://generalistai.com/blog/gen-1.5) reports 59% over ten tasks from a demonstration of a few seconds.
+- **Contact is the boundary for general models.** Real success of multimodal models fell [from 80.0% to 47.6% to 0.0%](https://arxiv.org/abs/2610.34527) over three levels of contact difficulty, with three trials per task.
 """,
     "06_vla_and_embodied_foundation_models/09_language_conditioned_control": """
 Language is increasingly used as an intermediate control channel rather than only as a task specification.
 
 - **Gemini Robotics-ER 1.5, 1.6 and 2**
-  - They decompose instructions, call tools, track progress and coordinate multiple robots.
+  - They decompose instructions, call tools and track progress; ER 2 (July 2026) adds multi-robot collaboration.
   - They hand natural-language steps to a VLA.
   - ER 1.6 (April 2026) added gauge and instrument reading developed with Boston Dynamics.
 - **π0.7 (April 2026)** accepts mixed prompts: subtask text, metadata about desired speed and quality, and subgoal images. "How to do it" becomes steerable at test time.
 - **Physical Intelligence's MEM** writes text summaries of past events as long-horizon memory.
 
 These designs make language a loggable, auditable interface between reasoning and control. However, they also inherit language-model failure modes, such as confident but wrong progress reports and plausible but unexecutable plans. Verification should therefore include grounded success detection, not only the model's own narration.
+
+**Update: October to December 2026**
+
+- **Language models as the controller.** [GPT-6 Astra](https://arxiv.org/abs/2609.24170) outputs end-effector targets directly. The authors stopped the real-robot test because of unsafe actions.
+- **Scene geometry matters more than prompting.** A controlled study found that a small interface with scene geometry raised the RoboDojo score of such agents [from 29.7 to 50.3](https://arxiv.org/abs/2611.16009).
+- **Trained policies still ignore instructions.** [Counterfactual instruction tests](https://arxiv.org/abs/2602.17659) (CoRL 2026 spotlight) show VLAs following visual shortcuts. Another study found six VLAs [reaching for the training location although their attention tracked the moved object](https://arxiv.org/abs/2611.32206).
 """,
     "06_vla_and_embodied_foundation_models/10_embodiment_scaling_questions": """
 **New scaling evidence, much of it company-reported**
@@ -247,7 +321,7 @@ Several groups now treat egocentric human video as a primary data source:
 
 - Physical Intelligence's human-to-robot transfer (December 2025);
 - Figure's Project Go-Big;
-- reports from Tesla's Optimus team.
+- Tesla's Optimus program, according to press reports.
 
 This partly decouples data growth from robot-hours.
 
@@ -256,23 +330,37 @@ This partly decouples data growth from robot-hours.
 - Independent replication of robot scaling laws.
 - Controlled separation of data volume, diversity and embodiment.
 - Whether the measured exponents survive a change of evaluation protocol.
+
+**Update: October to December 2026**
+
+- **Pace of progress.** A [meta-analysis of 44 policies and 395,092 trials](https://arxiv.org/abs/2611.37509) puts them on one scale and estimates that average capability doubled every 8.5 months.
+- **Human video as the main source.** In GR00T 2, raising human video from none to the full set lifted real-robot task progress [from 50% to 70% with no plateau](https://research.nvidia.com/labs/gear/gr00t-2/). The figures come from NVIDIA.
+- **What makes transfer work.** [ZETA](https://arxiv.org/abs/2609.02546) (CoRL 2026 spotlight) tests 14 held-out robot bodies. End-effector actions, more varied bodies and co-training added about 15, 18 and 7 points.
+- **A caution.** In a small simulated study, a [random subset of equal size recovered most of the gain](https://arxiv.org/abs/2611.22302) credited to a carefully chosen human-data recipe.
 """,
     # --------------------------------------------------------------- 07 data
     "07_data_simulation_and_training/01_robot_data_bottleneck": """
-**Scale.** Company-reported real-robot data scales grew by an order of magnitude between 2024 and 2026:
+**Scale.** Company-reported real-world manipulation data now runs from tens of thousands to hundreds of thousands of hours. The figures mix robot hours with hours recorded from people, so they are not directly comparable:
 
-- Physical Intelligence: more than 10,000 hours behind the π0.5 checkpoints.
-- Ant Group's LingBot-VLA: about 20,000 hours.
-- Generalist AI: more than 270,000 hours for GEN-0 and more than 500,000 hours for GEN-1, collected with distributed human-operated devices.
+- Physical Intelligence: more than 10,000 hours of robot data behind the `openpi` base checkpoints.
+- Ant Group: about 20,000 hours of robot data for LingBot-VLA (January 2026). LingBot-VLA 2.0 (July 2026) reports about 60,000 hours, of which 50,000 are robot trajectories and 10,000 are egocentric human video.
+- Generalist AI: more than 270,000 hours for GEN-0 and more than 500,000 hours for GEN-1. Generalist says its base models are pretrained without robot data, on recordings from low-cost wearable devices worn by people.
 
 **Data collection beyond lab teleoperation**
 
 - **UMI-style handheld grippers.** RDT2 uses more than 10,000 hours of enhanced-UMI data.
-- **Egocentric human video**, used by Physical Intelligence, Figure's Project Go-Big, 1X and Tesla.
+- **Egocentric human video**, used by Physical Intelligence, Figure's Project Go-Big and 1X, and reportedly by Tesla.
 - **Consumer deployment with remote "expert" teleoperation for unknown tasks.** This is 1X NEO's announced model, with preorders since October 2025.
-- **Factory pilots that double as data engines.** Tesla says its first Optimus production units go to an internal "Optimus Academy" for data collection, not to customers (Q2 2026 update).
+- **Factory pilots that double as data engines.** Tesla said in its Q2 2026 update that initial Optimus builds will be used in its "Optimus Academy" for training-data collection and further development.
 
 The bottleneck has shifted from raw hours to labeled outcomes, failure and recovery coverage, and comparable metadata across collectors.
+
+**Update: October to December 2026**
+
+- **Open human video at scale.** NVIDIA released [100,000 hours of egocentric video](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K) under CC-BY-4.0, part of the 402,730 hours used to pretrain GR00T 2.
+- **Crowd collection.** Figure's [Index](https://www.figure.ai/news/introducing-index) app (August 2026) reported 264,000 downloads and 16 million videos.
+- **Data from working robots.** Figure's [400-robot fleet](https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale) uploads experience every five minutes for reinforcement learning.
+- **Less compute per result.** Generalist says [GEN-1.6](https://generalistai.com/blog/gen-1.6) beats its predecessor with 1.4% of the compute. The evidence is mostly validation error.
 """,
     "07_data_simulation_and_training/03_cross_embodiment_datasets": """
 **Large heterogeneous datasets released or expanded in 2025–2026**
@@ -287,39 +375,51 @@ The bottleneck has shifted from raw hours to labeled outcomes, failure and recov
 
 **Persistent comparability problems**
 
-Action conventions, camera layouts, success labels and licenses differ across sources. Galaxea, for example, changed its license over time.
+Action conventions, camera layouts, success labels and licenses differ across sources. Galaxea, for example, moved its model repository from Apache-2.0 to non-commercial community licenses during 2026, and its dataset card lists CC BY-NC-SA 4.0.
 
 Embodiment-aware model components absorb heterogeneity rather than removing it. Examples are X-VLA soft prompts, GR00T embodiment modules and π-style action experts.
+
+**Update: October to December 2026**
+
+- **[NVIDIA Human-1M-100K](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K):** 100,000 hours of egocentric human video, CC-BY-4.0.
+- **[Qwen-RobotManip](https://arxiv.org/abs/2606.17846)** shows that about 38,100 hours can be assembled from open sources alone.
+- **[ZETA](https://arxiv.org/abs/2609.02546)** measures zero-shot transfer to 14 held-out embodiments under controlled conditions.
 """,
     "07_data_simulation_and_training/04_simulation_platforms": """
 Simulation consolidated around GPU-parallel physics, open standards and learned world simulators.
 
 **Physics engines and simulators**
 
-- **Newton:** an open GPU physics engine built on NVIDIA Warp and OpenUSD by Disney Research, Google DeepMind and NVIDIA. It was contributed to the Linux Foundation in September 2025 and now sits beneath MuJoCo Warp and NVIDIA's simulators.
+- **Newton:** an open GPU physics engine built on NVIDIA Warp and OpenUSD by Disney Research, Google DeepMind and NVIDIA. It was contributed to the Linux Foundation in September 2025. Newton is an umbrella layer over several solvers, MuJoCo Warp among them, and NVIDIA's Isaac Lab and Isaac Sim can use it as a physics backend.
 - **NVIDIA Isaac Sim and Isaac Lab:**
   - Isaac Sim 5.0 and Isaac Lab 2.2 reached general availability at SIGGRAPH (August 2025), with the Isaac Sim extensions open-sourced.
   - Isaac Lab 3.0 entered beta with a Newton backend in March 2026.
-  - Isaac Sim 6.0 became generally available in June 2026, with Newton integration.
+  - Isaac Sim 6.0 became generally available in June 2026, with experimental support for the Newton backend.
 - **MuJoCo Playground** (RSS 2025) combines MJX with batch rendering and reports zero-shot sim-to-real transfer from both state and pixels.
-- **ManiSkill3** reports more than 30,000 FPS for GPU-parallel manipulation simulation.
+- **ManiSkill3** reports up to 30,000 FPS or more in its benchmarked manipulation environments.
 - **Genesis:** its company, Genesis AI, launched in July 2025 with a $105M seed.
 
 **Task suites**
 
 - **RoboCasa365** (ICLR 2026) scales household manipulation to 365 tasks and 2,500 kitchens, with more than 600 hours of human demonstrations and 1,600 hours of synthetic demonstrations, plus a leaderboard.
 - **AgiBot's Genie Sim 3.0** is used for sim-only training that the company reports transfers to real robots.
-- **LeRobot v0.6** standardizes six simulation benchmarks under `lerobot-eval`.
+- **LeRobot v0.6** adds six simulation benchmarks under the `lerobot-eval` command.
 
 **Learned simulators**
 
 Learned simulators are now a complementary category: Veo-based policy evaluation, Ctrl-World, Cosmos and Genie. So are real-to-sim twins built from Gaussian splats; arXiv 2511.04665 reports a correlation of at least 0.897 between simulated and real success for soft-body tasks. These provide appearance realism and cheap evaluation, but contact fidelity remains the open question.
+
+**Update: October to December 2026**
+
+- **Isaac Lab 3.0** was announced as [available on October 29, 2026](https://forums.developer.nvidia.com/t/nvidia-isaac-lab-3-0-now-available/387354), and version 3.1 followed in December.
+- **MuJoCo 4.0** (November 2026) adds [plasticity and speculative contact](https://mujoco.readthedocs.io/en/stable/changelog.html). Version 4.2 followed in December.
+- **[Steel](https://www.skild.ai/blogs/steel)**, an open rigid-body solver for Newton by Skild AI and NVIDIA, reports 3.8 times the throughput of PhysX on average over 20 tasks. The figure covers simulation speed only.
 """,
     "07_data_simulation_and_training/06_synthetic_data_and_video_data": """
 **Synthetic and video data became central to industrial recipes.**
 
 - NVIDIA trained GR00T N1.5 partly on Cosmos-generated "GR00T-Dreams" trajectories.
-- Cosmos Predict and Transfer 2.5 (October 2025) and Cosmos 3 (June 2026) are offered as open generators for robot training video.
+- Cosmos Predict and Transfer 2.5 (October 2025) and Cosmos 3 (May 2026) are offered as open generators for robot training video.
 - Unitree's UnifoLM-WMA-0 uses a world model both as a synthetic-data engine and as a policy enhancer.
 
 **Human video as a source of robot behavior**
@@ -329,6 +429,11 @@ Learned simulators are now a complementary category: Veo-based policy evaluation
 - 1X adapts a web-pretrained video model to egocentric human footage before robot fine-tuning.
 
 **The caution above still applies.** Action-free video does not identify forces, controller state or counterfactual outcomes. Every such recipe still ends with action-labeled robot data. Reported gains should be read with the amount of that final robot data in view.
+
+**Update: October to December 2026**
+
+- **Where the gains come from is disputed.** A small simulated study found that a [random subset of equal size](https://arxiv.org/abs/2611.22302) recovers most of the benefit credited to carefully selected human data.
+- **Scene editing.** [Xiaomi-Robotics-U1](https://arxiv.org/abs/2612.01730) (December 2026) is an open 34B model that edits robot scenes consistently across several camera views for data augmentation.
 """,
     "07_data_simulation_and_training/08_evaluation_and_benchmarks": """
 Evaluation infrastructure changed more in 2025–2026 than at any time since the release of LIBERO and CALVIN.
@@ -338,14 +443,14 @@ Evaluation infrastructure changed more in 2025–2026 than at any time since the
 - **RoboArena** (arXiv 2506.18123, CoRL 2025)
   - Evaluators choose their own tasks and scenes and run blind pairwise A/B comparisons on DROID setups.
   - Preferences are aggregated into a global ranking.
-- **RoboChallenge / Table30** (arXiv 2510.17950): runs submitted policies on remote physical robots.
+- **RoboChallenge / Table30** (arXiv 2510.17950): hosts physical robots online. Participants run their own policies against them through an API, without handing over model weights.
 
 **Large standardized suites**
 
 - **BEHAVIOR Challenge 2025** (NeurIPS 2025)
-  - 50 full-length household tasks with partial-credit Q-scores.
-  - The reported winner, a π0.5-based entry, scored about 26%, showing how far long-horizon household autonomy remains.
-- **GM-100** (Shanghai Jiao Tong University): 100 real-world tasks, adopted as a benchmark by several 2026 VLA papers.
+  - 50 full-length household tasks in simulation, scored with a partial-credit Q-score.
+  - The winner, a π0.5-based entry, scored about 26% (arXiv 2512.06951), showing how far long-horizon household autonomy remains.
+- **GM-100** (Shanghai Jiao Tong University, arXiv 2601.11421): 100 real-world tasks, used in Ant Group's LingBot-VLA evaluations.
 
 **Learned evaluators**
 
@@ -358,26 +463,55 @@ Evaluation infrastructure changed more in 2025–2026 than at any time since the
 
 - LIBERO is effectively saturated, with reported averages of 98% and above.
 - Company leaderboard claims on RoboArena or other arenas (for example, for DreamZero) should be checked against the arena's own published rankings and dates.
+
+**Update: October to December 2026**
+
+**Benchmarks under audit**
+
+- [A CoRL 2026 oral](https://arxiv.org/abs/2606.04233) audits five simulation benchmarks. A 0.09B probe with no language encoder scores at or near the best reported results on LIBERO, and most reported LIBERO gains are not provably significant.
+- [LIBERO-PRO](https://arxiv.org/abs/2510.03827) shows models above 90% falling to 0% under reasonable changes.
+- [A sensitivity study](https://arxiv.org/abs/2611.38676) found two policies equal at about 98% on LIBERO-Object and at 22.1% and 89.5% on other feasible placements.
+
+**Physical trials**
+
+- [PhAIL](https://arxiv.org/abs/2612.16633): 3,800 trials on 289 tasks with 95% intervals. Autonomous systems complete at most 37% of multi-step tasks, against 95.6% overall for human teleoperators.
+- [RoboArena](https://robo-arena.github.io/): on December 29, 2026 Spirit v1.6 and DreamZero led with overlapping intervals. The site showed no policy server online during the previous 30 days, so the ranking may be frozen.
+
+**Long tasks**
+
+- [The 2026 BEHAVIOR Challenge](https://behavior.stanford.edu/challenge/) had 100 simulated household tasks. The winner reached a Q-score of 0.683 and completed 48.2% of tasks fully. The task set differs from 2025, so the scores cannot be compared directly.
+- The [winning system](https://arxiv.org/abs/2612.35965) lets a frozen vision-language agent write and revise classical perception and planning programs, and calls learned policies when they fit.
+
+**Simulation as a substitute**
+
+- [TRI's Raiden study](https://arxiv.org/abs/2612.36361) paired 3,150 real rollouts with simulated ones and found a mean per-task correlation of 0.82 to 0.86.
+- PhAIL found only weak agreement (Kendall tau 0.42-0.50) between public simulator leaderboards and its physical ranking.
 """,
     # ------------------------------------------------------- 08 manipulation
     "08_manipulation_navigation_and_control/03_bimanual_and_dexterous_tasks": """
 **Dexterous and bimanual capability is now reported in longer, more realistic runs.** All results below are company-reported.
 
-- **Physical Intelligence π\\*0.6:** multi-hour espresso making, laundry folding and box assembly.
+- **Physical Intelligence π\\*0.6:** all-day espresso making, hours of laundry folding and factory box assembly, according to the company's blog.
 - **Dyna Robotics:** more than 24 hours of continuous napkin folding at above 99% success.
 - **ByteDance GR-3** (July 2025): long-horizon bimanual mobile tasks.
 - **Gemini Robotics 2** (July 2026) reports per-task dexterity rates:
   - 92% for unscrewing a light bulb;
-  - about 40% for opening a Ziploc bag;
-  - 44% for handling a trash bag.
+  - 40% on the Ziplock-bag task, which DeepMind describes as sealing the bag;
+  - 44% for tying a trash bag.
 
 These figures illustrate both progress and how task-dependent reliability remains.
 
 **Hardware and sensing**
 
 - Figure 03 added palm cameras and tactile fingertips.
-- Microsoft's Rho-alpha (January 2026) feeds tactile signals through a separate action expert.
-- OmniRetarget generates interaction-preserving humanoid loco-manipulation data from human motion. IEEE RAS coverage reports it as ICRA 2026's Best Conference Paper.
+- Microsoft's Rho-alpha (January 2026) adds tactile sensing. According to a Microsoft researcher, those signals bypass the vision-language model and go directly to the action expert.
+- OmniRetarget generates interaction-preserving humanoid loco-manipulation data from human motion. It received one of two ICRA 2026 Best Conference Paper Awards.
+
+**Update: October to December 2026**
+
+- **Reinforcement learning on the robot** raised three contact-rich insertion tasks in GR00T 2 [from 40-76% to 88-96% success](https://research.nvidia.com/labs/gear/gr00t-2/).
+- **Dexterous hands gain more from human video than grippers.** [DexWLA](https://arxiv.org/abs/2612.35449) reports gains 2.4 times larger, and 65% zero-shot success on ten real tasks.
+- **Tactile pretraining.** [LingBot-Touch](https://technology.robbyant.com/lingbot-touch) (November 2026) releases tactile encoders trained on 4,983 hours from three sensor types.
 """,
     "08_manipulation_navigation_and_control/04_long_horizon_task_execution": """
 **Long-horizon memory and recovery received direct architectural attention.**
@@ -386,58 +520,67 @@ These figures illustrate both progress and how task-dependent reliability remain
 - **Helix 02** demonstrated a four-minute, 61-action dishwasher sequence without resets.
 - **Gemini Robotics-ER 2** (July 2026) adds real-time video understanding, progress tracking and multi-robot coordination.
 
-**Evaluation evidence is less flattering.** The BEHAVIOR Challenge 2025 winner reached only about 26% partial-credit Q-score across 50 household tasks.
+**Evaluation evidence is less flattering.** The BEHAVIOR Challenge 2025 winner reached only about 26% partial-credit Q-score across 50 simulated household tasks.
 
-Reports of "8-hour autonomous shifts" (Figure, May 2026) circulated mainly through secondary coverage. They should be treated as unverified until intervention and reset accounting is published.
+In May 2026 Figure livestreamed Figure 03 robots sorting packages, planned as an 8-hour shift and, by press accounts, extended to about 200 hours. The "no failures" statement is the CEO's. Minor errors such as dropped packages were reported, and no independent audit or intervention log was found.
+
+**Update: October to December 2026**
+
+- **Longer memory.** [RoboTTT](https://arxiv.org/abs/2607.15275) completes a five-minute, ten-stage assembly that no baseline finishes.
+- **Program-writing agents.** The winner of the [2026 BEHAVIOR Challenge](https://arxiv.org/abs/2612.35965) completed 48.2% of 100 simulated household tasks by combining generated programs with learned policies.
+- **Task length as a metric.** Physical Intelligence measures the task length at which progress falls to half, and reports [almost seven minutes for π1](https://hol.org/blog/physical-intelligence-pi1).
+- **Real factory work.** Boston Dynamics reports [98% completed part sequences and one intervention about every 20 minutes](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/) for Atlas in a one-week test.
 """,
     # ----------------------------------------------------------- 09 hardware
     "09_robot_platforms_and_hardware/02_humanoid_platforms": """
-The humanoid platform landscape as of October 2026. Unless labelled otherwise, figures are company statements or press reports.
+The humanoid platform landscape on December 29, 2026. Unless labelled otherwise, figures are company statements.
 
 **United States and Europe**
 
-- **Figure 03** (October 2025) was designed for volume manufacturing and Helix. BMW announced deployment at Spartanburg in June 2026.
-- **Boston Dynamics production electric Atlas** (CES, January 2026)
-  - About 56 DoF.
-  - All 2026 units are committed to Hyundai's Robot Metaplant Application Center and Google DeepMind.
-  - Hyundai plans capacity for 30,000 robots per year by 2028, with Atlas reaching its Georgia plant in 2028.
-- **Apptronik Apollo 2** is the reference platform for Gemini Robotics 2. Apptronik extended its Series A by $520M in February 2026.
-- **Agility Digit** is in multi-site logistics work. Agility agreed in June 2026 to go public through a SPAC, claiming more than $300M in multi-year Digit orders.
-- **1X NEO** opened consumer preorders in October 2025 ($20,000 or $499 per month). Its Hayward factory opened in April 2026. No independently confirmed consumer deliveries had been reported by early October 2026.
-- **Tesla Optimus**
-  - Tesla is converting the Fremont Model S/X line to Optimus production.
-  - First builds go to internal data collection.
-  - Optimus V3 had not been publicly unveiled by mid-October 2026.
-- **NVIDIA's Isaac GR00T Reference Humanoid** (June 2026) packages a Unitree H2, Sharpa hands and Jetson Thor for research.
+- **Figure 03** (October 2025) was designed for volume manufacturing.
+  - Figure said it had built more than 350 units by late April 2026. Forbes put the total at about 1,000 by October, with the number deployed unclear.
+  - A 2025 pilot with the earlier Figure 02 supported production at BMW's Spartanburg plant. BMW told Forbes in October 2026 that the later Figure 03 project there had been a non-production test with two or three robots, that it had ended, and that no Figure robots were operating at the plant.
+  - In December Figure showed "The Loop", in which 400 robots practise dishwasher loading with real-world reinforcement learning. It published no success rate.
+- **Boston Dynamics production electric Atlas** (January 2026)
+  - 56 DoF. All 2026 units went to Hyundai and Google DeepMind.
+  - In a one-week sequencing pilot at Hyundai's Georgia plant, Atlas completed 98% of part sequences with about one intervention every 20 minutes, at roughly half the required speed.
+  - Hyundai plans capacity for 30,000 robots per year by 2028.
+- **Apptronik Apollo 2** is the main humanoid for Gemini Robotics 2 and 2.5. GXO signed a conditional letter of intent for up to 1,000 units, with first deployment in late 2027.
+- **Agility Digit** works in several logistics sites and passed 80,000 operating hours. Agility listed on Nasdaq in November 2026 and expects negligible revenue for the year.
+- **1X NEO** opened preorders in October 2025 ($20,000 or $499 per month). No home delivery had been announced by December 28, 2026.
+- **Tesla Optimus** entered early production in Fremont in the third quarter of 2026. Tesla targets outside deliveries around the end of 2027. The V3 design had not been shown by December 28.
+- **NVIDIA's Isaac GR00T Reference Humanoid** (May 2026) packages a Unitree H2 Plus, Sharpa Wave hands and Jetson Thor for research.
 
 **China**
 
-- **Unitree** launched the R1 at 39,900 CNY (July 2025) and the full-size H2 (October 2025).
-- Analyst firm Omdia counted about 13,000 humanoids shipped worldwide in 2025, roughly 90% from Chinese companies. Leaders:
-  - AgiBot: about 5,200.
-  - Unitree: 4,200 by Omdia's count, or more than 5,500 delivered according to its own prospectus.
-  - UBTech: about 1,000.
-- Most Chinese units went to research, education, retail and entertainment rather than factory labor.
-- **XPeng** plans IRON deliveries in the first half of 2027.
+- **Unitree** sells the R1, G1 and H2 lines, mostly to research, education and entertainment buyers.
+- **AgiBot** led Counterpoint's third-quarter 2026 count with 28.8% of shipments, ahead of Unitree with 26.1% and UBTech with 19.8%.
+- **UBTech** reported 921 full-size humanoids sold in the first half of 2026 and unveiled the Walker S3 in November.
+- **XPeng** showed a production IRON with 76 DoF in November 2026. It plans to train robots in its own stores in early 2027 before a wider release.
+
+**Constraints for laboratories**
+
+- New foreign-made mobile robots need conditional approval for US equipment authorization since July 28, 2026. Already authorized models are unaffected.
+- China requires export licenses for certain legged robots, joints and related software since December 29, 2026.
 
 **Assessment**
 
-Volumes remain small relative to announced capacities. Visual perception on these platforms has converged on multi-camera RGB heads, wrist or palm cameras, depth for navigation, and increasingly tactile fingertips.
+Annual volume moved from about 13,000 to 18,000 units in 2025, depending on the analyst, to a forecast of 50,000 to 70,000 in 2026. The published reliability evidence did not grow at the same pace. Perception hardware has converged on multi-camera RGB heads, wrist or palm cameras, depth for navigation, and increasingly tactile fingertips.
 """,
     "09_robot_platforms_and_hardware/05_compute_latency_and_deployment": """
-**Onboard compute.** NVIDIA's Jetson AGX Thor, a Blackwell GPU with 128 GB of memory, became generally available on August 25, 2025, with a $3,499 developer kit. It is now the default onboard computer for many humanoids, including the GR00T reference design.
+**Onboard compute.** NVIDIA's Jetson AGX Thor, a Blackwell GPU with 128 GB of memory, became generally available on August 25, 2025. It is now a common onboard computer for humanoids. Smaller T3000 (32 GB) and T2000 modules were announced in July 2026, with modules due in the first quarter of 2027.
 
-**Cost.** In July 2026 NVIDIA raised Jetson prices without announcement by up to about 100%; the Thor developer kit went to $5,499, per trade press. Coverage attributed the rise to memory costs. Edge compute is therefore a material bill-of-materials and research-budget factor rather than a declining commodity.
+**Cost.** In July 2026 NVIDIA raised Jetson prices without an announcement. The Thor developer kit went from $3,499 to $5,499, and some items in the line rose by up to 101%. Trade press attributed the rise to memory costs. Edge compute is therefore a real line in a research budget.
 
 **Model-side responses to latency**
 
 - **On-device VLAs:** Gemini Robotics On-Device (June 2025) and On-Device 2 (July 2026).
 - **Compact models:** SmolVLA (450M) and X-VLA (0.9B).
 - **Asynchronous execution:** Real-Time Chunking.
-- **Explicit rate hierarchies:** Helix 02 at 1 kHz for S0, 200 Hz for S1 and a slower S2.
-- **Hosted inference for non-real-time layers:** Physical Intelligence's API beta (October 2026).
+- **Explicit rate hierarchies:** Helix 02 runs S0 at 1 kHz, S1 at 200 Hz and S2 more slowly.
+- **Off-robot inference for slow layers:** Boston Dynamics ran the reasoning layer of its Atlas pilot off the robot, and Physical Intelligence sells hosted inference through its API beta.
 
-**What to report.** Deployment papers should state which layers run onboard and which run offboard, and the tail latency of each.
+**What to report.** Deployment papers should state which layers run onboard and which run elsewhere, and the tail latency of each.
 """,
     # ------------------------------------------------------ 02 foundations
     "02_robot_perception_foundations/02_camera_models_calibration": """
@@ -660,30 +803,24 @@ The benchmarks remain mostly question answering. The core critique above stands:
 """,
     # ------------------------------------------------------------ 10 frontier
     "10_frontier_2024_2026/00_state_of_the_field": """
-**Research snapshot, October 18, 2026**
+**Research snapshot, December 29, 2026**
 
-- Hierarchical reasoner-plus-actor VLAs are standard.
-- Whole-body humanoid control is learned end to end in several industrial stacks.
-- RL fine-tuning of VLAs (RECAP, πRL, SimpleVLA-RL) is routine.
-- Video-generative world models now serve as data engines, evaluators and, in world-action models, policy backbones.
-- Open models (openpi, GR00T N1.7, X-VLA, SmolVLA, RDT2, LingBot) and LeRobot make many of these ideas reproducible.
+- **Two model families now share the lead.** VLAs with a reasoning layer above them, and world action models that predict video and actions together. The first matched comparison favors the second by a small margin that grows under perturbation.
+- **General multimodal models can control robots without robot training.** They complete most simple tasks, and they are slow, costly and weak at contact.
+- **Human video is the main pretraining source** of the largest models, with robot data used for grounding and fine-tuning.
+- **Reinforcement learning runs on real robot fleets**, often without published success rates.
+- **Evaluation became stricter and less flattering.** Physical trials with confidence intervals show at most 37% success on multi-step tasks. Several popular simulation benchmarks turned out to be solvable by shortcuts.
+- **Open models** cover most of these ideas: openpi, GR00T N1.7, MolmoAct 2, X-VLA, SmolVLA, RDT2 and LingBot-VLA 2.0.
 
-**Industry snapshot, October 18, 2026**
+**Industry snapshot, December 29, 2026**
 
-- **Capital is at record levels.** Crunchbase counts about $18.8B in robotics venture funding in the first half of 2026 alone, more than all of 2025.
-- **Valuations are high:**
-  - Figure: $39B (September 2025).
-  - Skild AI: more than $14B (January 2026).
-  - Physical Intelligence: reported at about $11B (2026).
-- **The first humanoid makers have reached public markets:**
-  - Unitree listed on Shanghai's STAR Market on August 19, 2026, closing its first day at about 342B CNY.
-  - Agility agreed a SPAC deal.
-  - AgiBot and Galbot are preparing Hong Kong listings.
-- **Deployed units remain in the thousands and capability evidence remains mostly company-reported.**
-  - About 13,000 humanoids shipped worldwide in 2025.
-  - China's NDRC warned in November 2025 of bubble risk among more than 150 humanoid firms.
+- **Capital is at record levels.** Crunchbase counted $18.8B of robotics venture funding in 2026 up to about mid-June, already above $15B for all of 2025.
+- **Public markets opened.** Unitree listed in Shanghai in August 2026, and Agility became the first US-listed humanoid specialist in November.
+- **Units multiplied.** Counterpoint counted more than 38,000 humanoids shipped in the first nine months of 2026. IDC expects about 70,000 for the year, against 18,000 in 2025.
+- **Most units go to research, education, performance and data collection.** Factory use is still at the pilot stage.
+- **The best public reliability figures are modest.** Atlas completed 98% of part sequences at Hyundai's Georgia plant with about one intervention every 20 minutes, at roughly half the required speed.
 
-**The gap.** The defining gap is between capital and demonstrations on one side, and independently measured, intervention-accounted reliability on the other.
+**The gap.** Money, unit counts and demonstrations have grown much faster than independently measured, intervention-accounted reliability.
 """,
     "10_frontier_2024_2026/04_spatial_intelligence": """
 **Embodied-reasoning models now expose explicit spatial outputs.**
@@ -695,48 +832,67 @@ The benchmarks remain mostly question answering. The core critique above stands:
 **Geometry from feed-forward models.** On the vision side, feed-forward 3D and 4D reconstruction became fast enough to act as a spatial front end. The CVPR 2025 best paper VGGT and the CVPR 2026 best paper D4RT, which does feed-forward dynamic reconstruction from video, are the milestones; see the 3D notes for details.
 
 **Why this matters.** Together these developments make the "spatial answer in the robot's frame" requirement above testable at scale. Benchmarks still rarely verify spatial answers through executed actions.
+
+**Update: October to December 2026**
+
+- **[Molmo 3](https://allenai.org/blog/molmo3)** (Ai2, December 2026) is an open vision-language model that adds metric depth, surface normals, multi-view correspondence and 3D boxes to pointing.
+- **[World Labs' Atlas](https://arxiv.org/abs/2612.12474)** (December 2026) treats reconstruction and generation as one view-synthesis problem. World Labs has become part of AMD.
+- **Distractors still break spatial grounding.** In [MolmoSpaces-CommonSense](https://arxiv.org/abs/2610.41377) success falls by more than half as distractors increase, and policies take the wrong object 30% of the time in clutter.
 """,
     "10_frontier_2024_2026/05_world_model_vs_vla": """
 **The 2026 answer to "world model or VLA" is increasingly "both in one network".**
 
 World action models predict future observations and actions jointly. Examples are:
 
-- NVIDIA's DreamZero, the basis of the GR00T N2 preview;
+- NVIDIA's DreamZero, the precursor of GR00T 2;
 - Cosmos 3;
-- 1X's video-plus-inverse-dynamics world model;
 - Unitree's UnifoLM-WMA-0.
 
-In these systems action learning becomes partly an inverse-dynamics problem on imagined futures.
+1X's January 2026 world model is a two-stage relative: a 14B video model imagines the rollout and a separately trained inverse-dynamics model recovers the actions.
 
-**Latent-predictive alternatives keep the separation.** V-JEPA 2-AC, RoboJEPA and AMI Labs plan in representation space rather than pixels, and keep a distinct planner.
+In all of these systems action learning becomes partly an inverse-dynamics problem on imagined futures.
+
+**Latent-predictive alternatives keep the separation.** V-JEPA 2-AC and RoboJEPA plan in representation space rather than pixels and keep a distinct planner. AMI Labs says it is building in the same direction.
 
 **Accountability.** The distinction argued above, architectural accountability, still applies. Joint models should report:
 
 - how much of their competence comes from the video prior versus action data;
 - control rate (DreamZero reports 7 Hz closed-loop);
 - whether imagined rollouts are checked against reality before execution.
+
+**Update: October to December 2026**
+
+- **The first controlled comparison favors world action models, with conditions.** With matched backbones, action experts and data, the world action model [won 62 of 114 simulated tasks, with 20 ties](https://arxiv.org/abs/2612.41454). Its lead was 1.05 points on LIBERO and 9.08 points on the perturbed LIBERO-Pro. In real tasks it scored 78% against 72%.
+- **The benefit needs video supervision.** The same model trained without it was worse than the VLA in all six settings.
+- **Coupling matters more than content.** [Nine variants with equally readable video features](https://arxiv.org/abs/2612.21654) differ widely out of distribution, and the best still reaches only about 14% there.
+- **A new third option.** General multimodal models that control the robot directly are now competitive on simple tasks and fail as contact demands rise.
 """,
     "10_frontier_2024_2026/07_future_roadmaps": """
-**Checking the June 2026 roadmap against October 2026 evidence**
+**Checking earlier expectations against December 2026 evidence**
 
 - **Hierarchy, continuous action heads and on-device inference:** progressed as predicted.
-- **World models as data engines:** realized faster than expected. In addition, world models emerged as evaluators and policy backbones.
-- **Recovery and unattended operation:** still the least evidenced capabilities.
+- **World models as data engines:** realized faster than expected. They also became evaluators and policy backbones, with GR00T 2 as the clearest example.
+- **Recovery and unattended operation:** the first intervention rates appeared, for example in Boston Dynamics' Atlas pilot. Independent measurements are still missing.
 
-**Near-term items to watch, as of October 18, 2026**
+**Settled since the October 2026 snapshot**
 
-- **GR00T N2:** NVIDIA's release, promised by the end of 2026.
-- **Tesla Optimus V3** reveal and real production volumes.
-- **1X NEO** first consumer deliveries.
-- **Agility's public listing** after its SPAC deal.
-- **AgiBot's Hong Kong IPO.**
-- **CoRL 2026** in Austin, November 9–12.
-- **Second BEHAVIOR-style challenge results**, if held.
-- **ISO 25785-1:** progress on this safety standard for dynamically stable industrial mobile robots, which was still a committee draft.
+- NVIDIA presented GR00T N2 under the name GR00T 2 on November 9.
+- Agility completed its listing on November 5.
+- CoRL 2026 and the 2026 BEHAVIOR Challenge took place in November.
+
+**Items to watch in 2027**
+
+- **GR00T 2:** release of the promised code and weights, and independent evaluation.
+- **Tesla Optimus V3:** the design reveal and real unit counts.
+- **1X NEO:** first confirmed home deliveries.
+- **Hyundai and Boston Dynamics:** whether Atlas reaches the required speed in production during 2027.
+- **Hong Kong listings** by AgiBot and other Chinese humanoid makers.
+- **ISO 25785-1:** progress beyond the committee draft for robots that must actively balance.
+- **Trade rules:** the effect of US equipment authorization limits and Chinese export licenses on research hardware.
 """,
     # ---------------------------------------------------------- 11 resources
     "11_datasets_papers_labs/01_must_read_papers": """
-Must-read additions for mid-2025 to October 2026, grouped by theme.
+Must-read additions since mid-2025, grouped by theme.
 
 **Policies and VLAs**
 
@@ -745,6 +901,7 @@ Must-read additions for mid-2025 to October 2026, grouped by theme.
 - **SmolVLA** (arXiv 2506.01844).
 - **X-VLA** (arXiv 2510.10274, ICLR 2026).
 - **RDT2** (arXiv 2602.03310, ICML 2026).
+- **π0.7: a Steerable Generalist Robotic Foundation Model with Emergent Capabilities** (arXiv 2604.15483).
 - **MEM: multi-scale embodied memory** (arXiv 2603.03596).
 
 **World models**
@@ -767,7 +924,7 @@ Must-read additions for mid-2025 to October 2026, grouped by theme.
 
 **Award-winning papers**
 
-- **OmniRetarget** (reported as ICRA 2026 Best Conference Paper).
+- **OmniRetarget** (arXiv 2509.26633; ICRA 2026 Best Conference Paper Award, shared with SymSkill).
 - **"Do You Know Where Your Camera Is? View-Invariant Policy Learning with Camera Conditioning"** (ICRA 2026 Best Paper on Robot Learning).
 - **D4RT** (CVPR 2026 Best Paper): feed-forward 4D reconstruction.
 
@@ -783,36 +940,50 @@ Must-read additions for mid-2025 to October 2026, grouped by theme.
 - **DINOv3** (Meta, August 2025).
 - **SAM 3: Segment Anything with Concepts** (ICLR 2026).
 - **EgoDex** (ICLR 2026).
+
+**Added in December 2026**
+
+- **[What Are We Actually Benchmarking in Robot Manipulation?](https://arxiv.org/abs/2606.04233)** (CoRL 2026 oral): read this before trusting any simulation score.
+- **[LIBERO-PRO](https://arxiv.org/abs/2510.03827)** and **[LIBERO-Plus](https://arxiv.org/abs/2510.13626):** how high scores collapse under small changes.
+- **[PhAIL](https://arxiv.org/abs/2612.16633):** a statistical design for comparing policies, language models and people on real robots.
+- **[WAM Beats VLA on Most Tasks in a Controlled Comparison](https://arxiv.org/abs/2612.41454):** the cleanest test so far of the two families.
+- **[An Unexpected Robot Policy](https://arxiv.org/abs/2609.24170):** a general language model used as a manipulation policy.
+- **[SuperMimic](https://arxiv.org/abs/2610.28480)** (CoRL 2026 Best Paper): humanoid control learned through a differentiable world model.
+- **[RoboTTT](https://arxiv.org/abs/2607.15275)** (CoRL 2026 Best Student Paper): context length as a scaling axis.
+- **[Executable but Not Composable](https://arxiv.org/abs/2612.30380):** why VLAs fail to recombine skills.
 """,
     "11_datasets_papers_labs/02_major_labs_and_companies": """
-Industry status as of October 2026. Funding figures are as reported at announcement; valuations are post-money unless noted.
+Company status on December 29, 2026. Funding figures are as reported at announcement.
 
-| Organization | Focus | Latest verified milestones |
-|--------------|-------|----------------------------|
-| Physical Intelligence | VLA foundation models | π\\*0.6 (Nov 2025), π0.7 (Apr 2026), API beta (Oct 2026); $600M at ~$5.6B (Nov 2025); ~$11B round reported in 2026 |
-| Google DeepMind | Gemini Robotics VLA + ER | 1.5 (Sep 2025), ER 1.6 (Apr 2026), Gemini Robotics 2 / ER 2 / On-Device 2 (Jul 2026); partners include Apptronik, Boston Dynamics, Agile Robots |
-| NVIDIA | Compute, simulation, GR00T, Cosmos | Jetson Thor GA (Aug 2025); GR00T N1.6/N1.7, N2 preview; Cosmos 3 (Jun 2026); Newton physics (Linux Foundation, Sep 2025), Isaac Lab 3.0 beta (Mar 2026), Isaac Sim 6.0 (Jun 2026) |
-| Figure AI | Humanoids + Helix | $39B Series C (Sep 2025); Figure 03 (Oct 2025); Helix 02 (Feb 2026); BMW Spartanburg deployment (Jun 2026) |
-| Tesla | Optimus | Fremont line conversion; first units to internal data collection; V3 not yet unveiled (Oct 2026) |
-| Boston Dynamics / Hyundai | Electric Atlas | Production Atlas (Jan 2026); TRI LBM whole-body demo (Aug 2025); Hyundai target of 30k robots/yr capacity by 2028 |
-| Skild AI | Omni-bodied robot brain | Skild Brain (Jul 2025); ~$1.4B at >$14B (Jan 2026) |
-| Generalist AI | Large-scale real-world data models | GEN-0 (Nov 2025), GEN-1 (Apr 2026); $400M at ~$2B (Jun 2026) |
-| 1X | NEO home humanoid, world model | Preorders (Oct 2025); world model (Jan 2026); Hayward factory (Apr 2026) |
-| Agility Robotics | Digit logistics humanoid | SPAC agreement at $2.5B pre-money (Jun 2026) |
-| Apptronik | Apollo humanoid | $520M Series A extension (Feb 2026); Gemini Robotics 2 platform |
-| Unitree | Low-cost humanoids/quadrupeds | R1 (Jul 2025), H2 (Oct 2025); STAR Market IPO (Aug 19, 2026) |
-| AgiBot | Humanoids, GO-series models | Omdia #1 in 2025 shipments; GO-2 (Apr 2026); Hong Kong IPO process (Jul 2026) |
-| UBTech | Walker S industrial humanoids | 1,079 full-size humanoids sold in 2025 (annual results) |
-| Toyota Research Institute | Large behavior models | LBM study (Jul 2025); Atlas collaboration |
+| Organization | Focus | Latest milestones |
+|--------------|-------|-------------------|
+| Physical Intelligence | VLA foundation models | π0.7 (Apr 2026), API beta (Oct 2026), π1 (Dec 2026); reported round of $1.5B or more at $20.6B (Dec 2026, not announced by the company) |
+| Google DeepMind | Gemini Robotics VLA and embodied reasoning | Gemini Robotics 2 (Jul 2026) and 2.5 (Nov 2026, partners only); partners include Apptronik, Boston Dynamics and Agile Robots |
+| NVIDIA | Compute, simulation, GR00T, Cosmos | Cosmos 3 (May 2026), GR00T 2 and Isaac Lab 3.0 (autumn 2026); agreed to buy Hugging Face (Sep 2026, closing expected in the first half of 2027) |
+| Figure AI | Humanoids and Helix | $39B valuation (Sep 2025); Helix 02 (Jan 2026); Figure 03 test at BMW ended, according to BMW (Oct 2026); fleet RL "The Loop" (Dec 2026) |
+| Tesla | Optimus | Early production in Fremont (Oct 2026); outside deliveries targeted for around the end of 2027; V3 not yet shown |
+| Boston Dynamics / Hyundai | Electric Atlas | Production Atlas (Jan 2026); Georgia plant pilot (Dec 2026); Rohit Prasad became CEO (Oct 2026) |
+| Skild AI | One model for many robot bodies | About $1.4B at more than $14B (Jan 2026) |
+| Generalist AI | Large-scale human-recorded manipulation data | GEN-1 (Apr 2026), GEN-1.6 (Dec 2026); reported $3B valuation (Aug 2026) |
+| 1X | NEO home humanoid, world model | Preorders (Oct 2025); Hayward factory (Apr 2026); no announced home delivery by Dec 28, 2026 |
+| Agility Robotics | Digit logistics humanoid | Nasdaq listing (Nov 5, 2026); negligible 2026 revenue expected |
+| Apptronik | Apollo humanoid | $520M Series A extension (Feb 2026); GXO letter of intent for up to 1,000 units (Nov 2026) |
+| Agile Robots | Industrial robots and humanoids | $500M at $8.5B (Nov 2026) |
+| Unitree | Low-cost humanoids and quadrupeds | Shanghai listing (Aug 19, 2026); third-quarter revenue up 70%, net profit down 17.4% |
+| AgiBot | Humanoids and GO-series models | GO-2 (Apr 2026); largest share of third-quarter 2026 shipments (Counterpoint); Hong Kong listing process started (Jul 2026) |
+| UBTech | Walker S industrial humanoids | 1,079 full-size humanoids sold in 2025; Walker S3 (Nov 2026) |
+| Toyota Research Institute | Large behavior models | LBM study (Jul 2025); Walden Robotics spun out under Russ Tedrake (Jul 2026) |
 | Meta FAIR / AMI Labs | Latent world models | V-JEPA 2 (Jun 2025); AMI Labs $1.03B seed (Mar 2026) |
-| Hugging Face | Open tooling | SmolVLA (Jun 2025); LeRobot v0.6.0 (Jul 2026) |
+| OpenAI | General models applied to robots | Stand-alone robotics team dissolved (Nov 2026); GPT-Ada reported gains on internal robot tasks (Dec 2026) |
+| Amazon | Warehouse automation | One million robots and DeepFleet (Jul 2025); FAR-1 manipulation model, said to run about 500 robots (Dec 2026) |
+| Hugging Face | Open tooling | LeRobot v0.6.0 (Jul 2026); acquisition by NVIDIA pending |
 
 Other notable moves:
 
-- SoftBank agreed to acquire ABB Robotics for $5.375B (October 2025; no closing announcement had been found).
-- Mobileye agreed to acquire Mentee Robotics for about $900M (January 2026).
-- Microsoft entered robotics with Rho-alpha (January 2026).
-- Amazon passed one million deployed robots and released the DeepFleet coordination model (July 2025).
+- SoftBank's $5.375B purchase of ABB Robotics had not closed. China prohibited the acquisition of ABB's robotics business in China on November 4, 2026.
+- Mobileye completed its purchase of Mentee Robotics in February 2026.
+- SoftBank completed its purchase of the RAI Institute in November 2026.
+- Microsoft entered robotics with Rho-alpha in January 2026.
 """,
     "11_datasets_papers_labs/03_open_source_ecosystem": """
 **Open-source additions since mid-2025**
@@ -820,7 +991,7 @@ Other notable moves:
 - **Models:**
   - `openpi`: π0, π0-FAST and π0.5 in JAX and PyTorch.
   - SmolVLA.
-  - GR00T N1.5, N1.6 and N1.7. N1.7 is commercially licensable; check each checkpoint's license.
+  - GR00T N1.5, N1.6 and N1.7. N1.5 is limited to non-commercial use, while N1.7 is commercially licensable.
   - X-VLA.
   - RDT2.
   - Galaxea G0.
@@ -837,17 +1008,24 @@ Other notable moves:
   - ManiSkill3.
 - **Evaluation:** community arenas RoboArena and RoboChallenge.
 
-**Licenses.** Licensing is now a practical research variable. Several model families mix Apache-2.0 code with non-commercial weights, and dataset licenses have changed after release.
+**Licenses.** Licensing is now a practical research variable. Several model families mix Apache-2.0 code with non-commercial weights, and some repositories, such as Galaxea's, have changed license after release.
+
+**Update: October to December 2026**
+
+- **Tooling:** [LeRobot v0.7.0](https://huggingface.co/blog/lerobot/lerobot-release-v070), Isaac Lab 3.0, [MuJoCo 4](https://mujoco.readthedocs.io/en/stable/changelog.html) and the [Steel](https://www.skild.ai/blogs/steel) solver for Newton.
+- **Models:** [MolmoAct 2](https://arxiv.org/abs/2605.02881), [Molmo 3](https://allenai.org/blog/molmo3), [Optimist](https://maxsobolmark.com/optimist/) and [LingBot-Touch](https://technology.robbyant.com/lingbot-touch).
+- **Data:** [NVIDIA Human-1M-100K](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K), 100,000 hours of egocentric video under CC-BY-4.0.
+- **Governance:** NVIDIA agreed in September 2026 to buy Hugging Face, which hosts LeRobot and most open robot checkpoints. Closing is expected in the first half of 2027.
 """,
     "11_datasets_papers_labs/04_conference_map": """
-**Awards and highlights, mid-2025 to October 2026**
+**Awards and highlights, mid-2025 to July 2026**
 
 - **CoRL 2025 (Seoul)**
   - Best Papers: UniFP (unified position and force control for legged loco-manipulation) and Fabrica (dual-arm multi-part assembly).
   - Best Student Paper: VideoMimic (visual imitation for contextual humanoid control).
 - **NeurIPS 2025:** hosted the first BEHAVIOR Challenge.
 - **ICRA 2026 (Vienna)**
-  - Best Conference Paper: OmniRetarget, as reported by IEEE RAS coverage.
+  - Best Conference Paper: OmniRetarget and SymSkill (two awards). OmniRetarget also won Best Paper on Robot Manipulation and Locomotion.
   - Best Paper on Robot Learning: "Do You Know Where Your Camera Is?"
 - **CVPR 2026 (Denver)**
   - Best Paper: D4RT.
@@ -859,8 +1037,17 @@ Other notable moves:
 - **CVPR 2025:** Best Paper went to VGGT, a feed-forward multi-view geometry model. MegaSaM and Navigation World Models received honorable mentions.
 - **RSS 2026 (Sydney)**
   - Outstanding Paper: FlashSAC (fast, stable off-policy RL for high-dimensional control).
-  - Outstanding Systems Paper: NeuralActuator, as reported.
-- **CoRL 2026:** takes place in Austin, November 9–12, 2026, after this snapshot.
+  - Outstanding Systems Paper (in memory of Seth Teller): NeuralActuator. Outstanding Student Paper: Muninn.
+
+**CoRL 2026 and NeurIPS 2026**
+
+- **CoRL 2026 (Austin, November 9-12)**
+  - Best Paper: [SuperMimic](https://supermimic.github.io/). Best Student Paper: [RoboTTT](https://arxiv.org/abs/2607.15275). Both are confirmed on the authors' or laboratory pages; the official page listed only finalists on December 29.
+  - The [official list](https://2026.corl.org/program/accepted-papers) has 687 accepted papers, with 21 orals and 72 spotlights.
+  - It hosted the 2026 BEHAVIOR Challenge.
+- **NeurIPS 2026 (December)**
+  - [7,899 of 30,709 main-track submissions were accepted](https://blog.neurips.cc/2026/12/04/reflections-on-the-neurips-2026-main-track-review-process/). None of the five Best Papers is a robotics paper.
+  - [HABIT](https://arxiv.org/abs/2606.31682), a manipulation dataset recorded with people present, was a runner-up in the Evaluations and Datasets track.
 """,
     # ------------------------------------------------------------- 01 history
     "01_history/06_embodied_ai_2024_2026": """
@@ -875,43 +1062,336 @@ Other notable moves:
   - **November:** π\\*0.6 with RECAP; GEN-0.
   - **December:** GR00T N1.6; BEHAVIOR Challenge.
 - **2026**
-  - **January:** production Atlas at CES; 1X world model; Microsoft Rho-alpha; Skild's $1.4B round.
-  - **February:** Helix 02; DreamZero.
+  - **January:** production Atlas at CES; 1X world model; Microsoft Rho-alpha; Skild's $1.4B round; Helix 02.
+  - **February:** DreamZero.
   - **March:** MEM; GR00T N1.7 and the N2 preview; Isaac Lab 3.0 beta on Newton.
   - **April:** π0.7; GEN-1; Gemini Robotics-ER 1.6; Beijing humanoid half marathon.
-  - **June:** Cosmos 3; ICRA and CVPR awards; BMW–Figure deployment.
+  - **May:** Cosmos 3.
+  - **June:** ICRA and CVPR awards; BMW announces a Figure 03 test.
   - **July:** Gemini Robotics 2; LeRobot v0.6.
   - **August:** Unitree's STAR Market IPO.
-  - **October:** RoboJEPA; Pi API beta.
+  - **October:** RoboJEPA; Pi API beta; Isaac Lab 3.0 availability.
 
 The historical significance of 2024–2026 is the shift from single demonstrations to an industrial pipeline. That pipeline couples large proprietary data collection, RL post-training, world-model data engines and the first public-market humanoid companies. Independent reliability evidence lags behind all of it.
+
+**Additions for late 2026**
+
+- **August:** Skild S1 and GEN-1.5 learn from a single demonstration.
+- **September:** GPT-6 Astra leads a manipulation benchmark without robot training; Helix 2.5.
+- **October:** Genie 4; Isaac Lab 3.0.
+- **November:** CoRL 2026 in Austin; GR00T 2; Gemini Robotics 2.5; Agility lists on Nasdaq; OpenAI dissolves its stand-alone robotics team.
+- **December:** π1; the PhAIL physical benchmark; Atlas pilot results from Hyundai's Georgia plant.
 """,
     # ---------------------------------------------------------------- 12 meta
     "12_meta/02_how_to_update_this_database": """
-**October 2026 refresh**
+**December 2026 refresh**
 
-- The October 2026 refresh added dated "Recent Developments" sections to the affected notes and rewrote the 2025 and 2026 frontier notes.
-- It added `10_frontier_2024_2026/08_industry_status_2026.md`.
-- Updates live in `scripts/kb_recent.py` and the `SPECIAL` entries of `scripts/build_kb.py`.
+- Every claim added in October 2026 was checked against its primary source where that source could be opened. Wrong or overstated claims were corrected in place, and links were added under each "Recent Developments" section.
+- Developments from October 18 to December 29, 2026 were added.
+- 77 notes received their own "Topic Notes" section. Before this, most of them held only the shared template.
+- Table rows from the June 2026 build were checked, and wrong years, metrics and descriptions were fixed.
+- Formulas now use [delimiters that GitHub renders](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions).
 
-**Sourcing for this refresh**
+**Known limits**
 
-- Most items were collected from web-search results pointing to primary sources: company blogs, arXiv, official press releases and filings.
-- Items described as "reported" rely on secondary coverage and should be re-verified before citation.
-
-**Simplified Chinese reference edition**
-
-- A Simplified Chinese reference edition is generated in `Chinese translation/` by `scripts/build_kb_zh.py`, from translated text in `scripts/kb_zh/`.
-- Every Chinese note links to its English original.
-
-**Updating both editions**
-
-1. Edit the English source.
-2. Run `python3 scripts/build_kb.py`.
-3. Add the matching translation to `scripts/kb_zh/`.
-4. Run `python3 scripts/build_kb_zh.py`. The Chinese builder fails on any untranslated new entry, so the two editions cannot silently drift apart.
+- Some sites refuse automated reading, including Physical Intelligence's own site and several news agencies. Facts from them rest on arXiv versions or on named secondary coverage.
+- Most performance figures are still reported by the developers themselves.
 """,
 }
 
 # Primary sources rendered under each "Recent Developments" section (shared by both editions).
-RECENT_SOURCES: dict[str, list[tuple[str, str]]] = {}
+RECENT_SOURCES: dict[str, list[tuple[str, str]]] = {
+    "06_vla_and_embodied_foundation_models/00_overview_roadmap": [
+        ("Gemini Robotics 2 (DeepMind)", "https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/"),
+        ("Gemini Robotics 1.5 (DeepMind)", "https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/"),
+        ("Helix 02 (Figure)", "https://www.figure.ai/news/helix-02"),
+        ("GR00T N1.6 (NVIDIA GEAR)", "https://research.nvidia.com/labs/gear/gr00t-n1_6/"),
+        ("Large Behavior Models on Atlas (Boston Dynamics)", "https://bostondynamics.com/blog/large-behavior-models-atlas-find-new-footing/"),
+        ("DreamZero", "https://arxiv.org/abs/2602.15922"),
+        ("Cosmos 3", "https://arxiv.org/abs/2606.02800"),
+        ("1X world model", "https://www.1x.tech/discover/world-model-self-learning"),
+        ("π*0.6 / RECAP", "https://arxiv.org/abs/2511.14759"),
+        ("RoboArena", "https://arxiv.org/abs/2506.18123"),
+    ],
+    "06_vla_and_embodied_foundation_models/01_vla_model_architectures": [
+        ("Helix 02 (Figure)", "https://www.figure.ai/news/helix-02"),
+        ("Gemini Robotics 1.5 technical report", "https://arxiv.org/abs/2510.03342"),
+        ("Real-Time Chunking", "https://arxiv.org/abs/2506.07339"),
+        ("MEM", "https://arxiv.org/abs/2603.03596"),
+        ("π0.7", "https://arxiv.org/abs/2604.15483"),
+        ("X-VLA", "https://arxiv.org/abs/2510.10274"),
+        ("MolmoAct", "https://arxiv.org/abs/2508.07917"),
+    ],
+    "06_vla_and_embodied_foundation_models/02_rt1_rt2_rtx": [
+        ("Gemini Robotics (March 2025)", "https://deepmind.google/blog/gemini-robotics-brings-ai-into-the-physical-world/"),
+        ("Gemini Robotics On-Device", "https://deepmind.google/blog/gemini-robotics-on-device-brings-ai-to-local-robotic-devices/"),
+        ("Gemini Robotics 1.5", "https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/"),
+        ("Gemini Robotics-ER 1.6", "https://deepmind.google/blog/gemini-robotics-er-1-6/"),
+        ("Gemini Robotics 2", "https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/"),
+        ("X-VLA", "https://arxiv.org/abs/2510.10274"),
+        ("GEN-0 (Generalist AI)", "https://generalistai.com/blog/gen-0"),
+    ],
+    "06_vla_and_embodied_foundation_models/03_openvla_octo_and_open_models": [
+        ("SmolVLA", "https://arxiv.org/abs/2506.01844"),
+        ("X-VLA", "https://arxiv.org/abs/2510.10274"),
+        ("RDT2", "https://arxiv.org/abs/2602.03310"),
+        ("Galaxea dataset and G0", "https://arxiv.org/abs/2509.00576"),
+        ("LingBot-VLA", "https://arxiv.org/abs/2601.18692"),
+        ("MolmoAct (Ai2)", "https://allenai.org/blog/molmoact"),
+        ("GR00T N1.7 model card", "https://huggingface.co/nvidia/GR00T-N1.7-3B"),
+        ("LeRobot v0.6.0", "https://huggingface.co/blog/lerobot-release-v060"),
+        ("GEN-1 (Generalist AI)", "https://generalistai.com/blog/gen-1"),
+    ],
+    "06_vla_and_embodied_foundation_models/04_pi0_gr00t_helix": [
+        ("π*0.6 / RECAP", "https://arxiv.org/abs/2511.14759"),
+        ("Human-to-robot transfer", "https://arxiv.org/abs/2512.22414"),
+        ("MEM", "https://arxiv.org/abs/2603.03596"),
+        ("RL Token", "https://arxiv.org/abs/2604.23073"),
+        ("π0.7", "https://arxiv.org/abs/2604.15483"),
+        ("GR00T N1.6 (NVIDIA GEAR)", "https://research.nvidia.com/labs/gear/gr00t-n1_6/"),
+        ("GTC 2026: GR00T N1.7 and N2 (NVIDIA)", "https://nvidianews.nvidia.com/news/nvidia-and-global-robotics-leaders-take-physical-ai-to-the-real-world"),
+        ("Isaac GR00T Reference Humanoid (NVIDIA)", "https://nvidianews.nvidia.com/news/nvidia-open-humanoid-robot-reference-design"),
+        ("Helix 02 (Figure)", "https://www.figure.ai/news/helix-02"),
+        ("Figure 03 at Spartanburg (BMW Group)", "https://newsroom.bmwgroup.com/global/bmw-group-advances-the-use-of-physical-ai-in-production-with-figure-03-project-in-spartanburg"),
+    ],
+    "06_vla_and_embodied_foundation_models/05_world_models_for_robotics": [
+        ("V-JEPA 2", "https://arxiv.org/abs/2506.09985"),
+        ("RoboJEPA", "https://arxiv.org/abs/2610.10515"),
+        ("Genie 3 (DeepMind)", "https://deepmind.google/blog/genie-3-a-new-frontier-for-world-models/"),
+        ("Project Genie and Street View (Google)", "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/project-genie-expands/"),
+        ("Dreamer 4", "https://arxiv.org/abs/2509.24527"),
+        ("Ctrl-World", "https://arxiv.org/abs/2510.10125"),
+        ("Veo policy evaluator", "https://arxiv.org/abs/2512.10675"),
+        ("Cosmos 3", "https://arxiv.org/abs/2606.02800"),
+        ("DreamZero", "https://arxiv.org/abs/2602.15922"),
+        ("1X world model", "https://www.1x.tech/discover/world-model-self-learning"),
+    ],
+    "06_vla_and_embodied_foundation_models/06_diffusion_policy_and_action_generation": [
+        ("Real-Time Chunking", "https://arxiv.org/abs/2506.07339"),
+        ("πRL", "https://arxiv.org/abs/2510.25889"),
+        ("π*0.6 / RECAP", "https://arxiv.org/abs/2511.14759"),
+        ("TRI large behavior model study", "https://arxiv.org/abs/2507.05331"),
+        ("RDT2", "https://arxiv.org/abs/2602.03310"),
+        ("OAT: Ordered Action Tokenization", "https://arxiv.org/abs/2602.04215"),
+    ],
+    "06_vla_and_embodied_foundation_models/07_generalist_vs_specialist": [
+        ("TRI large behavior model study", "https://arxiv.org/abs/2507.05331"),
+        ("π0.7", "https://arxiv.org/abs/2604.15483"),
+        ("π*0.6 / RECAP", "https://arxiv.org/abs/2511.14759"),
+        ("Helix 02 (Figure)", "https://www.figure.ai/news/helix-02"),
+        ("Gemini Robotics 2 (DeepMind)", "https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/"),
+    ],
+    "06_vla_and_embodied_foundation_models/08_levels_of_generalization": [
+        ("π0.7", "https://arxiv.org/abs/2604.15483"),
+        ("DreamZero", "https://arxiv.org/abs/2602.15922"),
+        ("Human-to-robot transfer", "https://arxiv.org/abs/2512.22414"),
+        ("RoboArena", "https://arxiv.org/abs/2506.18123"),
+        ("RLinf-VLA (LIBERO results)", "https://arxiv.org/abs/2510.06710"),
+    ],
+    "06_vla_and_embodied_foundation_models/09_language_conditioned_control": [
+        ("Gemini Robotics 1.5 technical report", "https://arxiv.org/abs/2510.03342"),
+        ("Gemini Robotics-ER 1.6", "https://deepmind.google/blog/gemini-robotics-er-1-6/"),
+        ("Gemini Robotics ER 2", "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-robotics-er-2/"),
+        ("π0.7", "https://arxiv.org/abs/2604.15483"),
+        ("MEM", "https://arxiv.org/abs/2603.03596"),
+    ],
+    "06_vla_and_embodied_foundation_models/10_embodiment_scaling_questions": [
+        ("GEN-0 (Generalist AI)", "https://generalistai.com/blog/gen-0"),
+        ("GEN-1 (Generalist AI)", "https://generalistai.com/blog/gen-1"),
+        ("RoboJEPA", "https://arxiv.org/abs/2610.10515"),
+        ("Skild Brain (Skild AI)", "https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain"),
+        ("X-VLA", "https://arxiv.org/abs/2510.10274"),
+        ("Human-to-robot transfer", "https://arxiv.org/abs/2512.22414"),
+        ("Project Go-Big (Figure)", "https://www.figure.ai/news/project-go-big"),
+    ],
+    "07_data_simulation_and_training/01_robot_data_bottleneck": [
+        ("openpi", "https://raw.githubusercontent.com/Physical-Intelligence/openpi/main/README.md"),
+        ("LingBot-VLA", "https://arxiv.org/abs/2601.18692"),
+        ("LingBot-VLA 2.0", "https://arxiv.org/abs/2607.06403"),
+        ("RDT2", "https://arxiv.org/abs/2602.03310"),
+        ("Project Go-Big (Figure)", "https://www.figure.ai/news/project-go-big"),
+        ("NEO launch (1X)", "https://www.1x.tech/discover/neo-home-robot"),
+    ],
+    "07_data_simulation_and_training/03_cross_embodiment_datasets": [
+        ("Galaxea dataset and G0", "https://arxiv.org/abs/2509.00576"),
+        ("Galaxea dataset card", "https://huggingface.co/datasets/OpenGalaxea/Galaxea-Open-World-Dataset"),
+        ("BEHAVIOR Challenge 2025", "https://behavior.stanford.edu/challenge/archive/2025/index.html"),
+        ("LingBot-VLA", "https://arxiv.org/abs/2601.18692"),
+        ("RDT2", "https://arxiv.org/abs/2602.03310"),
+        ("X-VLA", "https://arxiv.org/abs/2510.10274"),
+    ],
+    "07_data_simulation_and_training/04_simulation_platforms": [
+        ("Newton joins the Linux Foundation", "https://www.linuxfoundation.org/press/linux-foundation-announces-contribution-of-newton-by-disney-research-google-deepmind-and-nvidia-to-accelerate-open-robot-learning"),
+        ("Isaac Sim 5.0 and Isaac Lab 2.2 GA (NVIDIA)", "https://developer.nvidia.com/blog/isaac-sim-and-isaac-lab-are-now-available-for-early-developer-preview/"),
+        ("Isaac Sim 6.0 release notes", "https://docs.isaacsim.omniverse.nvidia.com/6.0.0/overview/release_notes.html"),
+        ("MuJoCo Playground", "https://arxiv.org/abs/2502.08844"),
+        ("ManiSkill3", "https://arxiv.org/abs/2410.00425"),
+        ("RoboCasa365", "https://arxiv.org/abs/2603.04356"),
+        ("Genie Sim 3.0", "https://arxiv.org/abs/2601.02078"),
+        ("LeRobot v0.6.0", "https://huggingface.co/blog/lerobot-release-v060"),
+        ("Gaussian-splat policy evaluation", "https://arxiv.org/abs/2511.04665"),
+    ],
+    "07_data_simulation_and_training/06_synthetic_data_and_video_data": [
+        ("GR00T N1.5 (NVIDIA GEAR)", "https://research.nvidia.com/labs/gear/gr00t-n1_5/"),
+        ("Cosmos Predict 2.5 and Transfer 2.5", "https://arxiv.org/abs/2511.00062"),
+        ("Cosmos 3", "https://arxiv.org/abs/2606.02800"),
+        ("UnifoLM-WMA-0 (Unitree)", "https://raw.githubusercontent.com/unitreerobotics/unifolm-world-model-action/main/README.md"),
+        ("Human-to-robot transfer", "https://arxiv.org/abs/2512.22414"),
+        ("Project Go-Big (Figure)", "https://www.figure.ai/news/project-go-big"),
+        ("1X world model", "https://www.1x.tech/discover/world-model-self-learning"),
+    ],
+    "07_data_simulation_and_training/08_evaluation_and_benchmarks": [
+        ("RoboArena", "https://arxiv.org/abs/2506.18123"),
+        ("RoboChallenge / Table30", "https://arxiv.org/abs/2510.17950"),
+        ("BEHAVIOR Challenge 2025", "https://behavior.stanford.edu/challenge/archive/2025/index.html"),
+        ("BEHAVIOR 2025 winning entry", "https://arxiv.org/abs/2512.06951"),
+        ("GM-100", "https://arxiv.org/abs/2601.11421"),
+        ("Veo policy evaluator", "https://arxiv.org/abs/2512.10675"),
+        ("Ctrl-World", "https://arxiv.org/abs/2510.10125"),
+        ("RoboJEPA", "https://arxiv.org/abs/2610.10515"),
+    ],
+    "08_manipulation_navigation_and_control/03_bimanual_and_dexterous_tasks": [
+        ("π*0.6 / RECAP", "https://arxiv.org/abs/2511.14759"),
+        ("GR-3 (ByteDance)", "https://arxiv.org/abs/2507.15493"),
+        ("Gemini Robotics 2 (DeepMind)", "https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/"),
+        ("Figure 03 (Figure)", "https://www.figure.ai/news/introducing-figure-03"),
+        ("Rho-alpha (Microsoft Research)", "https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/"),
+        ("OmniRetarget", "https://arxiv.org/abs/2509.26633"),
+        ("ICRA Best Conference Paper Award (IEEE RAS)", "https://www.ieee-ras.org/awards-recognition/conference-awards/ieee-icra-best-conference-paper-award/"),
+    ],
+    "08_manipulation_navigation_and_control/04_long_horizon_task_execution": [
+        ("MEM", "https://arxiv.org/abs/2603.03596"),
+        ("Helix 02 (Figure)", "https://www.figure.ai/news/helix-02"),
+        ("Gemini Robotics ER 2", "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-robotics-er-2/"),
+        ("BEHAVIOR 2025 winning entry", "https://arxiv.org/abs/2512.06951"),
+        ("Figure 200-hour run (heise, press)", "https://www.heise.de/en/news/Figure-AI-demonstrates-robot-in-200-hour-work-deployment-11306832.html"),
+    ],
+    "09_robot_platforms_and_hardware/02_humanoid_platforms": [
+        ("Figure: The Loop", "https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale"),
+        ("Figure: ramping Figure 03 production", "https://www.figure.ai/news/ramping-figure-03-production"),
+        ("Boston Dynamics: production Atlas", "https://bostondynamics.com/blog/boston-dynamics-unveils-new-atlas-robot-to-revolutionize-industry/"),
+        ("Hyundai: AI robotics strategy at CES 2026", "https://www.hyundai.com/worldwide/en/newsroom/detail/0000001100"),
+        ("Boston Dynamics: Atlas sequencing pilot results", "https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/"),
+        ("GXO and Apptronik letter of intent", "https://gxo.com/news_article/gxo-apptronik-expand-humanoid-robotics-partnership/"),
+        ("Agility: 2026 expenses and Digit 5 costs", "https://www.therobotreport.com/agility-robotics-expects-183m-in-expenses-in-2026-with-negligible-revenue/"),
+        ("1X NEO order page", "https://www.1x.tech/order"),
+        ("Humanoids Daily: NEO delivery status", "https://www.humanoidsdaily.com/news/1x-neo-update-hints-bornich-christmas-present"),
+        ("Electrek: Optimus timeline", "https://electrek.co/2026/10/22/tesla-optimus-delivery-late-2027-hands-ai-problems/"),
+        ("XPeng: IRON at AI Day 2026", "https://www.xpeng.com/news/01a212b0d830a1e838d68a02a2110174"),
+        ("Counterpoint: Q3 2026 humanoid shipments", "https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service"),
+        ("Counterpoint: H1 2026 humanoid shipments", "https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-soar-nearly-300-percent-yoy-in-h1-2026"),
+        ("Omdia 2025 ranking via VnExpress", "https://e.vnexpress.net/news/tech/tech-news/china-s-agibot-tops-global-humanoid-robot-shipments-in-2025-5004681.html"),
+    ],
+    "09_robot_platforms_and_hardware/05_compute_latency_and_deployment": [
+        ("NVIDIA: Jetson Thor general availability", "https://nvidianews.nvidia.com/news/nvidia-blackwell-powered-jetson-thor-now-available-accelerating-the-age-of-general-robotics"),
+        ("CNX Software: Jetson price increase", "https://www.cnx-software.com/2026/07/22/nvidia-increases-the-price-of-jetson-modules-and-devkits-by-up-to-101/"),
+        ("NVIDIA: Jetson T3000 and T2000", "https://blogs.nvidia.com/blog/jetson-thor-robotics-edge-ai-agent/"),
+        ("NVIDIA GEAR: GR00T 2", "https://research.nvidia.com/labs/gear/gr00t-2/"),
+        ("Physical Intelligence API beta", "https://www.unite.ai/physical-intelligence-opens-pi-api-beta-for-robot-foundation-models/"),
+        ("Boston Dynamics: Atlas control stack and off-robot reasoning", "https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/"),
+    ],
+    "10_frontier_2024_2026/00_state_of_the_field": [
+        ("Crunchbase: Q3 2026 robotics funding", "https://news.crunchbase.com/venture/q3-2026-us-china-robotics-startup-funding-jumps-physical-ai-push/"),
+        ("F-Prime: robotics investing in 2026", "https://www.therobotreport.com/the-best-of-times-the-worst-of-times-robotics-investing-in-2026/"),
+        ("TNW: Physical Intelligence round and pi1", "https://thenextweb.com/news/physical-intelligence-1-5bn-20-6bn-valuation-pi1"),
+        ("Counterpoint: Q3 2026 humanoid shipments", "https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service"),
+        ("IDC: H1 2026 humanoid tracker (Chinese)", "https://www.idc.com/resource-center/blog/%E5%8D%8A%E5%B9%B4%E5%87%BA%E8%B4%A7-2-5-%E4%B8%87%E5%8F%B0%EF%BC%8C%E5%90%8C%E6%AF%94%E5%A2%9E%E9%95%BF432-1%EF%BC%9A%E5%85%A8%E7%90%83%E4%BA%BA%E5%BD%A2%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%95%86%E4%B8%9A/"),
+        ("Google DeepMind: Gemini Robotics 2.5", "https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence"),
+        ("NVIDIA at CoRL 2026: GR00T 2, Isaac Lab 3.0", "https://blogs.nvidia.com/blog/robotics-simulation-advancements-corl/"),
+        ("Boston Dynamics: Atlas sequencing pilot results", "https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/"),
+        ("Fortune: NDRC bubble warning", "https://fortune.com/2025/11/28/china-warns-of-bubble-risks-in-booming-humanoid-robots-arena/"),
+        ("Humanoids Daily: 2026 year in review", "https://www.humanoidsdaily.com/features/humanoid-robotics-physical-ai-2026-year-in-review"),
+    ],
+    "10_frontier_2024_2026/04_spatial_intelligence": [
+        ("Gemini Robotics 1.5 technical report", "https://arxiv.org/abs/2510.03342"),
+        ("Gemini Robotics-ER 1.6", "https://deepmind.google/blog/gemini-robotics-er-1-6/"),
+        ("Cosmos Reason 2 (NVIDIA)", "https://huggingface.co/blog/nvidia/nvidia-cosmos-reason-2-brings-advanced-reasoning"),
+        ("MolmoAct", "https://arxiv.org/abs/2508.07917"),
+        ("VGGT", "https://arxiv.org/abs/2503.11651"),
+        ("D4RT", "https://arxiv.org/abs/2512.08924"),
+    ],
+    "10_frontier_2024_2026/05_world_model_vs_vla": [
+        ("DreamZero", "https://arxiv.org/abs/2602.15922"),
+        ("Cosmos 3", "https://arxiv.org/abs/2606.02800"),
+        ("1X world model", "https://www.1x.tech/discover/world-model-self-learning"),
+        ("UnifoLM-WMA-0 (Unitree)", "https://raw.githubusercontent.com/unitreerobotics/unifolm-world-model-action/main/README.md"),
+        ("V-JEPA 2", "https://arxiv.org/abs/2506.09985"),
+        ("RoboJEPA", "https://arxiv.org/abs/2610.10515"),
+        ("AMI Labs", "https://amilabs.xyz/"),
+    ],
+    "10_frontier_2024_2026/07_future_roadmaps": [
+        ("NVIDIA GEAR: GR00T 2", "https://research.nvidia.com/labs/gear/gr00t-2/"),
+        ("Tesla Q3 2026 update", "https://assets-ir.tesla.com/tesla-contents/IR/TSLA-Q3-2026-Update.pdf"),
+        ("Humanoids Daily: NEO delivery status", "https://www.humanoidsdaily.com/news/1x-neo-update-hints-bornich-christmas-present"),
+        ("Agility: Nasdaq listing", "https://www.agilityrobotics.com/content/agility-becomes-first-u-s-publicly-listed-pure-play-humanoid-robotics-company-begins-trading-today-on-nasdaq-as-aglt"),
+        ("ISO/CD 25785-1 stage (Genorma)", "https://genorma.com/en/standards/iso-cd-25785-1"),
+        ("The Robot Report: ANSI/A3 R15.06-2025", "https://www.therobotreport.com/now-available-full-403-page-ansi-a3-r15-06-2025-robot-safety-standard/"),
+        ("Hyundai: Atlas roadmap to 2028 and 2030", "https://www.hyundai.com/worldwide/en/newsroom/detail/0000001100"),
+        ("XPeng: IRON schedule", "https://www.xpeng.com/news/01a212b0d830a1e838d68a02a2110174"),
+    ],
+    "11_datasets_papers_labs/01_must_read_papers": [
+        ("π*0.6 / RECAP", "https://arxiv.org/abs/2511.14759"),
+        ("π0.7", "https://arxiv.org/abs/2604.15483"),
+        ("TRI large behavior model study", "https://arxiv.org/abs/2507.05331"),
+        ("V-JEPA 2", "https://arxiv.org/abs/2506.09985"),
+        ("DreamZero", "https://arxiv.org/abs/2602.15922"),
+        ("Ctrl-World", "https://arxiv.org/abs/2510.10125"),
+        ("SimpleVLA-RL", "https://arxiv.org/abs/2509.09674"),
+        ("RoboArena", "https://arxiv.org/abs/2506.18123"),
+        ("Do You Know Where Your Camera Is?", "https://arxiv.org/abs/2510.02268"),
+        ("D4RT", "https://arxiv.org/abs/2512.08924"),
+    ],
+    "11_datasets_papers_labs/02_major_labs_and_companies": [
+        ("Figure Series C", "https://www.figure.ai/news/series-c"),
+        ("Skild AI Series C", "https://techcrunch.com/2026/01/14/robotic-software-maker-skild-ai-hits-14b-valuation/"),
+        ("TNW: Physical Intelligence round and pi1", "https://thenextweb.com/news/physical-intelligence-1-5bn-20-6bn-valuation-pi1"),
+        ("Generalist valuation report", "https://techcrunch.com/2026/08/25/robotics-startup-generalist-reaches-3b-valuation-sources-say/"),
+        ("Apptronik Series A extension", "https://techcrunch.com/2026/02/11/humanoid-robot-startup-apptronik-has-now-raised-935m-at-a-5b-valuation/"),
+        ("AMI Labs seed", "https://techcrunch.com/2026/03/09/yann-lecuns-ami-labs-raises-1-03-billion-to-build-world-models/"),
+        ("Agile Robots Series F", "https://www.agile-robots.com/en/news/detail/physical-ai-leader-agile-robots-raises-500-million-series-f-funding/"),
+        ("Google DeepMind: Gemini Robotics 2.5", "https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence"),
+        ("OpenAI Voyager and GPT-Ada", "https://openai.com/index/voyager/"),
+        ("Fortune: OpenAI robotics team reorganized", "https://fortune.com/2026/11/13/openai-disbands-robotics-team-as-its-general-models-start-running-robots/"),
+        ("NVIDIA 8-K: Hugging Face acquisition", "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000078/nvda-20260902.htm"),
+        ("ABB: update on Robotics divestment", "https://resources.news.e.abb.com/attachments/published/140154/en-US/0A15DBC92198/20261105_Update_on_divestment_of_ABB_Robotics_EN.pdf"),
+        ("IEEE Spectrum: Walden Robotics, TRI spinout", "https://spectrum.ieee.org/humanoid-robots-walden-robotics-toyota"),
+        ("Boston Dynamics: new CEO", "https://bostondynamics.com/news/boston-dynamics-appoints-rohit-prasad-as-chief-executive-officer/"),
+        ("Microsoft Rho-alpha", "https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/"),
+    ],
+    "11_datasets_papers_labs/03_open_source_ecosystem": [
+        ("openpi", "https://raw.githubusercontent.com/Physical-Intelligence/openpi/main/README.md"),
+        ("Isaac GR00T", "https://raw.githubusercontent.com/NVIDIA/Isaac-GR00T/main/README.md"),
+        ("RDT2", "https://raw.githubusercontent.com/thu-ml/RDT2/main/README.md"),
+        ("LingBot-VLA", "https://raw.githubusercontent.com/robbyant/lingbot-vla/main/README.md"),
+        ("GalaxeaVLA", "https://raw.githubusercontent.com/OpenGalaxea/GalaxeaVLA/main/README.md"),
+        ("Cosmos 3", "https://huggingface.co/nvidia/Cosmos3-Nano"),
+        ("LeRobot v0.6.0", "https://huggingface.co/blog/lerobot-release-v060"),
+        ("RLinf", "https://arxiv.org/abs/2509.15965"),
+        ("Newton", "https://raw.githubusercontent.com/newton-physics/newton/main/README.md"),
+        ("RoboChallenge", "https://arxiv.org/abs/2510.17950"),
+    ],
+    "11_datasets_papers_labs/04_conference_map": [
+        ("CoRL 2025 awards", "https://2025.corl.org/program/awards"),
+        ("ICRA Best Conference Paper Award (IEEE RAS)", "https://www.ieee-ras.org/awards-recognition/conference-awards/ieee-icra-best-conference-paper-award/"),
+        ("ICRA Best Paper on Robot Learning (IEEE RAS)", "https://www.ieee-ras.org/awards-recognition/conference-awards/ieee-icra-best-paper-award-on-robot-learning/"),
+        ("CVPR 2026 best papers", "https://cvpr.thecvf.com/Conferences/2026/News/Best_Papers"),
+        ("CVPR 2025 best papers", "https://cvpr.thecvf.com/Conferences/2025/News/Awards_Press"),
+        ("CVPR 2026 Embodied AI workshop", "https://embodied-ai.org/cvpr2026/"),
+        ("RSS 2025 awards", "https://roboticsconference.org/2025/program/awards/"),
+        ("RSS 2026 awards", "https://roboticsconference.org/2026/program/awards/"),
+        ("ICCV Marr Prize list (CVF)", "https://www.thecvf.com/?page_id=413"),
+        ("CoRL 2026", "https://www.corl.org/"),
+    ],
+    "01_history/06_embodied_ai_2024_2026": [
+        ("Gemini Robotics 1.5", "https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/"),
+        ("Figure 03 (Figure)", "https://www.figure.ai/news/introducing-figure-03"),
+        ("Production Atlas (Boston Dynamics)", "https://bostondynamics.com/blog/boston-dynamics-unveils-new-atlas-robot-to-revolutionize-industry/"),
+        ("Skild AI Series C", "https://www.skild.ai/blogs/series-c"),
+        ("Helix 02 (Figure)", "https://www.figure.ai/news/helix-02"),
+        ("GTC 2026 robotics (NVIDIA)", "https://nvidianews.nvidia.com/news/nvidia-and-global-robotics-leaders-take-physical-ai-to-the-real-world"),
+        ("Gemini Robotics 2", "https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/"),
+        ("LeRobot v0.6.0", "https://huggingface.co/blog/lerobot-release-v060"),
+        ("Unitree debut (Yicai, press)", "https://www.yicaiglobal.com/news/unitree-robotics-soars-in-shanghai-trading-debut"),
+        ("Beijing robot half marathon (AP/PBS, press)", "https://www.pbs.org/newshour/world/humanoid-robot-wins-beijing-half-marathon-defeating-the-human-world-record"),
+    ],
+}

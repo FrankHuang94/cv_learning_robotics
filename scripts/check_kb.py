@@ -50,7 +50,8 @@ def check_content() -> list[str]:
     for d, s in keys():
         if s not in en.SPECIAL and f"{d}/{s}" not in en.TOPIC_NOTES:
             problems.append(f"{d}/{s}: no topic-specific content")
-    problems += [f"{k}: recent developments without sources" for k in en.RECENT_UPDATES if not en.RECENT_SOURCES.get(k)]
+    problems += [f"{k}: recent developments without sources" for k, text in en.RECENT_UPDATES.items()
+                 if not en.RECENT_SOURCES.get(k) and "](http" not in text]
     return problems
 
 
