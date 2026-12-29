@@ -817,7 +817,7 @@ The benchmarks remain mostly question answering. The core critique above stands:
 - **Capital is at record levels.** Crunchbase counted $18.8B of robotics venture funding in 2026 up to about mid-June, already above $15B for all of 2025.
 - **Public markets opened.** Unitree listed in Shanghai in August 2026, and Agility became the first US-listed humanoid specialist in November.
 - **Units multiplied.** Counterpoint counted more than 38,000 humanoids shipped in the first nine months of 2026. IDC expects about 70,000 for the year, against 18,000 in 2025.
-- **Most units go to research, education, performance and data collection.** Factory use is still at the pilot stage.
+- **Most units go to research, education, shows and data collection.** Factory use is still at the pilot stage.
 - **The best public reliability figures are modest.** Atlas completed 98% of part sequences at Hyundai's Georgia plant with about one intervention every 20 minutes, at roughly half the required speed.
 
 **The gap.** Money, unit counts and demonstrations have grown much faster than independently measured, intervention-accounted reliability.

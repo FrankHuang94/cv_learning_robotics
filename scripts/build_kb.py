@@ -297,7 +297,7 @@ This snapshot is dated December 29, 2026. Funding amounts, capacities and perfor
 ### Where the industry stands
 
 - **Output grew several-fold.** Counterpoint counted more than [38,000 humanoids shipped in the first nine months of 2026](https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service). IDC expects [about 70,000 for the full year, against 18,000 in 2025](https://finance.jrj.com.cn/2026/12/27231059673138.shtml).
-- **Most buyers are not factories.** IDC attributes 69% of first-half 2026 units to research, education, performance and government data-collection centers.
+- **Most buyers are not factories.** IDC attributes [69% of first-half 2026 units](https://www.idc.com/resource-center/blog/%E5%8D%8A%E5%B9%B4%E5%87%BA%E8%B4%A7-2-5-%E4%B8%87%E5%8F%B0%EF%BC%8C%E5%90%8C%E6%AF%94%E5%A2%9E%E9%95%BF432-1%EF%BC%9A%E5%85%A8%E7%90%83%E4%BA%BA%E5%BD%A2%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%95%86%E4%B8%9A/) to research and education, shows and exhibitions, and government data-collection centers. The share was 83.8% for all of 2025, so industrial, retail and logistics use is growing.
 - **Factory evidence is thin and mostly from pilots.** The most detailed published figures come from Boston Dynamics' one-week Atlas pilot at Hyundai's Georgia plant: [98% of part sequences completed, about one intervention every 20 minutes, and roughly half the required speed](https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/).
 - **Capital is at a record.** No full-year total had been published by December 29, and the available counts use different definitions.
 

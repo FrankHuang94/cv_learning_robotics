@@ -7,9 +7,9 @@ self-supervised robot perception.
 
 RECENT_UPDATES_ZH_C = {
     "09_robot_platforms_and_hardware/05_compute_latency_and_deployment": """
-**机载算力。** NVIDIA 的 Jetson AGX Thor（Blackwell GPU，128 GB 内存）于 2025 年 8 月 25 日正式全面上市，开发者套件售价 $3,499。它现已成为众多人形机器人的默认机载计算机，GR00T 参考设计也采用了它。
+**机载算力。** NVIDIA 的 Jetson AGX Thor 采用 Blackwell GPU，配备 128 GB 内存，于 2025 年 8 月 25 日全面上市。它现已是人形机器人常用的机载计算机。更小的 T3000（32 GB）和 T2000 模组于 2026 年 7 月公布，模组预计于 2027 年第一季度推出。
 
-**成本。** 据行业媒体报道，2026 年 7 月 NVIDIA 在未事先公告的情况下将 Jetson 价格最多上调约 100%；Thor 开发者套件涨至 $5,499。相关报道将涨价归因于内存成本。因此，边缘算力是物料清单（BOM）和科研预算中的一项重要因素，而非价格持续下降的大宗商品。
+**成本。** 2026 年 7 月，NVIDIA 在未发布公告的情况下上调了 Jetson 价格。Thor 开发者套件从 3,499 美元涨至 5,499 美元，该产品线中部分产品的涨幅最高达 101%。行业媒体将涨价归因于内存成本。因此，边缘算力是科研预算中一项实实在在的开支。
 
 **模型侧对延迟的应对**
 
@@ -17,9 +17,9 @@ RECENT_UPDATES_ZH_C = {
 - **紧凑模型：** SmolVLA（450M）与 X-VLA（0.9B）。
 - **异步执行：** Real-Time Chunking（实时分块）。
 - **显式的频率分层：** Helix 02 中 S0 以 1 kHz、S1 以 200 Hz 运行，S2 运行频率更低。
-- **非实时层采用托管推理：** Physical Intelligence 的 API 测试版（2026 年 10 月）。
+- **慢速层采用机外推理：** Boston Dynamics 在 Atlas 试点中将推理层放在机器人之外运行，Physical Intelligence 则通过其 API 测试版出售托管推理服务。
 
-**应当报告什么。** 部署类论文应说明哪些层在机载端运行、哪些层在机外运行，以及各层的尾部延迟。
+**应当报告什么。** 部署类论文应说明哪些层在机载端运行、哪些层在其他地方运行，以及各层的尾部延迟。
 """,
     "02_robot_perception_foundations/02_camera_models_calibration": """
 **标定成为一种可学习的输入**
