@@ -221,7 +221,7 @@ NOTES = {
 | 笔记清单及其顺序 | `build_kb.py` 中的 `STRUCTURE` | `kb_zh/titles.py` |
 | 目录内共用的文字：重要性、核心段落、形式化问题 | `build_kb.py` 中的 `DOMAIN` 和 `DOMAIN_FORMALISM` | `kb_zh/domain.py`、`kb_zh/formalism.py` |
 | 专题讲解正文及其阅读清单 | `kb_topics/n<directory>.py`（`NOTES`、`READING`） | `kb_zh/topics/n<directory>.py`（`NOTES`） |
-| 带日期的进展及其来源 | `kb_recent.py` 中的 `RECENT_UPDATES` 和 `RECENT_SOURCES` | `kb_zh/recent_a.py` 至 `recent_d.py` |
+| 带日期的进展及其来源 | `kb_recent.py` 中的 `RECENT_UPDATES` 和 `RECENT_SOURCES` | `kb_zh/recent_a.py` 至 `recent_e.py` |
 | 部分笔记的附加分析 | `build_kb.py` 中的 `SPECIAL` 和 `VLA_DEEP_DIVES` | `kb_zh/special_a.py` 至 `special_c.py`、`kb_zh/vla_deep_dives_a.py` 和 `_b.py` |
 | 系统表与数据集表中的行 | `build_kb.py` 中的 `DOMAIN`、`TOPIC_SYSTEMS`、`TOPIC_DATASETS` | `kb_zh/phrases.py` |
 | 所有笔记共用的措辞 | `build_kb.py` 中的 `note()` 和 `research_depth()` | `kb_zh/templates.py` |

@@ -1310,7 +1310,7 @@ cross-embodiment scaling.
 
 Each note combines four kinds of content: teaching material on its own topic
 ("Topic Notes" or the analysis in the overview), a shared research-method
-template, tables of reference systems and benchmarks, and, for 45 notes, dated
+template, tables of reference systems and benchmarks, and, for 55 notes, dated
 "Recent Developments" with links to sources. The current snapshot covers
 research and industry up to December 29, 2026. Start with
 [2026 Current Frontier](10_frontier_2024_2026/03_2026_current_frontier.md) and

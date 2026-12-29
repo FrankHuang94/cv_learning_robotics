@@ -393,8 +393,8 @@ Simulation consolidated around GPU-parallel physics, open standards and learned 
 - **Newton:** an open GPU physics engine built on NVIDIA Warp and OpenUSD by Disney Research, Google DeepMind and NVIDIA. It was contributed to the Linux Foundation in September 2025. Newton is an umbrella layer over several solvers, MuJoCo Warp among them, and NVIDIA's Isaac Lab and Isaac Sim can use it as a physics backend.
 - **NVIDIA Isaac Sim and Isaac Lab:**
   - Isaac Sim 5.0 and Isaac Lab 2.2 reached general availability at SIGGRAPH (August 2025), with the Isaac Sim extensions open-sourced.
-  - Isaac Lab 3.0 entered beta with a Newton backend in March 2026.
-  - Isaac Sim 6.0 became generally available in June 2026, with experimental support for the Newton backend.
+  - Isaac Lab 3.0 entered early access in March 2026 and became generally available in October 2026, with switchable PhysX and Newton backends.
+  - Isaac Sim 6.0 became generally available on June 8, 2026, with experimental support for the Newton backend. Version 6.3 followed on December 18, 2026.
 - **MuJoCo Playground** (RSS 2025) combines MJX with batch rendering and reports zero-shot sim-to-real transfer from both state and pixels.
 - **ManiSkill3** reports up to 30,000 FPS or more in its benchmarked manipulation environments.
 - **Genesis:** its company, Genesis AI, launched in July 2025 with a $105M seed.
@@ -407,7 +407,7 @@ Simulation consolidated around GPU-parallel physics, open standards and learned 
 
 **Learned simulators**
 
-Learned simulators are now a complementary category: Veo-based policy evaluation, Ctrl-World, Cosmos and Genie. So are real-to-sim twins built from Gaussian splats; arXiv 2511.04665 reports a correlation of at least 0.897 between simulated and real success for soft-body tasks. These provide appearance realism and cheap evaluation, but contact fidelity remains the open question.
+Learned simulators are now a complementary category: Veo-based policy evaluation, Ctrl-World, Cosmos and Genie. So are real-to-sim twins built from Gaussian splats; arXiv 2511.04665 reports a Pearson correlation above 0.9 between simulated and real success on three soft-body tasks, against 0.24 to 0.65 for an Isaac Lab baseline. These provide appearance realism and cheap evaluation, but contact fidelity remains the open question.
 
 **Update: October to December 2026**
 
@@ -615,6 +615,14 @@ Calibration quality has become a variable to report and perturb, not a setup ste
 - For robots with stereo heads, learned stereo is now a realistic replacement for active depth sensors in many indoor settings.
 - Failure behavior on transparent, reflective and textureless surfaces must still be measured on the robot's own data.
 - Checkpoint licenses differ.
+
+**Update: later 2025 and 2026**
+
+- **Glass remains the hard case.** [GlassBench](https://arxiv.org/abs/2612.22514) (December 2026, single-author preprint) scored 4,510 RealSense images. Of the depth that the L515 returned on glass, 68.6% was wrong, and almost all confident errors were too far away.
+- **Models aimed at transparent and shiny objects**
+  - [DKT](https://arxiv.org/abs/2512.23705) adapts a video diffusion model for stable depth on glass.
+  - [LingBot-Depth](https://arxiv.org/abs/2601.17895) treats missing sensor depth as a mask to fill and releases 3 million RGB-depth pairs.
+  - [OptiGeo](https://arxiv.org/abs/2608.29881) (CoRL 2026) is a 30M-parameter monocular model that corrects errors inherited from depth sensors.
 """,
     # ---------------------------------------------------------- 03 problems
     "03_core_robotics_cv_problems/01_object_detection_for_robotics": """
@@ -622,7 +630,7 @@ Calibration quality has become a variable to report and perturb, not a setup ste
 
 - **SAM 3 "Segment Anything with Concepts"** (Meta, November 2025, ICLR 2026)
   - Returns every instance matching a noun phrase or an image exemplar, in images and video.
-  - Introduces the SA-Co benchmark with about 270,000 concepts.
+  - Introduces the SA-Co benchmark, with 207,000 unique concepts according to the paper (the code repository says 270,000).
   - Largely subsumes Grounded-SAM-style detector-plus-segmenter pipelines.
 - **DINOv3** (Meta, August 2025): a 7B self-supervised backbone, with distilled variants, whose frozen features rival specialized models on dense tasks.
 - **SigLIP 2** (February 2025).
@@ -635,22 +643,34 @@ Calibration quality has become a variable to report and perturb, not a setup ste
   - instance persistence through manipulation;
   - calibrated rejection of absent objects.
 - Concept prompts make it easy to "find" an object that is not present. Evaluation should include negative queries.
+
+**Update: later 2025 and 2026**
+
+- **[SAM 3.1](https://ai.meta.com/blog/segment-anything-model-3/)** (March 2026) replaces SAM 3 directly. It tracks up to 16 objects per pass and doubles video throughput from 16 to 32 FPS on one H100, according to Meta.
+- **[LocateAnything](https://arxiv.org/abs/2605.27365)** (NVIDIA, May 2026) decodes a whole box or point in one step and was trained on 138 million samples.
 """,
     "03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose": """
-**No widely adopted successor to FoundationPose** had emerged by October 2026. Model-based novel-object pose and tracking remain the reference approach.
+**FoundationPose is still the novel-object tracker packaged in NVIDIA's robot software, but it no longer leads on accuracy.** On the BOP leaderboard for localizing unseen objects with a CAD model it scores 0.734 average recall, against 0.840 for FRTPose-WAPR (May 2025) and 0.894 for the multi-view Auto-6DPose (December 2026). Entries are self-submitted, and many need tens of seconds per image.
 
 **Adjacent developments**
 
 - **SAM 3D Objects** (Meta, November 2025; CVPR 2026 honorable mention) reconstructs objects and scenes from a single image. This enables mesh-free pipelines in which a model is generated on the fly before pose estimation.
 - **Feed-forward multi-view geometry** (VGGT, MapAnything) supplies camera poses and point maps that can initialize object pose.
-- **Event-camera 6D pose (MTevent, CVPR 2025 workshop):** RGB FoundationPose scores very low on its high-speed sequences. This exposes a motion-blur and high-dynamic-range gap that frame-based pose methods have not closed.
+- **Event-camera 6D pose (MTevent, CVPR 2025 workshop):** FoundationPose on RGB images reaches an average recall of only 0.22 on it, even with ground-truth masks. This exposes a motion-blur and high-dynamic-range gap that frame-based pose methods have not closed.
+
+**Update: later 2025 and 2026**
+
+- **[WAPR](https://arxiv.org/abs/2610.09535)** (ECCV 2026) corrects rotation errors of up to 90 degrees, so 12 candidate poses are enough. It runs in under one second per frame.
+- **[Auto-6DPose](https://arxiv.org/abs/2612.43193)** (December 2026) uses one model for RGB, gray and RGB-D from one to eight views. It leads BOP and needs about 62 s per image.
+- **[XYZ-IBD](https://arxiv.org/abs/2506.00599)** (ECCV 2026) covers metallic, symmetric industrial parts in bins. Methods built for household objects drop sharply on it.
+- **[BOP-Active](https://arxiv.org/abs/2612.29769)** (December 2026) finds that extra camera views matter more than the choice of pose estimator.
 """,
     "03_core_robotics_cv_problems/07_egocentric_perception": """
 **Egocentric human data became a mainstream robot-learning resource.**
 
 - **EgoDex** (Apple, ICLR 2026): 829 hours of Vision Pro egocentric video with 3D hand tracking across 194 tasks.
-- **EgoMimic** (ICRA 2025) and **EgoZero** learn manipulation from Project Aria recordings. Meta's Aria Gen 2 glasses reached research users in 2026.
-- **Larger 2026 corpora:** EgoVerse and EgoLive report over a thousand hours each.
+- **EgoMimic** (ICRA 2025) and **EgoZero** learn manipulation from Project Aria recordings. Meta announced its Aria Gen 2 glasses in February 2025, released a pilot dataset in October 2025, and takes applications from researchers.
+- **Larger 2026 corpora:** EgoVerse (1,362 hours, 1,965 tasks) and EgoLive (1,680 hours).
 
 **Industrial use**
 
@@ -661,6 +681,12 @@ Calibration quality has become a variable to report and perturb, not a setup ste
 **The embodiment gap remains the key research variable**
 
 The gap spans hand morphology, camera placement and the lack of force labels. Reported gains should be stratified by how much robot data was added afterwards.
+
+**Update: later 2025 and 2026**
+
+- **[NVIDIA Human-1M-100K](https://huggingface.co/datasets/nvidia/PhysicalAI-Human-1M-100K)** (November 2026): 100,000 open hours with head pose and 21 keypoints per hand.
+- **[RoboCap-10k](https://arxiv.org/abs/2611.26916)** (November 2026): 10,000 hours recorded with one calibrated six-camera hat, with metric hand poses.
+- **[EgoHand](https://arxiv.org/abs/2610.30293)** (NVIDIA, October 2026): 3D hand reconstruction in about 9 ms, with a license that allows commercial use.
 """,
     # ---------------------------------------------------------- 04 spatial
     "04_3d_and_spatial_understanding/00_overview": """
@@ -688,31 +714,41 @@ Single networks now infer cameras, depth, point maps and tracks from one to hund
 - **MASt3R-SLAM** (CVPR 2025): real-time monocular dense SLAM at about 15 FPS on top of the MASt3R prior. It assumes no parametric camera model, and adds loop closure and global optimization.
 - **CUT3R** (CVPR 2025): maintains a persistent recurrent state that outputs online metric point maps for static and dynamic scenes.
 - **VGGT** and **π³** provide camera estimates in a single feed-forward pass that can initialize or replace classical structure-from-motion for short sequences.
-- **2026 streaming variants:** a wave of preprints targets long sequences and odometry, but these remain arXiv-only.
+- **2026 streaming variants** target long sequences with bounded memory. Several are now peer reviewed: IncVGGT (ICLR 2026), OVGGT (ECCV 2026), Anchor3R (CoRL 2026) and HIST3R (NeurIPS 2026).
 
 **Open questions for robotics**
 
 Long-horizon drift, relocalization and map maintenance under scene change still favor systems with explicit optimization back ends. Benchmarks should report both accuracy and failure frequency over long trajectories.
+
+**Update: later 2025 and 2026**
+
+- **[MetricTrail](https://arxiv.org/abs/2611.07555)** (NVIDIA, November 2026) feeds single-image metric depth into a sparse odometry back end. It reports the lowest average error on KITTI, Oxford Spires and VBR at 12.7 FPS and 3.2 GB of memory.
+- **[LingBot-Map 2.0](https://arxiv.org/abs/2611.36099)** (November 2026) reprocesses keyframes inside the network. Its authors report better accuracy than systems with loop closure on most benchmarks.
 """,
     "04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics": """
 **Gaussian splatting moved toward feed-forward construction and simulation use.**
 
 - **AnySplat** (mid-2025) predicts 3D Gaussian scenes from unposed, uncalibrated views in one pass.
-- **NVIDIA** integrated Gaussian-based neural reconstruction for building simulation scenes into Isaac Sim, as reported for Isaac Sim 6.0.
-- **EmbodiedSplat** (ICCV 2025) uses phone-captured splats for real-to-sim-to-real navigation.
-- **Soft-body digital twins built from splats** (arXiv 2511.04665) yield simulated policy success that correlates with real success at 0.897 or higher.
+- **NVIDIA** added NuRec neural rendering, based on 3D Gaussian splatting, to Isaac Sim 5.0 in August 2025. Scenes reconstructed from real images can be loaded for simulation.
+- **EmbodiedSplat** (ICCV 2025, arXiv 2509.17430) uses phone-captured splats for real-to-sim-to-real navigation.
+- **Soft-body digital twins built from splats** (arXiv 2511.04665) yield simulated policy success that correlates with real success at a Pearson coefficient above 0.9 on toy packing, rope routing and T-block pushing.
 
 **The caveat above still holds.** Photometric fidelity does not imply collision-safe geometry or correct contact dynamics.
 """,
     "04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding": """
 **Dynamic 4D reconstruction from monocular video became fast and feed-forward.**
 
-- **D4RT** (Google DeepMind, UCL and Oxford; CVPR 2026 Best Paper) uses a global encoder and a query decoder. It answers geometry and motion for any point at any time, reportedly 18–300 times faster than prior approaches.
+- **D4RT** (Google DeepMind, UCL and Oxford; CVPR 2026 Best Paper) uses a global encoder and a query decoder. It answers geometry and motion for any point at any time. The paper reports 18–300 times higher throughput than earlier methods for 3D point tracking.
 - **MegaSaM** (CVPR 2025 honorable mention) recovers cameras and depth from casual dynamic video.
 - **SpatialTrackerV2** (ICCV 2025) performs feed-forward 3D point tracking with joint depth and pose.
 - **CUT3R** handles dynamic scenes online.
 
 **Application to manipulation.** These models make it plausible to track deforming and articulated objects during manipulation. Robot-specific evaluation under occlusion by the arm, and at control-relevant latency, is still scarce.
+
+**Update: later 2025 and 2026**
+
+- **[SCALE4D](https://arxiv.org/abs/2611.35119)** (Meta, November 2026) predicts metric geometry and 3D trajectories from one or several calibrated cameras and was tested on robot video.
+- **[CoWTracker2](https://arxiv.org/abs/2612.37752)** (Meta, December 2026) tracks points and flags whether each one moves in the world, which separates object motion from camera motion.
 """,
     "04_3d_and_spatial_understanding/07_spatial_reasoning_bottlenecks": """
 **New benchmarks make the bottleneck measurable**
@@ -732,6 +768,10 @@ These models report large gains on such benchmarks.
 **What the benchmarks still miss**
 
 The benchmarks remain mostly question answering. The core critique above stands: few evaluations verify a spatial answer through reachability or executed manipulation.
+
+**Update: later 2025 and 2026**
+
+- **Metric 3D grounding is the weak point.** In [BOP-Refer](https://arxiv.org/abs/2611.34862) (November 2026) the best of 17 vision-language models reached 72.6% average precision in 2D and 12.4% in 3D. The main cause was wrong metric depth.
 """,
     # ------------------------------------------------------- 05 multimodal
     "05_multimodal_perception/02_visuotactile_learning": """
@@ -739,13 +779,18 @@ The benchmarks remain mostly question answering. The core critique above stands:
 
 - **Representation learning**
   - Meta's Sparsh: self-supervised tactile representations.
-  - Digit 360: a multimodal fingertip released with GelSight and Wonik in late 2024.
-  - Sparsh-X (June 2025) fuses image, audio, inertial and pressure signals from Digit 360. Its authors report large policy-success gains.
+  - Digit 360: a multimodal fingertip sensor announced in late 2024, with GelSight as manufacturer and distributor.
+  - Sparsh-X (June 2025) fuses image, audio, motion and pressure signals from Digit 360. Its authors report 63% higher policy success than an end-to-end model using tactile images.
 - **Commercial hardware and models**
   - Figure 03 added tactile fingertips.
   - Amazon's Vulcan stow-and-pick robot (May 2025) uses force and tactile sensing in production.
-  - Microsoft's Rho-alpha (January 2026) routes tactile input through a dedicated action expert inside a VLA.
-- **Scaling preprints:** a cluster of 2026 preprints on visuo-tactile scaling has appeared, including visuo-tactile-language-action models and tactile world models. None has yet become a standard baseline.
+  - Microsoft's Rho-alpha (January 2026) adds tactile sensing to a VLA. According to secondary reporting, the tactile signal bypasses the vision-language backbone and is fused in the action expert.
+- **Scaling preprints:** a cluster of 2026 preprints on visuo-tactile scaling has appeared, including visuo-tactile-language-action models and tactile world models. None had become a standard baseline by the end of 2026.
+
+**Update: later 2025 and 2026**
+
+- **Pretraining across sensors.** [LingBot-Touch](https://technology.robbyant.com/lingbot-touch) (November 2026) releases encoders trained on 4,983 hours from three sensor types.
+- **Touch can hurt when it fails.** [RoboTouch](https://arxiv.org/abs/2612.24575) (December 2026, simulation) injected 14 kinds of tactile fault. Average success fell by 8.5-41.2%, and two of four models ended below their versions without touch.
 """,
     "05_multimodal_perception/03_language_grounded_perception": """
 **Grounding became concept-level and promptable.** SAM 3 (November 2025) segments and tracks every instance of a noun phrase or exemplar across video.
@@ -761,6 +806,11 @@ The benchmarks remain mostly question answering. The core critique above stands:
 
 - Grounding must be verified in the robot frame and over time.
 - The models' own success judgments must be checked against independent outcome detectors.
+
+**Update: later 2025 and 2026**
+
+- **Good in 2D, poor in 3D.** On [BOP-Refer](https://arxiv.org/abs/2611.34862) the best vision-language model reached 72.6% average precision for 2D boxes and 12.4% for 3D boxes.
+- **[Molmo 3](https://allenai.org/blog/molmo3)** (Ai2, December 2026) adds metric depth, surface normals and 3D boxes to open pointing models.
 """,
     "05_multimodal_perception/04_open_vocabulary_robot_perception": """
 **The open-vocabulary stack of 2026**
@@ -781,15 +831,26 @@ The benchmarks remain mostly question answering. The core critique above stands:
   - rejecting queries for absent objects.
 
 **OVMM-style evaluation** remains the right test, because it connects semantic search to physical pickup.
+
+**Update: later 2025 and 2026**
+
+- **[C-RADIOv4](https://arxiv.org/abs/2601.17237)** (NVIDIA, January 2026) distills SigLIP 2, DINOv3 and SAM 3 into one backbone, which saves running three encoders on a robot.
+- **SAM 3.1** (March 2026) is the current version of SAM 3 and is about twice as fast on video.
 """,
     "05_multimodal_perception/06_event_cameras_and_high_speed_vision": """
 **Event vision is beginning to meet foundation models**
 
 - **New benchmarks:** EventBench (arXiv 2511.18448), which evaluates multimodal models on event streams.
-- **Datasets:** the MTevent 6D-pose dataset, on which frame-based FoundationPose performs poorly.
+- **Datasets:** the MTevent 6D-pose dataset (75 scenes, 16 objects), on which frame-based FoundationPose reaches an average recall of 0.22 with ground-truth masks.
 - **Preprints:** 2026 work proposing event-conditioned VLAs, plus representation surveys.
 
 **What is still missing.** Mainstream robot foundation models remain frame-based. The open problems listed above are unchanged: event tokenization, pretraining at scale, and low-power deployment.
+
+**Update: later 2025 and 2026**
+
+- **[Event6D](https://arxiv.org/abs/2603.28045)** (CVPR 2026) tracks new objects at more than 120 FPS from events and depth.
+- **[Event-based drone flight](https://arxiv.org/abs/2603.07578)** (CoRL 2026) cuts policy training from 52.4 to 1.9 hours.
+- **[1000 Rallies](https://arxiv.org/abs/2606.25620)** (June 2026) labels the state of a table-tennis ball at 1 kHz.
 """,
     # -------------------------------------------------------------- 07 data
     "07_data_simulation_and_training/07_self_supervised_robot_perception": """
@@ -800,6 +861,11 @@ The benchmarks remain mostly question answering. The core critique above stands:
 - **RoboJEPA** (October 2026): scales latent prediction across 12 embodiments with power-law behavior.
 
 **Shared lesson.** Self-supervised features transfer well to robot perception. Executable competence still requires action-labeled data or interaction.
+
+**Update: later 2025 and 2026**
+
+- **[V-JEPA 2.1](https://arxiv.org/abs/2603.14482)** (March 2026) adds a dense prediction loss and reports 20 points more real grasping success than V-JEPA 2-AC.
+- **[HIVE-Bench](https://arxiv.org/abs/2611.30813)** (November 2026) ran 20 encoders under one policy on 24 bimanual tasks. Averaging patch tokens into one vector removed most of the success, and scores on vision benchmarks did not reliably predict policy success.
 """,
     # ------------------------------------------------------------ 10 frontier
     "10_frontier_2024_2026/00_state_of_the_field": """
@@ -1042,7 +1108,7 @@ Other notable moves:
 **CoRL 2026 and NeurIPS 2026**
 
 - **CoRL 2026 (Austin, November 9-12)**
-  - Best Paper: [SuperMimic](https://supermimic.github.io/). Best Student Paper: [RoboTTT](https://arxiv.org/abs/2607.15275). Both are confirmed on the authors' or laboratory pages; the official page listed only finalists on December 29.
+  - Best Paper: SuperMimic, stated on the [first author's page](https://qiayuanl.github.io/). Best Student Paper: RoboTTT, stated on the [laboratory's publication list](https://ut-austin-rpl.github.io/publications/). The official page still listed only finalists on December 29.
   - The [official list](https://2026.corl.org/program/accepted-papers) has 687 accepted papers, with 21 orals and 72 spotlights.
   - It hosted the 2026 BEHAVIOR Challenge.
 - **NeurIPS 2026 (December)**
@@ -1064,7 +1130,7 @@ Other notable moves:
 - **2026**
   - **January:** production Atlas at CES; 1X world model; Microsoft Rho-alpha; Skild's $1.4B round; Helix 02.
   - **February:** DreamZero.
-  - **March:** MEM; GR00T N1.7 and the N2 preview; Isaac Lab 3.0 beta on Newton.
+  - **March:** MEM; GR00T N1.7 and the N2 preview; Newton 1.0; Isaac Lab 3.0 early access.
   - **April:** π0.7; GEN-1; Gemini Robotics-ER 1.6; Beijing humanoid half marathon.
   - **May:** Cosmos 3.
   - **June:** ICRA and CVPR awards; BMW announces a Figure 03 test.
@@ -1096,6 +1162,66 @@ The historical significance of 2024–2026 is the shift from single demonstratio
 
 - Some sites refuse automated reading, including Physical Intelligence's own site and several news agencies. Facts from them rest on arXiv versions or on named secondary coverage.
 - Most performance figures are still reported by the developers themselves.
+""",
+    # ------------------------------------------------ added December 2026
+    "03_core_robotics_cv_problems/03_affordance_detection": """
+- **[Affogato](https://arxiv.org/abs/2506.12009)** (ECCV 2026) generates 750,000 3D affordance heatmaps with language queries automatically and adds 5,000 test pairs checked by people.
+- **[AFUN](https://arxiv.org/abs/2606.02551)** (June 2026) predicts a functional mask and the 3D motion after contact from one RGB-D view and a task description. It reports 23.9 points higher mean gIoU than baselines on eight test sets.
+- **Direction:** affordance prediction is moving from labelled part categories to language-conditioned contact regions plus motion. Published results are still mostly offline scores, with few physical trials.
+""",
+    "03_core_robotics_cv_problems/04_grasp_perception": """
+- **[GraspGen](https://arxiv.org/abs/2507.13097)** (NVIDIA, July 2025) generates 6-DoF grasps by diffusion and scores them with a discriminator trained on its own samples. It releases 53 million simulated grasps.
+- **[GraspGen-X](https://arxiv.org/abs/2606.00998)** (CVPR 2026) conditions on the volume swept by the gripper, trains on 2 billion grasps and works on real grippers it has not seen.
+- **[GraspVLA](https://arxiv.org/abs/2505.03233)** (May 2025) pretrains a grasping VLA on one billion synthetic frames plus grounding data from the internet.
+- **[AnyDexGrasp](https://arxiv.org/abs/2502.16420)** learns a decision model per hand from hundreds of real attempts and reports 75-95% success on three hands and more than 150 new objects.
+- **[OmniDex](https://arxiv.org/abs/2610.11194)** (NeurIPS 2026) provides 2.6 million cluttered scenes and 0.4 billion dexterous grasps.
+""",
+    "03_core_robotics_cv_problems/05_scene_understanding_for_manipulation": """
+- **Articulated objects at scale.** [Articraft](https://arxiv.org/abs/2605.15187) (NeurIPS 2026) uses a language model to write programs that build more than 10,000 articulated assets in 245 categories. [Instruct-Particulate](https://arxiv.org/abs/2606.14699) (NeurIPS 2026) predicts movable parts and joints for any mesh from a kinematic description.
+- **From video to joints.** [PhyVGGT](https://arxiv.org/abs/2611.22244) (November 2026) reconstructs articulated objects from monocular video.
+- **Why it matters:** doors, drawers and appliances were short of training assets. These methods remove part of that shortage for simulation; how well the predicted joints match real hardware still has to be measured.
+""",
+    "03_core_robotics_cv_problems/06_semantic_mapping_for_navigation": """
+- **Maps that survive change.** [CROSS](https://arxiv.org/abs/2605.02227) (NeurIPS 2026) checks each visual place match as a pose hypothesis before it may alter the map.
+- **Scene graphs on a real manipulator.** [FOUND-IT](https://arxiv.org/abs/2610.23622) (October 2026) builds an open-set 3D scene graph from one uncalibrated camera in real time and uses it for change detection, mapping over several sessions and grasping. The authors also report its limits.
+- **Finding objects from phrases.** [Locate 3D](https://arxiv.org/abs/2504.14151) (Meta, April 2025) finds objects such as "the small coffee table between the sofa and the lamp" directly in posed RGB-D streams.
+""",
+    "03_core_robotics_cv_problems/08_deformable_object_perception": """
+- **[PhysTwin](https://arxiv.org/abs/2503.17973)** (ICCV 2025) builds interactive twins of deformable objects from sparse video by combining a spring-mass model with Gaussian splats.
+- **[Deform360](https://arxiv.org/abs/2607.05390)** (ECCV 2026) records 198 objects for more than 215 hours with 41 cameras and tactile grippers.
+- **[FoldNet++](https://arxiv.org/abs/2609.12433)** (CoRL 2026) supplies 120,000 synthetic T-shirt episodes on six embodiments and reports over 90% real folding success from synthetic data alone.
+- **Reading:** garment folding has the largest datasets and the strongest results. Cables, bags and food still lack comparable data and shared tests.
+""",
+    "03_core_robotics_cv_problems/09_human_robot_scene_understanding": """
+- **Data with people present.** [HABIT](https://arxiv.org/abs/2606.31682), a [NeurIPS 2026 award runner-up](https://blog.neurips.cc/2026/12/08/neurips-2026-best-paper-awards/), records more than 10,000 episodes in which a person acts as collaborator, coworker or supervisor.
+- **Benchmarks with active people.** [HARP-Bench](https://arxiv.org/abs/2611.11123) (CoRL 2026) tests cueing, interruption and shared presence during manipulation. [Follow-Bench 2.0](https://arxiv.org/abs/2611.32579) (NeurIPS 2026) tests socially aware person following. Both run in simulation.
+- **Perception.** [SAM 3D Body](https://arxiv.org/abs/2602.15989) recovers body, hand and foot pose from one image.
+- **Navigation.** [SocialNav](https://arxiv.org/abs/2511.21135) (CVPR 2026) trains socially aware navigation on 7 million samples and reports 38% higher success than the previous best method.
+""",
+    "04_3d_and_spatial_understanding/06_occupancy_and_world_representation": """
+- **Occupancy leaves the car.** [Humanoid Occupancy](https://arxiv.org/abs/2507.20217) (July 2025) defines a multimodal occupancy system and panoramic dataset for humanoids. [OneOcc](https://arxiv.org/abs/2511.03571) (CVPR 2026) predicts semantic occupancy for legged robots from one panoramic camera and compensates for gait motion.
+- **Fewer calibration requirements.** [OccAny](https://arxiv.org/abs/2603.23502) (CVPR 2026) predicts metric urban occupancy from uncalibrated images.
+- **Open point:** these systems report geometric and semantic scores. Few papers measure how occupancy errors change collision rates on a robot.
+""",
+    "05_multimodal_perception/05_documentation_of_scene_memory": """
+- **[MomaGraph](https://arxiv.org/abs/2512.16909)** (ICLR 2026) joins spatial and functional relations, interactive parts and object state in one scene graph for mobile manipulation. It includes a dataset, a six-skill benchmark and a 7B model.
+- **[FOUND-IT](https://arxiv.org/abs/2610.23622)** (October 2026) keeps a scene graph over several sessions on a mobile manipulator and detects changes.
+- **[CROSS](https://arxiv.org/abs/2605.02227)** (NeurIPS 2026) verifies a place match geometrically before it may overwrite memory, which guards against corrupting a map with a wrong match.
+""",
+    "08_manipulation_navigation_and_control/02_perception_for_mobile_navigation": """
+- **Navigation foundation models**
+  - [NaVILA](https://arxiv.org/abs/2412.04453) and [Uni-NaVid](https://arxiv.org/abs/2412.06224) (both RSS 2025) apply VLAs to legged robots and to several navigation tasks at once.
+  - [NavFoM](https://arxiv.org/abs/2509.12129) (ICLR 2026) trains one model on 8 million samples from quadrupeds, drones, wheeled robots and cars.
+  - [DualVLN](https://arxiv.org/abs/2512.08186) (ICLR 2026) pairs a slow waypoint planner with a fast diffusion policy.
+  - [Alpamayo 2 Edge for Robotics](https://huggingface.co/nvidia/Alpamayo2-Edge-Robotics) (NVIDIA, December 2026) reports 73.1% success on R2R-CE in simulation with 2.6B parameters.
+- **An independent field test.** [A study of five navigation models](https://arxiv.org/abs/2603.25937) on two robots in five environments found frequent collisions, confusion between similar places, and failures under blur and sun glare.
+- **New benchmarks.** [SidewalkBench](https://arxiv.org/abs/2606.16953) (CoRL 2026) tests nine models outdoors and names pedestrians and long routes as the main bottlenecks. [NavVerse](https://arxiv.org/abs/2607.19695) runs 10,000 episodes from indoors to outdoors.
+""",
+    "03_core_robotics_cv_problems/10_failure_modes_in_robot_perception": """
+- **Navigation models in the field.** [Five published navigation models](https://arxiv.org/abs/2603.25937) collided often on real robots, confused similar places, and degraded under motion blur and sun glare.
+- **Depth on glass.** Of the depth values one sensor returned on glass, [68.6% were wrong](https://arxiv.org/abs/2612.22514) (single-author preprint).
+- **Attention without correct action.** Six VLAs [reached for the location seen in training although their attention followed the moved object](https://arxiv.org/abs/2611.32206). A saliency map therefore does not prove that a policy uses what it looks at.
+- **Tactile faults.** [Injected sensor faults](https://arxiv.org/abs/2612.24575) lowered success by 8.5-41.2% in simulation, sometimes below a policy without touch.
 """,
 }
 
@@ -1230,6 +1356,9 @@ RECENT_SOURCES: dict[str, list[tuple[str, str]]] = {
         ("Genie Sim 3.0", "https://arxiv.org/abs/2601.02078"),
         ("LeRobot v0.6.0", "https://huggingface.co/blog/lerobot-release-v060"),
         ("Gaussian-splat policy evaluation", "https://arxiv.org/abs/2511.04665"),
+        ("Newton 1.0", "https://developer.nvidia.com/blog/newton-adds-contact-rich-manipulation-and-locomotion-capabilities-for-industrial-robotics/"),
+        ("Isaac Sim 6.3 release notes", "https://docs.isaacsim.omniverse.nvidia.com/6.3.0/overview/release_notes.html"),
+        ("MuJoCo changelog", "https://mujoco.readthedocs.io/en/4.2.0/changelog.html"),
     ],
     "07_data_simulation_and_training/06_synthetic_data_and_video_data": [
         ("GR00T N1.5 (NVIDIA GEAR)", "https://research.nvidia.com/labs/gear/gr00t-n1_5/"),
@@ -1289,6 +1418,119 @@ RECENT_SOURCES: dict[str, list[tuple[str, str]]] = {
         ("NVIDIA GEAR: GR00T 2", "https://research.nvidia.com/labs/gear/gr00t-2/"),
         ("Physical Intelligence API beta", "https://www.unite.ai/physical-intelligence-opens-pi-api-beta-for-robot-foundation-models/"),
         ("Boston Dynamics: Atlas control stack and off-robot reasoning", "https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/"),
+    ],
+    "02_robot_perception_foundations/02_camera_models_calibration": [
+        ("VGGT", "https://arxiv.org/abs/2503.11651"),
+        ("MapAnything", "https://arxiv.org/abs/2509.13414"),
+        ("Depth Anything 3", "https://arxiv.org/abs/2511.10647"),
+        ("Do You Know Where Your Camera Is?", "https://arxiv.org/abs/2510.02268"),
+        ("Know Your Camera project page (ICRA 2026 award)", "https://ripl.github.io/know_your_camera/"),
+    ],
+    "02_robot_perception_foundations/03_depth_stereo_rgbd": [
+        ("FoundationStereo", "https://arxiv.org/abs/2501.09898"),
+        ("Fast-FoundationStereo", "https://arxiv.org/abs/2512.11130"),
+        ("Depth Anything 3", "https://arxiv.org/abs/2511.10647"),
+        ("MapAnything", "https://arxiv.org/abs/2509.13414"),
+        ("ARStereo", "https://arxiv.org/abs/2612.21621"),
+    ],
+    "03_core_robotics_cv_problems/01_object_detection_for_robotics": [
+        ("SAM 3", "https://arxiv.org/abs/2511.16719"),
+        ("DINOv3", "https://arxiv.org/abs/2508.10104"),
+        ("SigLIP 2", "https://arxiv.org/abs/2502.14786"),
+        ("Perception Encoder", "https://arxiv.org/abs/2504.13181"),
+    ],
+    "03_core_robotics_cv_problems/02_pose_estimation_and_6d_pose": [
+        ("FoundationPose", "https://arxiv.org/abs/2312.08344"),
+        ("BOP leaderboards", "https://bop.felk.cvut.cz/leaderboards/"),
+        ("BOP Challenge 2025", "https://bop.felk.cvut.cz/challenges/bop-challenge-2025/"),
+        ("SAM 3D", "https://arxiv.org/abs/2511.16624"),
+        ("MTevent", "https://arxiv.org/abs/2505.11282"),
+        ("Isaac ROS 5.0", "https://blogs.nvidia.com/blog/isaac-ros-5-0-agentic-open-source-robotics/"),
+    ],
+    "03_core_robotics_cv_problems/07_egocentric_perception": [
+        ("EgoDex", "https://arxiv.org/abs/2505.11709"),
+        ("EgoMimic", "https://arxiv.org/abs/2410.24221"),
+        ("EgoZero", "https://arxiv.org/abs/2505.20290"),
+        ("EgoVerse", "https://arxiv.org/abs/2604.07607"),
+        ("EgoLive", "https://arxiv.org/abs/2604.23570"),
+        ("Aria Gen 2", "https://www.projectaria.com/glasses/"),
+        ("Figure Project Go-Big", "https://www.figure.ai/news/project-go-big"),
+    ],
+    "04_3d_and_spatial_understanding/00_overview": [
+        ("VGGT", "https://arxiv.org/abs/2503.11651"),
+        ("CUT3R", "https://arxiv.org/abs/2501.12387"),
+        ("pi^3", "https://arxiv.org/abs/2507.13347"),
+        ("MapAnything", "https://arxiv.org/abs/2509.13414"),
+        ("Depth Anything 3", "https://arxiv.org/abs/2511.10647"),
+        ("VGGT-Omega", "https://arxiv.org/abs/2605.15195"),
+        ("D4RT", "https://arxiv.org/abs/2512.08924"),
+        ("CVPR 2026 Best Papers", "https://cvpr.thecvf.com/Conferences/2026/News/Best_Papers"),
+    ],
+    "04_3d_and_spatial_understanding/02_sfm_slam_and_visual_odometry": [
+        ("MASt3R-SLAM", "https://arxiv.org/abs/2412.12392"),
+        ("CUT3R", "https://arxiv.org/abs/2501.12387"),
+        ("VGGT", "https://arxiv.org/abs/2503.11651"),
+        ("pi^3", "https://arxiv.org/abs/2507.13347"),
+        ("Anchor3R", "https://arxiv.org/abs/2606.05035"),
+        ("HIST3R", "https://arxiv.org/abs/2611.12011"),
+    ],
+    "04_3d_and_spatial_understanding/04_3d_gaussian_splatting_for_robotics": [
+        ("AnySplat", "https://arxiv.org/abs/2505.23716"),
+        ("EmbodiedSplat (ICCV 2025)", "https://arxiv.org/abs/2509.17430"),
+        ("Real-to-sim soft-body evaluation", "https://arxiv.org/abs/2511.04665"),
+        ("Isaac Sim 5.0 with NuRec", "https://developer.nvidia.com/blog/isaac-sim-and-isaac-lab-are-now-available-for-early-developer-preview/"),
+        ("Habitat-GS", "https://arxiv.org/abs/2604.12626"),
+    ],
+    "04_3d_and_spatial_understanding/05_dynamic_4d_scene_understanding": [
+        ("D4RT", "https://arxiv.org/abs/2512.08924"),
+        ("D4RT blog (Google DeepMind)", "https://deepmind.google/blog/d4rt-teaching-ai-to-see-the-world-in-four-dimensions/"),
+        ("MegaSaM", "https://arxiv.org/abs/2412.04463"),
+        ("SpatialTrackerV2", "https://arxiv.org/abs/2507.12462"),
+        ("CUT3R", "https://arxiv.org/abs/2501.12387"),
+    ],
+    "04_3d_and_spatial_understanding/07_spatial_reasoning_bottlenecks": [
+        ("VSI-Bench", "https://arxiv.org/abs/2412.14171"),
+        ("Cambrian-S", "https://arxiv.org/abs/2511.04670"),
+        ("ERQA (Gemini Robotics report)", "https://arxiv.org/abs/2503.20020"),
+        ("RoboBrain 2.0", "https://arxiv.org/abs/2507.02029"),
+        ("Gemini Robotics-ER 1.6", "https://deepmind.google/blog/gemini-robotics-er-1-6/"),
+    ],
+    "05_multimodal_perception/02_visuotactile_learning": [
+        ("Sparsh", "https://arxiv.org/abs/2410.24090"),
+        ("Digit 360 paper", "https://arxiv.org/abs/2411.02479"),
+        ("Meta tactile release (GelSight, Wonik)", "https://ai.meta.com/blog/fair-robotics-open-source/"),
+        ("Sparsh-X", "https://arxiv.org/abs/2506.14754"),
+        ("Amazon Vulcan", "https://www.aboutamazon.com/news/operations/amazon-vulcan-robot-pick-stow-touch"),
+        ("Microsoft Rho-alpha", "https://www.microsoft.com/en-us/research/story/advancing-ai-for-the-physical-world/"),
+        ("Figure 03", "https://www.figure.ai/news/introducing-figure-03"),
+        ("Heterogeneous Tactile Transformer", "https://arxiv.org/abs/2606.29948"),
+        ("FTP-1", "https://arxiv.org/abs/2606.13102"),
+    ],
+    "05_multimodal_perception/03_language_grounded_perception": [
+        ("SAM 3", "https://arxiv.org/abs/2511.16719"),
+        ("RoboBrain 2.0", "https://arxiv.org/abs/2507.02029"),
+        ("Gemini Robotics-ER 1.5", "https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/"),
+        ("Gemini Robotics models", "https://deepmind.google/models/gemini-robotics/"),
+        ("Cosmos Reason 2", "https://huggingface.co/nvidia/Cosmos-Reason2-8B"),
+        ("LocateAnything", "https://arxiv.org/abs/2605.27365"),
+    ],
+    "05_multimodal_perception/04_open_vocabulary_robot_perception": [
+        ("DINOv3", "https://arxiv.org/abs/2508.10104"),
+        ("SigLIP 2", "https://arxiv.org/abs/2502.14786"),
+        ("Perception Encoder", "https://arxiv.org/abs/2504.13181"),
+        ("SAM 3", "https://arxiv.org/abs/2511.16719"),
+        ("SAM 3D", "https://arxiv.org/abs/2511.16624"),
+        ("Locate 3D", "https://arxiv.org/abs/2504.14151"),
+    ],
+    "05_multimodal_perception/06_event_cameras_and_high_speed_vision": [
+        ("EventBench", "https://arxiv.org/abs/2511.18448"),
+        ("MTevent", "https://arxiv.org/abs/2505.11282"),
+        ("FlashVLA", "https://arxiv.org/abs/2612.14717"),
+    ],
+    "07_data_simulation_and_training/07_self_supervised_robot_perception": [
+        ("DINOv3", "https://arxiv.org/abs/2508.10104"),
+        ("V-JEPA 2", "https://arxiv.org/abs/2506.09985"),
+        ("RoboJEPA", "https://arxiv.org/abs/2610.10515"),
     ],
     "10_frontier_2024_2026/00_state_of_the_field": [
         ("Crunchbase: Q3 2026 robotics funding", "https://news.crunchbase.com/venture/q3-2026-us-china-robotics-startup-funding-jumps-physical-ai-push/"),
@@ -1393,5 +1635,11 @@ RECENT_SOURCES: dict[str, list[tuple[str, str]]] = {
         ("LeRobot v0.6.0", "https://huggingface.co/blog/lerobot-release-v060"),
         ("Unitree debut (Yicai, press)", "https://www.yicaiglobal.com/news/unitree-robotics-soars-in-shanghai-trading-debut"),
         ("Beijing robot half marathon (AP/PBS, press)", "https://www.pbs.org/newshour/world/humanoid-robot-wins-beijing-half-marathon-defeating-the-human-world-record"),
+    ],
+    "03_core_robotics_cv_problems/03_affordance_detection": [
+        ("UniRAP", "https://arxiv.org/abs/2610.29768"),
+    ],
+    "03_core_robotics_cv_problems/08_deformable_object_perception": [
+        ("WireCraft", "https://arxiv.org/abs/2606.18097"),
     ],
 }

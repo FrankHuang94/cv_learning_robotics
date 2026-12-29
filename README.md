@@ -17,7 +17,7 @@ world models, robot data, simulation, and closed-loop control.
 ## What a note contains
 
 - Teaching material on its own topic: definitions, equations, numbers from cited papers, comparison tables, and default choices.
-- Dated recent developments with links to sources, for the 45 notes on moving topics.
+- Dated recent developments with links to sources, for the 55 notes on moving topics.
 - A shared research-method template: problem formulation, experimental design, leakage controls, statistics, ablations, and a reproducibility checklist.
 - Tables of reference systems and benchmarks, and a reading list.
 

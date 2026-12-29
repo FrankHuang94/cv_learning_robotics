@@ -221,7 +221,7 @@ Every file under `robotics-cv-knowledge-base/` and `Chinese translation/` is gen
 | List of notes and their order | `STRUCTURE` in `build_kb.py` | `kb_zh/titles.py` |
 | Text shared by a directory: importance, core paragraph, formal problem | `DOMAIN` and `DOMAIN_FORMALISM` in `build_kb.py` | `kb_zh/domain.py`, `kb_zh/formalism.py` |
 | Topic teaching text and its reading list | `kb_topics/n<directory>.py` (`NOTES`, `READING`) | `kb_zh/topics/n<directory>.py` (`NOTES`) |
-| Dated developments and their sources | `RECENT_UPDATES` and `RECENT_SOURCES` in `kb_recent.py` | `kb_zh/recent_a.py` to `recent_d.py` |
+| Dated developments and their sources | `RECENT_UPDATES` and `RECENT_SOURCES` in `kb_recent.py` | `kb_zh/recent_a.py` to `recent_e.py` |
 | Extra analysis for selected notes | `SPECIAL` and `VLA_DEEP_DIVES` in `build_kb.py` | `kb_zh/special_a.py` to `special_c.py`, `kb_zh/vla_deep_dives_a.py` and `_b.py` |
 | Rows in the systems and datasets tables | `DOMAIN`, `TOPIC_SYSTEMS`, `TOPIC_DATASETS` in `build_kb.py` | `kb_zh/phrases.py` |
 | Wording common to all notes | `note()` and `research_depth()` in `build_kb.py` | `kb_zh/templates.py` |
